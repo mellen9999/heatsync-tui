@@ -442,13 +442,18 @@ impl State {
                 }
                 (true, false, say)
             }
-            Outcome::Changed(set, etag) if !set.is_empty() => {
+            // a real answer that holds no emotes is a room with none (a small channel), not an outage: only
+            // an empty answer over a set already held is refused, so a half-answer never empties a room
+            Outcome::Changed(set, etag)
+                if !set.is_empty() || e.set.as_ref().is_none_or(EmoteSet::is_empty) =>
+            {
+                let same = set.is_empty() && e.set.as_ref().is_some_and(EmoteSet::is_empty);
                 e.set = Some(set);
                 e.fresh = Some(now);
                 e.etag = etag;
                 e.due = next;
                 e.stale_said = false;
-                (true, false, false)
+                (!same, false, false)
             }
             Outcome::NotModified => {
                 e.fresh = Some(now);
@@ -542,6 +547,53 @@ mod tests {
         // a good answer clears the outage; the next failure speaks again
         st.apply(k("x_7"), Outcome::NotModified, t0).unwrap();
         assert!(st.apply(k("x_7"), Outcome::Failed, t0).unwrap().say_stale);
+    }
+
+    // heatsync answered 200 with no emotes (a small channel with no 7tv, bttv, ffz or heatsync set): that is
+    // the room's truth, not "can't reach heatsync" (found 12-29: the stale line fired on a healthy answer)
+    #[test]
+    fn a_room_with_no_emotes_is_an_answer_not_an_outage() {
+        let mut st = State::new();
+        let t0 = Instant::now();
+        st.wanted(&[k("tiny_1")], t0);
+        let a = st
+            .apply(
+                k("tiny_1"),
+                Outcome::Changed(EmoteSet::new(), Some("W/\"e\"".into())),
+                t0,
+            )
+            .unwrap();
+        assert!(!a.failed && !a.say_stale && a.changed);
+        assert!(st.set(&k("tiny_1")).is_some_and(EmoteSet::is_empty));
+        // read again: the same empty answer is no news and no outage, and it keeps its validator
+        let b = st
+            .apply(
+                k("tiny_1"),
+                Outcome::Changed(EmoteSet::new(), Some("W/\"e\"".into())),
+                t0,
+            )
+            .unwrap();
+        assert!(!b.failed && !b.say_stale && !b.changed);
+        st.force(&[k("tiny_1")], t0);
+        assert_eq!(
+            st.wanted(&[k("tiny_1")], t0),
+            vec![(k("tiny_1"), Some("W/\"e\"".into()))]
+        );
+        // the room gains an emote: it lands
+        let c = st
+            .apply(
+                k("tiny_1"),
+                Outcome::Changed(set(&[("New", "9")]), None),
+                t0,
+            )
+            .unwrap();
+        assert!(c.changed && !c.failed);
+        // and an empty answer over a held set is still refused (see the stale test above)
+        let d = st
+            .apply(k("tiny_1"), Outcome::Changed(EmoteSet::new(), None), t0)
+            .unwrap();
+        assert!(d.failed && !d.changed && d.say_stale);
+        assert!(st.set(&k("tiny_1")).unwrap().get("New").is_some());
     }
 
     #[test]
