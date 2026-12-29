@@ -98,6 +98,8 @@ pub struct Heard {
     pub user: String,
     pub color: Option<String>,
     pub uid: Option<String>,
+    /// when they were last heard (a count of lines noted in their platform), so a full book forgets the oldest.
+    pub at: u64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -112,6 +114,8 @@ struct Book {
     heard: HashMap<Box<str>, Heard>,
     /// the lowercased name without its underscores → the one name it fits, none when two do
     loose: HashMap<Box<str>, Option<Box<str>>>,
+    /// lines noted so far: the stamp the next name heard takes
+    tick: u64,
 }
 
 impl Book {
@@ -171,27 +175,30 @@ impl NameBook {
                 .and_then(|b| b.heard.get(key.as_str()))
                 .and_then(|h| h.uid.clone())
         });
+        let book = self.by.entry(m.platform).or_default();
+        book.tick += 1;
         let heard = Heard {
             user: m.user.clone(),
             color: m.color.clone(),
             uid,
+            at: book.tick,
         };
-        let book = self.by.entry(m.platform).or_default();
         if !known {
             book.fit(&key);
         }
         book.heard.insert(key.into_boxed_str(), heard);
     }
 
-    /// a quarter of the names go (they return with their next line); the loose index is made again
-    /// from what is left.
+    /// the quarter of the names heard longest ago go (they return with their next line); the loose index is made
+    /// again from what is left. never an arbitrary quarter: a name whose lines are still on screen stays a person.
     fn shed(&mut self) {
-        let mut n = 0usize;
         for book in self.by.values_mut() {
-            book.heard.retain(|_, _| {
-                n += 1;
-                !n.is_multiple_of(4)
-            });
+            let mut at: Vec<u64> = book.heard.values().map(|h| h.at).collect();
+            let n = at.len() / 4;
+            if n > 0 {
+                let (_, &mut cut, _) = at.select_nth_unstable(n);
+                book.heard.retain(|_, h| h.at >= cut);
+            }
             book.loose.clear();
             let keys: Vec<Box<str>> = book.heard.keys().cloned().collect();
             for k in &keys {
@@ -337,6 +344,25 @@ mod tests {
         b.note(&said(Platform::Twitch, "sleepy__"));
         b.note(&said(Platform::Twitch, "Sleepy__"));
         assert!(b.find(Platform::Twitch, "sleepy", true).is_some());
+    }
+
+    #[test]
+    fn a_full_book_forgets_the_longest_silent_never_a_recent_speaker() {
+        let mut b = NameBook::default();
+        b.note(&said(Platform::Twitch, "wollip"));
+        for i in 0..CAP - 1 {
+            b.note(&said(Platform::Twitch, &format!("user{i}")));
+        }
+        b.note(&said(Platform::Twitch, "wollip")); // speaks again: the newest
+        for i in 0..CAP / 2 {
+            b.note(&said(Platform::Twitch, &format!("later{i}")));
+        }
+        assert!(b.len() <= CAP);
+        assert!(b.find(Platform::Twitch, "wollip", false).is_some());
+        assert!(b.find(Platform::Twitch, "user0", false).is_none());
+        assert!(b
+            .find(Platform::Twitch, &format!("later{}", CAP / 2 - 1), false)
+            .is_some());
     }
 
     #[test]
