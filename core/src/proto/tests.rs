@@ -2161,7 +2161,11 @@ fn a_handle_that_is_not_live_says_so_in_its_own_tab() {
             );
             assert_eq!(l.channel, "@me_own");
             let n = l.note.unwrap();
-            assert_eq!(n.what, tr("proto.yt_not_live"));
+            assert_eq!(
+                n.what,
+                format!("{} (@me_own)", tr("proto.yt_not_live")),
+                "the words, then the handle"
+            );
             assert_eq!(
                 n.kind,
                 NoteKind::Quiet,

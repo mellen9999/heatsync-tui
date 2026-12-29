@@ -167,6 +167,12 @@ pub enum ChatEvent {
         key: String,
         on: bool,
     },
+    /// a youtube feed said it is off the air (not live, ended: `off`) or on it again (connected, upcoming): the
+    /// box's [Y] chip is struck while it is off. any other word says nothing.
+    YtOff {
+        key: String,
+        off: bool,
+    },
     /// a twitch channel's chat modes (roomstate).
     Room(String, proto::RoomState),
     /// the server refused to join this room: the socket holds the most rooms it may.
@@ -514,6 +520,16 @@ fn yt_on(status: &str) -> Option<bool> {
     }
 }
 
+/// what a youtube status says of the feed being off the air: not live or ended is, connected or upcoming is not,
+/// anything else (chat off, an error, a busy server) says nothing either way.
+fn yt_off(status: &str) -> Option<bool> {
+    match status {
+        "not-live" | "ended" => Some(true),
+        "connected" | "upcoming" => Some(false),
+        _ => None,
+    }
+}
+
 enum SessionEnd {
     ReceiverGone,
     Dropped,
@@ -657,6 +673,17 @@ fn session(
                                 .send(ChatEvent::YtLive {
                                     key: key.clone(),
                                     on,
+                                })
+                                .is_err()
+                            {
+                                return SessionEnd::ReceiverGone;
+                            }
+                        }
+                        if let Some(off) = yt_off(&status) {
+                            if tx
+                                .send(ChatEvent::YtOff {
+                                    key: key.clone(),
+                                    off,
                                 })
                                 .is_err()
                             {
@@ -1368,13 +1395,24 @@ mod tests {
             (&url, Duration::from_secs(5)),
         );
         server.join().unwrap();
-        let marks: Vec<(String, bool)> = events
-            .try_iter()
+        let got: Vec<ChatEvent> = events.try_iter().collect();
+        let marks: Vec<(String, bool)> = got
+            .iter()
             .filter_map(|e| match e {
-                ChatEvent::YtLive { key, on } => Some((key, on)),
+                ChatEvent::YtLive { key, on } => Some((key.clone(), *on)),
                 _ => None,
             })
             .collect();
+        // the box's chip: struck while off the air (not live, ended), plain on connected or upcoming; an error and a
+        // chat that is off say nothing
+        let offs: Vec<bool> = got
+            .iter()
+            .filter_map(|e| match e {
+                ChatEvent::YtOff { off, .. } => Some(*off),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(offs, [false, false, false, true, true]);
         let at = |on| ("@made_up".to_string(), on);
         assert_eq!(
             marks,

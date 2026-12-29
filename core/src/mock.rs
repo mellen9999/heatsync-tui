@@ -432,7 +432,7 @@ pub fn scene(channels: &mut Vec<Channel>) {
     let mut off = plain(Platform::Youtube, "", "");
     off.note = Some(Note {
         kind: K::Quiet,
-        what: crate::i18n::tr("proto.yt_not_live").to_string(),
+        what: format!("{} (@quietlofi)", crate::i18n::tr("proto.yt_not_live")),
     });
     yt.record(off, 1);
     channels.push(yt);

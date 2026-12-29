@@ -965,6 +965,9 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                     ch.system(note_row(p, &words));
                 }
             }
+            ChatEvent::YtOff { key, off } => {
+                app.live_tabs.mark_off_air(&key, off);
+            }
             ChatEvent::Room(c, r) => {
                 for l in app.rooms.update(&c, r) {
                     deliver(app, l, now);
@@ -1898,6 +1901,23 @@ mod tests {
         let what = &m.note.as_ref().unwrap().what;
         assert!(what.contains("50") && m.extra.local, "{what:?}");
         assert_eq!(a.channels[0].messages.len(), other);
+    }
+
+    // the feed's word reaches the box: a youtube chip is struck while its feed is off the air, plain again when it
+    // is back, and a feed that never answered is not struck
+    #[test]
+    fn a_youtube_off_air_word_strikes_and_clears_its_chip() {
+        let (mut a, tx) = live();
+        assert!(!a.live_tabs.is_off_air("Vid1"));
+        for (off, want) in [(true, true), (false, false)] {
+            tx.send(ChatEvent::YtOff {
+                key: "vid1".into(),
+                off,
+            })
+            .unwrap();
+            drain_feed(&mut a);
+            assert_eq!(a.live_tabs.is_off_air("Vid1"), want, "case never matters");
+        }
     }
 
     #[test]

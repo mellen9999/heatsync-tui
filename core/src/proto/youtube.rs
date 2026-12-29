@@ -74,9 +74,13 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
             tr("proto.connection_error").to_string(),
             field(v, "error"),
         ),
+        // the handle after the words, as the desktop app says it: youtube: not live right now (@name)
         "not-live" => (
             NoteKind::Quiet,
-            tr("proto.yt_not_live").to_string(),
+            match video.strip_prefix('@') {
+                Some(_) => format!("{} ({video})", tr("proto.yt_not_live")),
+                None => tr("proto.yt_not_live").to_string(),
+            },
             String::new(),
         ),
         "chat-off" => (

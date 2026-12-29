@@ -484,11 +484,15 @@ fn a_youtube_chip_is_struck_when_unlinked_or_not_live_and_plain_when_both_are_fi
         (Platform::Youtube, "@lofi".into()),
     ];
     a.mode = InputMode::Insert;
-    // linked, not live: struck. twitch is never struck for being offline
+    // nothing said by youtube yet: plain (an unknown is not a verdict)
+    assert!(!chip_look(&a, "Y").0, "no answer yet: plain");
+    // the feed said not live: struck. twitch is never struck for being offline
+    a.live_tabs.mark_off_air("@lofi", true);
     let off = chip_look(&a, "Y");
     assert!(off.0, "not live: struck");
     assert!(!chip_look(&a, "T").0);
-    // live: plain
+    // connected: plain
+    a.live_tabs.mark_off_air("@lofi", false);
     a.live_tabs.mark(Platform::Youtube, "@lofi", true);
     let on = chip_look(&a, "Y");
     assert!(!on.0, "linked and live: plain");

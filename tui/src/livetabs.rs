@@ -29,6 +29,9 @@ pub(crate) struct LiveTabs {
     rx: Receiver<Answer>,
     /// `--mock`: nothing is asked.
     mock: bool,
+    /// the youtube feeds (lowercase) the socket said are off the air (not live, ended): their chip is struck. a feed
+    /// that has not answered, or is connected or waiting in its room, is not in it.
+    off_air: std::collections::HashSet<String>,
 }
 
 impl Default for LiveTabs {
@@ -41,6 +44,7 @@ impl Default for LiveTabs {
             tx,
             rx,
             mock: false,
+            off_air: Default::default(),
         }
     }
 }
@@ -102,6 +106,21 @@ impl LiveTabs {
         self.live.has(p, name)
     }
 
+    /// did the socket say this youtube feed is off the air (not live, or its stream ended)?
+    pub(crate) fn is_off_air(&self, name: &str) -> bool {
+        self.off_air.contains(&name.to_lowercase())
+    }
+
+    /// the socket's word on a youtube feed: off the air, or not (a `connected` or `upcoming`).
+    pub(crate) fn mark_off_air(&mut self, name: &str, off: bool) -> bool {
+        let k = name.to_lowercase();
+        if off {
+            self.off_air.insert(k)
+        } else {
+            self.off_air.remove(&k)
+        }
+    }
+
     /// the leg of this tab to play: the first one the dot says is live, else the first leg (a stream the dot has
     /// not caught yet is still worth trying). a virtual tab has none.
     pub(crate) fn watch_leg<'a>(&self, ch: &'a Channel) -> Option<(Platform, &'a str)> {
@@ -141,6 +160,7 @@ impl LiveTabs {
             Platform::Kick => now.1.iter().any(|o| o == n),
             Platform::Youtube => yt.iter().any(|o| o == n),
         });
+        self.off_air.retain(|n| yt.iter().any(|o| o == n));
         let due = match &self.asked {
             None => true,
             Some((t, names)) => {

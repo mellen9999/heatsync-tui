@@ -28,9 +28,9 @@ pub(crate) fn spans(
     let skip = crate::input::sits_out(app);
     let mut out = Vec::new();
     for c in ch.send_chips(&skip, &|p, n| app.streams.is_live(p, n), from) {
-        // read from what the feeds last said (a poll), never from a key
-        let off_air = c.platform == heatsync_core::Platform::Youtube
-            && !app.live_tabs.is_on(c.platform, &c.name);
+        // read from the feed's last word (not live, ended), never from a key
+        let off_air =
+            c.platform == heatsync_core::Platform::Youtube && app.live_tabs.is_off_air(&c.name);
         out.push(Span::raw(" "));
         out.push(Span::styled(
             format!("[{}]", c.tag),
