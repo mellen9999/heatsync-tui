@@ -681,3 +681,65 @@ fn the_screen_asks_the_loader_for_an_extra_picture_unless_letters_are_on() {
     );
     assert!(!st.as_ref().unwrap().test_asked(&badge_key(FLAIR)));
 }
+
+/// whatever a line's badge data is (nameless, odd, its map not here, its pictures still loading), the badge area
+/// is a letter, a picture slot or nothing: never brackets, never a glyph that is a blank
+#[test]
+fn missing_or_loading_badge_data_draws_no_empty_brackets() {
+    for name in [
+        "",
+        " ",
+        "(",
+        ")",
+        "()",
+        "[]",
+        "-",
+        "_",
+        "subscriber",
+        "badge",
+        "member",
+        "verified",
+    ] {
+        for ver in [0u16, 1, 3, u16::MAX] {
+            let Some(bd) = Badge::from_name(name, ver) else {
+                continue;
+            };
+            let g = bd.glyph();
+            assert!(
+                !g.is_whitespace() && !"()[]{}".contains(g),
+                "{name:?}/{ver}: {g:?}"
+            );
+        }
+    }
+    let waiting = store(&[]);
+    for platform in [Platform::Kick, Platform::Twitch, Platform::Youtube] {
+        for have_map in [false, true] {
+            let f = fixture(platform, have_map.then(kick_map));
+            for badges in [
+                Vec::new(),
+                vec![badge("subscriber", 0)],
+                vec![
+                    badge("subscriber", 3),
+                    badge("subscriber", 3),
+                    badge("vip", 1),
+                ],
+                vec![badge("verified", 1), badge("member", 1)],
+            ] {
+                let m = msg(platform, badges.clone());
+                for pictures in [false, true] {
+                    let rows = lay_out(&f, &m, EmoteMode::Term(&waiting), pictures);
+                    let text: String = rows[0]
+                        .line
+                        .spans
+                        .iter()
+                        .map(|s| s.content.as_ref())
+                        .collect();
+                    let head = &text[..text.find('u').unwrap_or(text.len())];
+                    for bad in ["()", "( )", "[]", "[ ]", "{}"] {
+                        assert!(!head.contains(bad), "{platform:?} {badges:?}: {head:?}");
+                    }
+                }
+            }
+        }
+    }
+}
