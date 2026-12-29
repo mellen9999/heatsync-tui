@@ -425,6 +425,41 @@ mod tests {
         }
     }
 
+    /// the mentions tab holds the lines that ping you and nothing else: every kind of news this tab can be told
+    /// (a hot-chat callout, a go-live, a switch, an offline, a raid, a redeem, a hype train, a kick sub) goes
+    /// to the room tabs and never to it, with the mentions tab focused too
+    #[test]
+    fn the_mentions_tab_never_gets_news() {
+        let follow =
+            r#"{"type":"follow:stream:online","platform":"twitch","channel":"c_7","game":"Doom"}"#;
+        for focus_mentions in [false, true] {
+            let mut app = crate::special::tests::app();
+            let m = crate::special::add(&mut app, TabKind::Mentions);
+            if focus_mentions {
+                app.focus = m;
+            }
+            for raw in [
+                SPIKE, ONLINE, SWITCHED, OFFLINE, RAID, REDEEM, HYPE, KICK_SUB, follow,
+            ] {
+                let out = crate::feed::route(&mut app, chat_line(raw), 0);
+                for l in out {
+                    let to = targets(&app.channels, l.platform, &l.channel);
+                    assert!(!to.contains(&m), "{raw} is aimed at the mentions tab");
+                }
+            }
+            assert!(
+                app.channels[m].messages.is_empty(),
+                "the mentions tab holds news: {:?}",
+                app.channels[m].messages.len()
+            );
+            let rooms: usize = (0..app.channels.len())
+                .filter(|&i| app.channels[i].kind == TabKind::Channel)
+                .map(|i| app.channels[i].messages.len())
+                .sum();
+            assert!(rooms > 0, "the room tabs did get the hot-chat callout");
+        }
+    }
+
     #[test]
     fn a_go_live_that_is_not_drawn_still_swallows_its_switched_to_twin() {
         let mut app = crate::special::tests::app();
