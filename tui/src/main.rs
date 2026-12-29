@@ -105,6 +105,7 @@ mod firstseen_tests;
 mod follow;
 mod followevents;
 mod followlog;
+mod followtrace;
 mod found;
 mod gifpick;
 mod grant;

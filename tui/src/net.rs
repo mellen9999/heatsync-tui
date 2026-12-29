@@ -615,6 +615,9 @@ fn session(
             Ok(WsMsg::Text(t)) => {
                 last_rx = Instant::now();
                 carry.seen.heard(crate::clock::now_ms().unsigned_abs());
+                if crate::followtrace::on() {
+                    crate::followtrace::frame(t.as_str());
+                }
                 let ev = proto::parse(t.as_str());
                 if let Some(f) = frame_log.as_mut() {
                     log_frame(f, t.as_str(), &ev);
