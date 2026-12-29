@@ -8,6 +8,7 @@
 //! picture and [`Paint::from_strip`] turns the colours sampled across it
 //! (off the draw path, once per picture) into the same gradient model.
 
+use crate::paintfx::{self, Cell, Move, Scene};
 use serde_json::Value;
 use std::hash::{Hash, Hasher};
 
@@ -43,8 +44,12 @@ pub struct Paint {
     pub period: f32,
     /// where a repeating gradient starts (css repeats from its first stop).
     pub origin: f32,
-    /// what this paint looks like, for caches: same look, same key.
+    /// what this paint looks like, for caches: same look, same key (what moves and the scene included).
     pub key: u64,
+    /// what moves in time (see [`crate::paintfx`]): empty for a still paint.
+    pub moves: Vec<Move>,
+    /// the backdrop and weather behind the name.
+    pub scene: Option<Scene>,
 }
 
 impl Paint {
@@ -81,7 +86,25 @@ impl Paint {
             period,
             origin,
             key: h.finish(),
+            moves: Vec::new(),
+            scene: None,
         })
+    }
+
+    /// this paint with what moves and the scene behind it, read from the spec it came from. they are
+    /// part of the look, so the key takes them in.
+    fn with_fx(mut self, spec: &Value) -> Paint {
+        let (moves, scene) = paintfx::read(spec);
+        if moves.is_empty() && scene.is_none() {
+            return self;
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.key.hash(&mut h);
+        format!("{moves:?}{scene:?}").hash(&mut h);
+        self.key = h.finish();
+        self.moves = moves;
+        self.scene = scene;
+        self
     }
 
     /// a css repeating gradient: it tiles over the span of its own stops, from the first one.
@@ -124,7 +147,7 @@ impl Paint {
                     Some("px") => size / 8.0,
                     _ => size,
                 };
-                return Paint::new(kind, stops, repeat, period);
+                return Paint::new(kind, stops, repeat, period).map(|p| p.with_fx(spec));
             }
         }
         let base = spec.get("base")?;
@@ -138,7 +161,7 @@ impl Paint {
         // a banded base repeats; its tile is pixels, ~8px per cell
         let banded = base.get("type").and_then(Value::as_str) == Some("repeating-linear");
         let size = num(base.get("tileWidth")).unwrap_or(8.0);
-        Paint::new(kind, stops, banded, size / 8.0)
+        Paint::new(kind, stops, banded, size / 8.0).map(|p| p.with_fx(spec))
     }
 
     /// 7TV paint object (`function`, `stops[{at,color}]`, `angle`, `repeat`,
@@ -249,6 +272,52 @@ impl Paint {
     /// projected the way css does it, over a box `n` wide and one cell tall.
     pub fn colors(&self, n: usize) -> Vec<[u8; 3]> {
         (0..n).map(|i| self.sample(self.t_at(i, n))).collect()
+    }
+
+    /// does anything about this paint change with time (a move, or weather over the plate).
+    pub fn animated(&self) -> bool {
+        !self.moves.is_empty() || self.scene.as_ref().is_some_and(|s| s.weather.is_some())
+    }
+
+    /// does it wear a scene behind the name (a plate or weather), still or not.
+    pub fn has_scene(&self) -> bool {
+        self.scene.is_some()
+    }
+
+    /// what each character of an `n`-cell name is drawn with at `ms` (unix milliseconds: every name on
+    /// screen asks the same instant, so they show the same frame). the colour is the gradient with its
+    /// moves applied; the cell behind it is the scene's, kept only where the letter reads on it. a paint
+    /// with no moves and no scene gives [`Paint::colors`] with no background.
+    pub fn cells_at(&self, n: usize, ms: u64) -> Vec<Cell> {
+        // a dimming move fades toward what is behind the letter
+        let under = self
+            .scene
+            .as_ref()
+            .and_then(|s| s.plate)
+            .unwrap_or([0, 0, 0]);
+        let slid = paintfx::slide(&self.moves, ms);
+        (0..n)
+            .map(|i| {
+                let t = self.t_at(i, n);
+                let rgb = match slid {
+                    None => self.sample(t),
+                    // a tiling gradient slides by whole tiles and meets itself; a plain one is run out
+                    // and back, so it has no seam in the middle of the name
+                    Some(s) if self.repeat => self.sample(t + s * self.period),
+                    Some(s) => {
+                        let x = (t + s * 2.0).rem_euclid(2.0);
+                        self.sample(if x > 1.0 { 2.0 - x } else { x })
+                    }
+                };
+                let fg = paintfx::shade(rgb, &self.moves, i, n, ms, under);
+                let bg = self
+                    .scene
+                    .as_ref()
+                    .and_then(|s| s.bg(i, ms))
+                    .filter(|bg| paintfx::contrast(fg, *bg) >= 1.8);
+                Cell { fg, bg }
+            })
+            .collect()
     }
 
     fn t_at(&self, i: usize, n: usize) -> f32 {
