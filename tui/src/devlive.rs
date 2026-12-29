@@ -19,7 +19,8 @@
 //! a twitch login without the follows permission says nothing and falls to the third source: a fresh `login twitch`
 //! asks for the permission from the start, and the feed tab's I import still gives it to an older login.
 //!
-//! about every 90s and once soon after start, one request in flight, on its own thread; the screen only ever
+//! about every 90s (every 30s for twitch's own list, which is the only source that hears a go-live without a server
+//! to tell it) and once soon after start, one request in flight, on its own thread; the screen only ever
 //! reads a channel. a read that fails (429, 5xx, no answer) is waited out for longer each time and changes
 //! nothing; the first good read only starts the book (whoever is live already is not news). nothing is written to
 //! disk and nothing here prints or logs a token.
@@ -44,6 +45,8 @@ use crate::grant::{agent, Check, Source};
 use crate::{clock, http, picker};
 
 const EVERY: Duration = Duration::from_secs(90);
+/// twitch's own list is read this often: a go-live is heard that late at most.
+const FAST: Duration = Duration::from_secs(30);
 /// every followed channel's category is read this often.
 const GAMES: Duration = Duration::from_secs(60);
 /// who is followed is read again this often.
@@ -67,6 +70,8 @@ pub(crate) struct Ends {
     helix: String,
     status: Ask,
     every: Duration,
+    /// twitch's own list (None: the same as `every`)
+    fast: Duration,
     /// every followed channel's category (None: never read)
     games: Option<Duration>,
     soon: Duration,
@@ -79,6 +84,7 @@ impl Default for Ends {
             helix: "https://api.twitch.tv/helix".into(),
             status: Arc::new(http::live_status),
             every: EVERY,
+            fast: FAST,
             games: Some(GAMES),
             soon: SOON,
             cap: CAP,
@@ -384,7 +390,11 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
             return;
         }
     };
-    st.wait = st.ends.every;
+    st.wait = if ans.kind == Kind::Helix {
+        st.ends.fast
+    } else {
+        st.ends.every
+    };
     st.next = Some(at + st.wait);
     // a new source starts a new book: a change of source is not news
     if st.kind != Some(ans.kind) {

@@ -111,6 +111,7 @@ fn app(src: Option<Arc<Source>>, base: &str, status: Ask) -> App {
     a.special.live_rows.ends = Ends {
         helix: base.into(),
         status,
+        fast: EVERY,
         games: None,
         ..Ends::default()
     };
@@ -965,6 +966,7 @@ fn a_category_set_before_going_live_is_a_switched_to_row_read_from_the_channels_
     let (base, seen) = channel_pages(vec![], game.clone());
     let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
     a.special.live_rows.ends.games = Some(GAMES);
+    a.special.live_rows.ends.fast = FAST;
     let t = start(&mut a, Instant::now());
     assert!(words(&a).is_empty(), "the first read only starts the book");
     assert_eq!(
@@ -988,13 +990,11 @@ fn a_category_set_before_going_live_is_a_switched_to_row_read_from_the_channels_
         "{q}"
     );
     *game.lock().unwrap() = "Elden Ring".into();
-    poll(&mut a, t + GAMES - Duration::from_secs(1));
-    assert!(
-        words(&a).is_empty(),
-        "the channel pages are read once a minute, not before"
-    );
+    // the stream list is read every 30s, the channel pages once a minute
+    poll(&mut a, t + FAST);
+    assert!(words(&a).is_empty());
     assert_eq!(calls(&seen, "/channels?"), 1);
-    poll(&mut a, t + EVERY);
+    poll(&mut a, t + GAMES);
     assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
     assert_eq!(
         (
@@ -1005,8 +1005,8 @@ fn a_category_set_before_going_live_is_a_switched_to_row_read_from_the_channels_
         "who is followed is read once, not every round"
     );
     // told once
-    poll(&mut a, t + EVERY * 2);
-    poll(&mut a, t + EVERY * 3);
+    poll(&mut a, t + GAMES + FAST);
+    poll(&mut a, t + GAMES + GAMES);
     assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
 }
 
@@ -1041,4 +1041,20 @@ fn a_switch_both_the_live_list_and_the_channels_page_say_is_one_row() {
     *game.lock().unwrap() = "Elden Ring".into();
     poll(&mut a, t + EVERY);
     assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
+}
+
+/// a go-live is heard within 30s of twitch's list showing it, not 90
+#[test]
+fn twitchs_own_list_is_read_every_thirty_seconds() {
+    let (base, _) = helix(|n, _| match n {
+        0 => page(&[], None),
+        _ => page(&[stream("new_7", "Myst")], None),
+    });
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    a.special.live_rows.ends.fast = FAST;
+    let t = start(&mut a, Instant::now());
+    poll(&mut a, t + FAST - Duration::from_secs(1));
+    assert!(words(&a).is_empty(), "not due yet");
+    poll(&mut a, t + FAST);
+    assert_eq!(words(&a), ["new_7 went live — Myst"]);
 }
