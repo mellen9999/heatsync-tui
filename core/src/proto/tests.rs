@@ -947,6 +947,19 @@ fn junk_is_ignored_not_fatal() {
 }
 
 #[test]
+fn a_full_socket_is_told_by_the_two_error_frames_that_say_so_and_no_other() {
+    for said in ["max channels reached", "max subscriptions reached"] {
+        let frame = format!(r#"{{"type":"error","message":"{said}"}}"#);
+        assert_eq!(parse(&frame), Event::RoomsFull, "{said}");
+    }
+    assert_eq!(
+        parse(r#"{"type":"error","message":"Invalid platform"}"#),
+        Event::Ignore,
+        "no other error is a full socket"
+    );
+}
+
+#[test]
 fn pin_frames_set_and_clear() {
     let set = r#"{"type":"pin:set","platform":"twitch","channel":"c","pin":{
         "id":"p1","message_id":"m","username":"bob","display_name":"Bob",

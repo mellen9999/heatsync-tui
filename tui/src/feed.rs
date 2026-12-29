@@ -158,7 +158,7 @@ fn apply_ids(
     }
 }
 
-/// the rooms the open tabs read, each once (a room open in two tabs is one), at most 50.
+/// the rooms the open tabs read, each once (a room open in two tabs is one), at most what one socket holds.
 fn open_rooms(channels: &[heatsync_core::Channel]) -> Vec<(Platform, String)> {
     let mut rooms: Vec<(Platform, String)> = Vec::new();
     for c in channels
@@ -167,7 +167,7 @@ fn open_rooms(channels: &[heatsync_core::Channel]) -> Vec<(Platform, String)> {
     {
         for (p, n) in c.subs() {
             let room = (p, n.to_ascii_lowercase());
-            if !rooms.contains(&room) && rooms.len() < 50 {
+            if !rooms.contains(&room) && rooms.len() < heatsync_core::tablegs::SOCKET_ROOMS {
                 rooms.push(room);
             }
         }
@@ -944,6 +944,16 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::YtNamed(named) => crate::ytnamed::relabel(app, named, now),
             ChatEvent::YtLive { key, on } => {
                 app.live_tabs.mark(Platform::Youtube, &key, on);
+            }
+            // a room past the socket's ceiling: one plain line in its tab, so it is not silently dead
+            ChatEvent::RoomFull(p, name) => {
+                let words = heatsync_core::i18n::trf(
+                    "proto.room_full",
+                    &[("n", &heatsync_core::tablegs::SOCKET_ROOMS.to_string())],
+                );
+                if let Some(ch) = app.channels.iter_mut().find(|c| c.matches(p, &name)) {
+                    ch.system(note_row(p, &words));
+                }
             }
             ChatEvent::Room(c, r) => {
                 for l in app.rooms.update(&c, r) {
@@ -1858,6 +1868,25 @@ mod tests {
         .unwrap();
         drain_feed(&mut a);
         assert!(!a.live_tabs.has(&a.channels[YT_TAB]));
+    }
+
+    // the server refused a join on a full socket: that room's tab says so in one plain note, no other tab does
+    #[test]
+    fn a_room_the_full_socket_refused_says_so_in_its_own_tab_once() {
+        let (mut a, tx) = live();
+        let (before, other) = (
+            a.channels[YT_TAB].messages.len(),
+            a.channels[0].messages.len(),
+        );
+        tx.send(ChatEvent::RoomFull(Platform::Youtube, "VID1".into()))
+            .unwrap();
+        drain_feed(&mut a);
+        let rows = &a.channels[YT_TAB].messages;
+        assert_eq!(rows.len(), before + 1);
+        let m = rows.back().unwrap();
+        let what = &m.note.as_ref().unwrap().what;
+        assert!(what.contains("50") && m.extra.local, "{what:?}");
+        assert_eq!(a.channels[0].messages.len(), other);
     }
 
     #[test]

@@ -73,6 +73,21 @@ struct Carry {
     /// the joins, leaves and the rest that were queued while no socket was open, kept for the next one in their order
     /// (the chat lines among them were told as not sent, never kept).
     held: std::collections::VecDeque<Outbound>,
+    /// the rooms past the socket's ceiling that were told to their tab already (once each, kept through a reconnect).
+    full_told: Vec<Sub>,
+}
+
+/// the rooms the server refuses on a full socket: the joins past its ceiling, in the order they went out, that
+/// `told` does not hold yet (and `told` is kept to those still past it, so a room that gets in and is pushed
+/// out again is told again). the "max channels reached" frame names no room, so the ceiling names them.
+fn refused_rooms(subs: &[Sub], told: &mut Vec<Sub>) -> Vec<Sub> {
+    let past = subs
+        .get(heatsync_core::tablegs::SOCKET_ROOMS..)
+        .unwrap_or_default();
+    told.retain(|t| past.contains(t));
+    let fresh: Vec<Sub> = past.iter().filter(|s| !told.contains(s)).cloned().collect();
+    told.extend(fresh.iter().cloned());
+    fresh
 }
 
 /// the relayed sends still waiting for their answer: the `reqId` each went out under and the room it was for.
@@ -154,6 +169,8 @@ pub enum ChatEvent {
     },
     /// a twitch channel's chat modes (roomstate).
     Room(String, proto::RoomState),
+    /// the server refused to join this room: the socket holds the most rooms it may.
+    RoomFull(Platform, String),
     /// a mention hit, whisper, DM or feed row for a virtual tab.
     Special(SpecialLine),
     /// your own whisper or dm, told back by the server (`whisper:sent`, `dm:sent`).
@@ -397,7 +414,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Pin(p, c, pin) => tx.send(ChatEvent::Pin(p, c, pin)).is_ok(),
         Event::Room(c, r) => tx.send(ChatEvent::Room(c, r)).is_ok(),
         Event::YtStatus { line, .. } => line.is_none_or(|l| tx.send(ChatEvent::Line(l)).is_ok()),
-        Event::Pong | Event::Ignore => true,
+        Event::Pong | Event::RoomsFull | Event::Ignore => true,
     }
 }
 
@@ -699,6 +716,14 @@ fn session(
                     }
                     other => other,
                 };
+                // a full socket refused a join: the rooms past its ceiling are told to their tabs, once each
+                if matches!(ev, proto::Event::RoomsFull) {
+                    for (p, c) in refused_rooms(subs, &mut carry.full_told) {
+                        if tx.send(ChatEvent::RoomFull(p, c)).is_err() {
+                            return SessionEnd::ReceiverGone;
+                        }
+                    }
+                }
                 let ev = answers(&carry.seen, ev, crate::clock::now_ms().unsigned_abs());
                 note_lines(&mut carry.seen, &ev);
                 if !forward(ev, tx) {
@@ -1461,3 +1486,7 @@ mod tests {
         talker.join().unwrap();
     }
 }
+
+#[cfg(test)]
+#[path = "netfull_tests.rs"]
+mod netfull_tests;

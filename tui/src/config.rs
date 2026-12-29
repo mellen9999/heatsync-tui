@@ -547,13 +547,13 @@ fn chan_str(p: Platform, name: &str) -> String {
 /// comma-separated tabs; within a tab, '+' or whitespace both separate subs —
 /// heals configs saved from a space-typed join prompt. a hand-edited file is not trusted: a name that is
 /// not a channel's shape (empty, spaces, a comma) is dropped, a tab holds what `tablegs` allows (six
-/// channels, two of them youtube), and no more tabs are taken than the screen has.
+/// channels, two of them youtube), and no more tabs are taken than a device holds open.
 fn parse_channels(v: &str) -> Vec<Vec<(Platform, String)>> {
     parse_channels_counted(v).0
 }
 
 /// [`parse_channels`], and whether it left out channels that were fine but did not fit (a seventh channel
-/// in a tab, a ninth tab): those are lost on the next save, so the person is told.
+/// in a tab, a fifty-first tab): those are lost on the next save, so the person is told.
 fn parse_channels_counted(v: &str) -> (Vec<Vec<(Platform, String)>>, bool) {
     use heatsync_core::tablegs::{room_for, value_ok};
     let mut cut = false;
@@ -580,7 +580,7 @@ fn parse_channels_counted(v: &str) -> (Vec<Vec<(Platform, String)>>, bool) {
         })
         .filter(|t: &Vec<_>| !t.is_empty())
         .collect();
-    let max = heatsync_core::layout::MAX_TABS;
+    let max = heatsync_core::tablegs::MAX_OPEN_TABS;
     cut |= tabs.len() > max;
     (tabs.into_iter().take(max).collect(), cut)
 }
@@ -1659,6 +1659,14 @@ pub(crate) fn render(cfg: &Config) -> String {
 mod tests {
     use super::*;
 
+    /// `n` one-channel tabs as a `channels=` value.
+    fn tabs(n: usize) -> String {
+        (0..n)
+            .map(|i| format!("c{i}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("hs-config-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
@@ -2563,14 +2571,30 @@ mod tests {
             channels_cut("channels=a+b+c+d+e+f+g\n"),
             "a seventh channel in a tab"
         );
-        let many = (0..9)
-            .map(|i| format!("c{i}"))
-            .collect::<Vec<_>>()
-            .join(",");
         assert!(
-            channels_cut(&format!("tab_pos=top\nchannels={many}\n")),
-            "a ninth tab"
+            !channels_cut(&format!("tab_pos=top\nchannels={}\n", tabs(50))),
+            "fifty tabs all fit"
         );
+        assert!(
+            channels_cut(&format!("tab_pos=top\nchannels={}\n", tabs(51))),
+            "a fifty-first tab"
+        );
+    }
+
+    #[test]
+    fn fifty_tabs_in_the_settings_all_reopen_and_a_fifty_first_is_cut_and_told() {
+        let max = heatsync_core::tablegs::MAX_OPEN_TABS;
+        let text = format!("channels={}\n", tabs(50));
+        assert!(!channels_cut(&text));
+        let got = parse(&text).channels;
+        assert_eq!(got.len(), 50);
+        assert_eq!(got[49], vec![(Platform::Twitch, "c49".to_string())]);
+        let text = format!("channels={}\n", tabs(51));
+        assert!(channels_cut(&text), "the person is told");
+        let got = parse(&text).channels;
+        assert_eq!(got.len(), max);
+        assert_eq!(got[max - 1], vec![(Platform::Twitch, "c49".to_string())]);
+        assert!(heatsync_core::i18n::tr("config.channels_cut").contains("50"));
     }
 
     #[test]
@@ -2708,12 +2732,12 @@ mod tests {
             2
         );
         assert_eq!(got.len(), 3, "the third youtube is out, kick is in");
-        // no more tabs than the screen has
-        let many = (0..50)
-            .map(|i| format!("c{i}"))
-            .collect::<Vec<_>>()
-            .join(",");
-        assert_eq!(parse_channels(&many).len(), heatsync_core::layout::MAX_TABS);
+        // no more tabs than a device holds open
+        assert_eq!(parse_channels(&tabs(50)).len(), 50);
+        assert_eq!(
+            parse_channels(&tabs(51)).len(),
+            heatsync_core::tablegs::MAX_OPEN_TABS
+        );
     }
 
     #[test]

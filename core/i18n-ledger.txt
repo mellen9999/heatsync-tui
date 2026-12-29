@@ -157,7 +157,7 @@ cli.usage_search	660f4ded	cc8b8181
 cli.usage_top	5f1a9fa7	61b53c5e
 clip.no_stdin	f1d57de1	40d6e7d4
 color.bad	e611f547	40150e42
-config.channels_cut	f459be03	da1cb775
+config.channels_cut	cb7b4246	1b2d0530
 config.kept	ca9a0a78	69746b95
 config.save_failed	16e3033f	aae3683e
 convos.empty	937ced84	43e0ac58
@@ -598,6 +598,7 @@ input.status_tablist_on	25f30d66	a7b9640a
 input.status_tabnum_heat	97749fed	e61ba456
 input.status_tabnum_off	5e5089d4	eb7d872c
 input.status_tabnum_unread	d784bdbc	027c48b4
+input.status_tabs_full	1a42120b	18208aab
 input.status_title_off	bc3f0f74	158597be
 input.status_title_on	20f91ec2	4d0d155c
 input.status_twitch_stopped	5ae4a4b7	5fb850e5
@@ -1030,6 +1031,7 @@ proto.redeemed_cost	ee449492	fb8aa86b
 proto.redeemed_title	363e92a4	9be78afb
 proto.resub	09f869f4	6f4ffbf1
 proto.resub_months	80378676	c766ad46
+proto.room_full	1657d1f6	bdb6cd13
 proto.shared	a600fd16	8a557ee0
 proto.shared_from	ebd110ab	ddb890db
 proto.shout_in	9921d2b7	5dbadf74

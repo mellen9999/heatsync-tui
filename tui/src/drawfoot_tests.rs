@@ -306,6 +306,51 @@ fn a_tab_bar_longer_than_the_row_ends_in_a_mark_and_cuts_no_name() {
 }
 
 #[test]
+fn fifty_tabs_draw_at_eighty_columns_scrolling_to_the_focus_with_no_name_cut() {
+    let mut a = app();
+    a.channels.clear();
+    a.emotes.clear();
+    for i in 0..50 {
+        a.channels
+            .push(Channel::new(&format!("room{i:02}"), Platform::Twitch, 5));
+        a.emotes.push(EmoteSet::new().into());
+    }
+    for focus in [0, 1, 9, 10, 25, 48, 49] {
+        a.focus = focus;
+        let r = bar(&a, 80);
+        assert_eq!(r.chars().count(), 80, "{r:?}");
+        assert!(
+            r.contains(&format!(" room{focus:02} ")),
+            "focus {focus}: {r:?}"
+        );
+        // a cut end is a mark, and every tab shown is whole
+        assert_eq!(
+            r.starts_with('\u{2039}'),
+            focus > 0 && !r.contains("room00"),
+            "{r:?}"
+        );
+        for part in r
+            .trim_matches(|c| c == '\u{2039}' || c == '\u{203a}' || c == ' ')
+            .split('\u{2502}')
+        {
+            let part = part.trim();
+            assert!(
+                part.is_empty() || part.len() == 6,
+                "a cut name {part:?} in {r:?}"
+            );
+        }
+    }
+    a.focus = 49;
+    let r = bar(&a, 80);
+    assert!(!r.contains('\u{203a}'), "the last tab is in view: {r:?}");
+    // the narrowest bars still show the focused tab
+    for w in [20, 12] {
+        a.focus = 30;
+        assert!(bar(&a, w).contains("room30") || w < 12, "{w}");
+    }
+}
+
+#[test]
 fn a_tab_reads_as_its_bare_name_never_a_prefix_an_at_or_a_platform_letter() {
     const UC: &str = "UCexample-00000000000002";
     let mut a = app();

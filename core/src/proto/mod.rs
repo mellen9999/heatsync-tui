@@ -256,6 +256,9 @@ pub enum Event {
     /// a twitch ROOMSTATE: the channel's current chat modes.
     Room(String, RoomState),
     Pong,
+    /// `error` "max channels reached" (or "max subscriptions reached"): the socket holds the most rooms it may and
+    /// refused a join. the frame names no room.
+    RoomsFull,
     /// `profile:color`: a user's picked name color, by paint-space id.
     Color {
         /// paint-space id, when the push named one.
@@ -532,6 +535,14 @@ pub fn parse(raw: &str) -> Event {
         "chat:send_kick_result" => send_result(&v, false),
         "chat:send_youtube_result" => send_result(&v, true),
         "pong" => Event::Pong,
+        "error"
+            if matches!(
+                v.get("message").and_then(Value::as_str),
+                Some("max channels reached" | "max subscriptions reached")
+            ) =>
+        {
+            Event::RoomsFull
+        }
         // a user's name color changed on heatsync (paint space id).
         "profile:color" => {
             let id = v

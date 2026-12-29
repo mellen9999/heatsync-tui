@@ -12,6 +12,11 @@ use crate::Platform;
 
 pub const MAX_LEGS: usize = 6;
 pub const MAX_YOUTUBE_LEGS: usize = 2;
+/// the chat tabs a device holds open, as the extension and the desktop app: one number for what a restart reopens
+/// and what a person may add by hand.
+pub const MAX_OPEN_TABS: usize = 50;
+/// the rooms one socket may sit in (the server's `roomsPerSocket`): a room past it is refused by name, not by chance.
+pub const SOCKET_ROOMS: usize = 50;
 
 /// the order the primaries sit in a tab.
 const ORDER: [Platform; 3] = [Platform::Twitch, Platform::Kick, Platform::Youtube];

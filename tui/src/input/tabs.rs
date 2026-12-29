@@ -55,6 +55,19 @@ pub(crate) fn add_tab(app: &mut App, subs: &[Sub]) {
     let Some((platform, name)) = subs.first() else {
         return;
     };
+    // a restart reopens this many and no more: a tab past it would be lost on the next start
+    let open = app
+        .channels
+        .iter()
+        .filter(|c| c.kind == heatsync_core::TabKind::Channel)
+        .count();
+    if open >= heatsync_core::tablegs::MAX_OPEN_TABS {
+        app.status = Some(trf(
+            "input.status_tabs_full",
+            &[("n", &heatsync_core::tablegs::MAX_OPEN_TABS.to_string())],
+        ));
+        return;
+    }
     let mut ch = Channel::new(name, *platform, crate::SCROLLBACK);
     ch.extra = subs[1..].to_vec();
     for (p, n) in ch.subs() {
@@ -176,4 +189,29 @@ pub(super) fn close_channel(app: &mut App) {
     app.emotes.remove(app.focus);
     app.focus = app.focus.min(app.channels.len().saturating_sub(1));
     save_state(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tab_past_fifty_is_not_opened_and_the_person_is_told() {
+        let mut a = crate::special::tests::app();
+        a.channels.clear();
+        a.emotes.clear();
+        for i in 0..heatsync_core::tablegs::MAX_OPEN_TABS {
+            add_tab(&mut a, &[(Platform::Kick, format!("room{i:02}"))]);
+        }
+        assert_eq!(a.channels.len(), 50);
+        assert!(a.status.is_none());
+        add_tab(&mut a, &[(Platform::Kick, "one_more".into())]);
+        assert_eq!(
+            a.channels.len(),
+            50,
+            "a fifty-first would be lost on restart"
+        );
+        assert_eq!(a.emotes.len(), 50);
+        assert!(a.status.as_deref().is_some_and(|s| s.contains("50")));
+    }
 }
