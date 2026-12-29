@@ -130,7 +130,7 @@ fn the_plus_mark_stands_before_the_name_after_the_role_badges_not_after_the_name
     let mut m = msg("hi");
     m.badges = vec![Badge::new(BadgeKind::Moderator)];
     let t = text(&lay(&m, &look, 40)[0]);
-    let (mark, name) = (t.find(" H ").expect("mark"), t.find("bob").expect("name"));
+    let (mark, name) = (t.find("H ").expect("mark"), t.find("bob").expect("name"));
     assert!(
         t.starts_with(&Badge::new(BadgeKind::Moderator).glyph().to_string()) && mark < name,
         "{t:?}"
@@ -233,4 +233,39 @@ fn only_the_name_answered_goes_and_never_a_line_that_would_be_left_empty() {
     assert_eq!(say("@bob hi", None), "bob: @bob hi");
     // only the name: kept, the line is not left empty
     assert!(say("@bob", Some("bob")).ends_with("bob: @bob"));
+}
+
+/// the columns of each badge letter and the plus mark `H`, left to right, measured in cells (a letter is one
+/// cell, so the gap between two is the columns between them)
+fn badge_cols(row: &str, marks: &[char]) -> Vec<usize> {
+    row.chars()
+        .enumerate()
+        .filter(|(_, c)| marks.contains(c))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+#[test]
+fn the_plus_mark_leaves_the_gap_the_role_badges_leave_each_other() {
+    let user = member();
+    let look = Look {
+        user: Some(&user),
+        ..Look::default()
+    };
+    let mut m = msg("hi");
+    m.badges = vec![Badge::new(BadgeKind::Moderator), Badge::new(BadgeKind::Vip)];
+    let t = text(&lay(&m, &look, 40)[0]);
+    let letters = [
+        Badge::new(BadgeKind::Moderator).glyph(),
+        Badge::new(BadgeKind::Vip).glyph(),
+        'H',
+    ];
+    let cols = badge_cols(&t, &letters);
+    assert_eq!(cols.len(), 3, "{t:?}");
+    let between: Vec<usize> = cols.windows(2).map(|w| w[1] - w[0] - 1).collect();
+    assert_eq!(
+        between[0], between[1],
+        "gap between the two role badges {} cells, into the plus mark {}: {t:?}",
+        between[0], between[1]
+    );
 }

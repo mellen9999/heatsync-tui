@@ -1317,7 +1317,7 @@ fn layout_rows(
     let plus = look.user.and_then(|l| l.plus_months());
     let lead = !m.badges.is_empty() || extra;
     if let Some(months) = plus {
-        crate::plusmark::lay(&mut b, months, look, mode, lead);
+        crate::plusmark::lay(&mut b, months, look, mode);
     }
     // the heat bar of someone warm, right against the badges, one run with them: the one gap is
     // before the name
