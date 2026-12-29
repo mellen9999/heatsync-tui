@@ -2401,6 +2401,8 @@ mod emotemenu_tests;
 mod found_tests;
 #[path = "../heldtests.rs"]
 mod heldtests;
+#[path = "../meline_tests.rs"]
+mod meline_tests;
 #[path = "../mockofflinetests.rs"]
 mod mockofflinetests;
 #[path = "../modcmdtests.rs"]

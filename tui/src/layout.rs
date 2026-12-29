@@ -1385,7 +1385,12 @@ fn layout_rows(
     }
     // a line that pings you keeps a plain white ": " like the desktop app: its red fill says it is for you
     // (a blue `▌` there read as a purple rectangle where the colon goes).
-    b.prefix(Span::styled(": ", palette::TEXT), 2);
+    // a /me line has no colon: `name words` reads as one sentence ("mellen goes to the store")
+    if m.extra.action {
+        b.prefix(Span::styled(" ", palette::TEXT), 1);
+    } else {
+        b.prefix(Span::styled(": ", palette::TEXT), 2);
+    }
     // /me: the user's color, italic. a highlighted line is marked by its teal fill alone (fill.rs):
     // reversed on top of the fill it read teal on a white band, not white on teal like every other fill.
     let mut hue = palette::TEXT;
@@ -1423,6 +1428,15 @@ fn layout_rows(
     // the words is left off the screen (the extension's rule); copy, search and sending read the full text
     let text = match (&m.reply_to, marks.is_empty()) {
         (Some(to), true) => unreply(text, to),
+        _ => text,
+    };
+    // the stand-in for a line you just sent as `/me words` still holds what you typed (a refusal puts it back in
+    // the box); it reads as its words alone, the way its echo will
+    let text = match (
+        m.extra.action && m.extra.send.is_some(),
+        heatsync_core::slash::me_body(text),
+    ) {
+        (true, Some(words)) => words,
         _ => text,
     };
     layout_text_in(
@@ -2342,7 +2356,7 @@ mod wrap_tests {
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
         assert_eq!(
             flat(&rows),
-            [" ◇ first message in this channel", " u: hello"]
+            [" ◇ first message in this channel", " u hello"]
         );
         let body = &rows[1].line.spans[3];
         assert!(body.style.add_modifier.contains(Modifier::ITALIC));

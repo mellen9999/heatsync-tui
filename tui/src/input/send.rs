@@ -1055,6 +1055,8 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, (typed, sid, at): (&s
     if let Some(id) = row.uid.clone() {
         app.paints.want(&id);
     }
+    // a `/me` line has no colon after the name, from the moment it is sent
+    row.extra.action = heatsync_core::slash::me_body(typed).is_some();
     if let Some(sent) = row.extra.sent.as_mut() {
         sent.id = sid.into();
     }
