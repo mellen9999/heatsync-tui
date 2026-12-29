@@ -91,7 +91,8 @@ impl Console {
     /// the picture of the emoji of `m` as the layout will ask for it: its key, built from a clear
     /// picture, so every pixel of it is the backdrop.
     fn ready(&self, m: &Message, look: &Look) {
-        let under = crate::zebra::under_with(m, crate::fill::of(m, false), look.zebra);
+        let under =
+            crate::zebra::under_with(m, crate::fill::of(m, false, look.marks.first), look.zebra);
         let key = picture_key(emojikey::key("🌇", 2), under);
         self.fb.test_ready_emoji(
             &self.fmt,

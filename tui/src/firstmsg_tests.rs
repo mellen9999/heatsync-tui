@@ -3,7 +3,7 @@
 //! for a line that came live and for one the scrollback told.
 
 use crate::app::{App, Feed};
-use crate::palette::FILL_PURPLE;
+use crate::palette::{FILL_PURPLE, FILL_TEAL};
 use crate::special::tests::app;
 use heatsync_core::{Channel, Platform};
 use ratatui::backend::TestBackend;
@@ -29,7 +29,11 @@ fn live() -> (App, std::sync::mpsc::Sender<crate::net::ChatEvent>) {
 }
 
 fn irc(first: bool) -> String {
-    let flag = if first { r#""isFirstMsg":true,"# } else { "" };
+    irc_with(if first { r#""isFirstMsg":true,"# } else { "" })
+}
+
+/// a live twitch line with `flag` (a json fragment ending in a comma) among its fields
+fn irc_with(flag: &str) -> String {
     format!(
         r#"{{"type":"irc:message","channel":"x_7","message":{{"type":"privmsg","id":"m1","username":"kevin00n",{flag}"content":"It been a min","timestamp":{}}}}}"#,
         crate::clock::now_ms().unsigned_abs()
@@ -120,20 +124,97 @@ fn a_plain_line_beside_it_has_no_label_and_no_fill() {
     assert!((0..buf.area.width).all(|x| buf[(x, line)].bg != FILL_PURPLE));
 }
 
-#[test]
-fn a_first_message_the_scrollback_tells_is_drawn_the_same() {
+const ID: &str = "b6c4ce3d-4361-4169-88f8-211b9dfcb0ba";
+
+/// the line as the scrollback tells it: the archive's row (no flags, no wrapper) plus twitch's own tags and
+/// words for it from the recent-lines answer, read the way the history load reads them.
+fn history(tags: &str, words: &str) -> App {
     let (mut a, _tx) = live();
-    // the archive row, as the history reads it, then the recent-lines feed's word that it was twitch's first-msg
     let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "kevin00n", "It been a min", 1);
     m.extra.send = None;
     m.extra.sent = None;
     m.extra.mine = false;
-    m.id = Some("b6c4ce3d-4361-4169-88f8-211b9dfcb0ba".into());
-    let body = serde_json::json!({"messages": [
-        "@first-msg=1;id=b6c4ce3d-4361-4169-88f8-211b9dfcb0ba;mod=0 :kevin00n!kevin00n@kevin00n.tmi.twitch.tv PRIVMSG #x_7 :It been a min"
-    ]});
+    m.id = Some(ID.into());
+    let body = serde_json::json!({"messages": [format!(
+        "@{tags};id={ID};mod=0 :kevin00n!kevin00n@kevin00n.tmi.twitch.tv PRIVMSG #x_7 :{words}"
+    )]});
     let mut rows = vec![m];
-    crate::firstflag::mark(&mut rows, &crate::firstflag::ids(&body));
+    crate::histflags::mark(&mut rows, &crate::histflags::read(&body));
     a.channels[0].backfill("x_7", rows);
+    a
+}
+
+fn live_with(flag: &str) -> App {
+    let (mut a, tx) = live();
+    assert!(crate::net::forward(
+        heatsync_core::proto::parse(&irc_with(flag)),
+        &tx
+    ));
+    crate::feed::drain_feed(&mut a);
+    a
+}
+
+#[test]
+fn a_first_message_the_scrollback_tells_is_drawn_the_same() {
+    let a = history("first-msg=1", "It been a min");
     assert_first_row(&drawn(&a));
+}
+
+/// the line's cells on the fill (all but the name's black cutout), and the cell of its words
+fn line_cells(buf: &Buffer, fill: Color) -> (usize, ratatui::buffer::Cell) {
+    let y = row_of(buf, "kevin00n").expect("the line");
+    let on = (0..buf.area.width)
+        .filter(|&x| buf[(x, y)].bg == fill)
+        .count();
+    let at = text(buf, y).find("It been").unwrap();
+    let at = text(buf, y)[..at].chars().count() as u16;
+    (on, buf[(at, y)].clone())
+}
+
+#[test]
+fn a_highlighted_message_wears_its_teal_fill_live_and_from_the_scrollback() {
+    let w = 60 - "kevin00n".len();
+    let live = drawn(&live_with(r#""isHighlighted":true,"#));
+    let hist = drawn(&history("msg-id=highlighted-message", "It been a min"));
+    for buf in [&live, &hist] {
+        assert_eq!(line_cells(buf, FILL_TEAL).0, w, "{}", dump(buf));
+        assert!(
+            row_of(buf, LABEL).is_none(),
+            "a highlight has no label line"
+        );
+    }
+    // a line twitch did not flag stays plain
+    let plain = drawn(&history("msg-id=sub", "It been a min"));
+    assert_eq!(line_cells(&plain, FILL_TEAL).0, 0);
+}
+
+#[test]
+fn a_me_line_is_italic_live_and_from_the_scrollback() {
+    let live = drawn(&live_with(r#""isAction":true,"#));
+    let hist = drawn(&history("first-msg=0", "\u{1}ACTION It been a min\u{1}"));
+    for buf in [&live, &hist] {
+        let (_, c) = line_cells(buf, FILL_PURPLE);
+        assert!(c.modifier.contains(Modifier::ITALIC), "{}", dump(buf));
+    }
+    let plain = drawn(&history("first-msg=0", "It been a min"));
+    let (_, c) = line_cells(&plain, FILL_PURPLE);
+    assert!(!c.modifier.contains(Modifier::ITALIC));
+}
+
+#[test]
+fn with_the_first_message_switch_off_the_whole_row_goes_label_and_fill() {
+    for mut a in [
+        live_with(r#""isFirstMsg":true,"#),
+        history("first-msg=1", "It been a min"),
+    ] {
+        a.marks.first = false;
+        let buf = drawn(&a);
+        assert!(row_of(&buf, LABEL).is_none(), "{}", dump(&buf));
+        let y = row_of(&buf, "kevin00n").expect("the line is still there");
+        assert!(
+            (0..buf.area.width).all(|x| buf[(x, y)].bg != FILL_PURPLE),
+            "{}",
+            dump(&buf)
+        );
+    }
 }

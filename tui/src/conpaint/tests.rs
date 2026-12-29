@@ -280,7 +280,9 @@ fn every_filled_row_kind_reads_on_the_console_and_keeps_its_fill() {
         for console in [false, true] {
             let mut rows = rows_of(&m);
             if console {
-                if let Some(f) = crate::fill::of(&m, crate::layout::mentions_any(&m.text, &me())) {
+                if let Some(f) =
+                    crate::fill::of(&m, crate::layout::mentions_any(&m.text, &me()), true)
+                {
                     crate::fill::paint(&mut rows, f, true);
                 }
             }
@@ -413,7 +415,7 @@ fn unsettled_the_kernel_shows_a_label_on_its_own_fill_and_no_red_fill() {
     let mut black_fill = false;
     for (_, m) in filled() {
         let mut rows = rows_of(&m);
-        if let Some(f) = crate::fill::of(&m, crate::layout::mentions_any(&m.text, &me())) {
+        if let Some(f) = crate::fill::of(&m, crate::layout::mentions_any(&m.text, &me()), true) {
             crate::fill::paint(&mut rows, f, true);
         }
         let buf = draw(rows);

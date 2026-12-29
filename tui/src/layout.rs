@@ -1176,7 +1176,7 @@ pub(crate) fn layout_message(
     look: &Look,
 ) -> Vec<RowPlan> {
     let pinged = pings_me(m, look.me);
-    let fill = crate::fill::of(m, pinged);
+    let fill = crate::fill::of(m, pinged, look.marks.first);
     let under = crate::zebra::under_with(m, fill, look.zebra);
     let striped = under == crate::zebra::Under::Stripe;
     let look = &Look { under, ..*look };

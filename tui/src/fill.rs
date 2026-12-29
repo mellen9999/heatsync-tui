@@ -12,8 +12,9 @@ use ratatui::style::{Color, Modifier, Style};
 
 pub(crate) use crate::palette::Fill;
 
-/// the fill this line wears, if any. a line aimed at you outranks the rest.
-pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
+/// the fill this line wears, if any. a line aimed at you outranks the rest. `first` is the first-message
+/// switch: off, a first message is a plain line (no purple, as on the extension and the desktop app).
+pub(crate) fn of(m: &Message, pinged: bool, first: bool) -> Option<Fill> {
     if m.gone.is_some() {
         return None;
     }
@@ -47,7 +48,7 @@ pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
             K::Notice | K::Spike | K::Mod | K::Mode => None,
         };
     }
-    if m.extra.first {
+    if first && m.extra.first {
         return Some(Fill::Purple);
     }
     m.extra.highlight.then_some(Fill::Teal)
@@ -80,6 +81,11 @@ pub(crate) fn cutout(s: Style) -> Style {
 mod tests {
     use super::*;
     use heatsync_core::{Note, Platform};
+
+    /// the fill with the first-message switch on
+    fn of(m: &Message, pinged: bool) -> Option<Fill> {
+        super::of(m, pinged, true)
+    }
     use ratatui::text::Span;
 
     fn msg() -> Message {
@@ -123,6 +129,9 @@ mod tests {
         // a first message that cheered keeps its purple
         cheer.extra.first = true;
         assert_eq!(of(&cheer, false), Some(Fill::Purple));
+        // the first-message switch off: it is a plain line again, and a ping still reds it
+        assert_eq!(super::of(&cheer, false, false), None);
+        assert_eq!(super::of(&cheer, true, false), Some(Fill::Red));
     }
 
     #[test]

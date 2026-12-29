@@ -102,7 +102,7 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
         let failed = got.is_none();
         let mut msgs = got.unwrap_or_default();
         if let Some(v) = &lines {
-            crate::firstflag::mark(&mut msgs, &crate::firstflag::ids(v));
+            crate::histflags::mark(&mut msgs, &crate::histflags::read(v));
         }
         // who spoke, to look the id up for: the archive's lines have none
         let said: Vec<String> = if platform == Platform::Twitch {
@@ -252,6 +252,7 @@ pub(crate) fn drain_history(app: &mut App) {
         me_kick,
         me_yt,
         zebra,
+        marks,
         status,
         paints,
         ..
@@ -322,7 +323,7 @@ pub(crate) fn drain_history(app: &mut App) {
                         m.refs(),
                         &m.text,
                         *big_lines,
-                        crate::zebra::under(m, names, *zebra),
+                        crate::zebra::under(m, names, *zebra, marks.first),
                     );
                 }
             }
@@ -349,6 +350,7 @@ pub(crate) fn drain_emotes(app: &mut App) {
         me_kick,
         me_yt,
         zebra,
+        marks,
         ..
     } = app;
     let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
@@ -389,7 +391,7 @@ pub(crate) fn drain_emotes(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
-                crate::zebra::under(m, names, *zebra),
+                crate::zebra::under(m, names, *zebra, marks.first),
             );
         }
     }
@@ -1357,6 +1359,7 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
         me_kick,
         me_yt,
         zebra,
+        marks,
         previews,
         alerts,
         paints,
@@ -1395,7 +1398,7 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
     let due = sweep.due((*focus, *zebra, *big_lines), Instant::now());
     if let Some(ch) = channels.get(*focus).filter(|_| due) {
         for m in backlog(ch) {
-            let under = crate::zebra::under(m, names, *zebra);
+            let under = crate::zebra::under(m, names, *zebra, marks.first);
             request_stacks(
                 store,
                 fb,

@@ -326,6 +326,7 @@ fn prefetch_focused(app: &mut App) {
         me_kick,
         me_yt,
         zebra,
+        marks,
         globals,
         ..
     } = app;
@@ -339,7 +340,7 @@ fn prefetch_focused(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
-                crate::zebra::under(m, names, *zebra),
+                crate::zebra::under(m, names, *zebra, marks.first),
             );
         }
     }

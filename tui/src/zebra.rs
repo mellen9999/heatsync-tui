@@ -63,8 +63,8 @@ impl Under {
 
 /// what this line's pictures sit on: its fill if it wears one (a notification, a ping, a first message),
 /// else the stripe when its turn has come, else black.
-pub(crate) fn under(m: &Message, me: crate::layout::Names, on: bool) -> Under {
-    under_with(m, crate::fill::of(m, pings_me(m, me)), on)
+pub(crate) fn under(m: &Message, me: crate::layout::Names, on: bool, first: bool) -> Under {
+    under_with(m, crate::fill::of(m, pings_me(m, me), first), on)
 }
 
 /// [`under`] for a line whose fill is already known.
@@ -81,7 +81,7 @@ pub(crate) fn under_with(m: &Message, fill: Option<Fill>, on: bool) -> Under {
 /// message): a filled row keeps its turn but is not striped.
 #[cfg(test)]
 pub(crate) fn striped(m: &Message, me: crate::layout::Names, on: bool) -> bool {
-    under(m, me, on) == Under::Stripe
+    under(m, me, on, true) == Under::Stripe
 }
 
 /// a row drawn in red (a timeout or ban line, a run with a ban in it) is not striped: red on

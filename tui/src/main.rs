@@ -100,7 +100,6 @@ mod fill;
 mod filltests;
 mod filters;
 mod find;
-mod firstflag;
 #[cfg(test)]
 mod firstmsg_tests;
 #[cfg(test)]
@@ -117,6 +116,7 @@ mod heap;
 mod held;
 mod helpcmd;
 mod hints;
+mod histflags;
 mod hsauth;
 #[cfg(all(test, target_os = "linux"))]
 mod hsmarkfb_tests;
