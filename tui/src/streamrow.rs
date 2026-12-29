@@ -145,11 +145,15 @@ pub(crate) fn look(m: &Message, paints: &Paints, follow: &FollowLog, seen: &Seen
             m.color.as_deref(),
             map,
             seen.color(m.platform, &m.user),
-            prof.color.as_deref(),
+            // a heatsync-picked colour is never a twitch name's (twitch's own is the perk)
+            prof.color
+                .as_deref()
+                .filter(|_| m.platform != Platform::Twitch),
         ),
-        badge: None,
-        stv_badge: None,
-        plus: None,
+        // the badges that hang off the same id as the paint, like the desktop app's rows
+        badge: prof.badge,
+        stv_badge: prof.stv_badge.clone(),
+        plus: prof.plus,
     }
 }
 
@@ -621,6 +625,66 @@ mod tests {
         // the follow map is twitch logins: a kick row never borrows it
         let kick = row_of(r#"{"type":"stream:offline","platform":"kick","channel":"c_7"}"#);
         assert_eq!(look(&kick, &paints, &follow, &seen).color, None);
+    }
+
+    /// bobross, greekgodx, itsaident, heller on 12-29: a twitch row's name wears twitch's own chat colour (the follow map's,
+    /// or the one looked up), never the steady colour made from the name, and the badges of its id come with the paint
+    #[test]
+    fn a_twitch_rows_name_wears_the_colour_its_chain_found_and_its_badges_come_with_it() {
+        use crate::layout::{layout_message, name_color, EmoteMode, Look};
+        use heatsync_core::emote::EmoteSet;
+        let mut paints = Paints::new();
+        paints.insert_for_test(
+            "777",
+            UserLook {
+                badge: heatsync_core::hsbadge::by_id("ember"),
+                stv_badge: Some("https://cdn.7tv.app/badge/x/3x".into()),
+                plus: Some(1_700_000_000),
+                color: Some("#00ff00".into()),
+                ..Default::default()
+            },
+        );
+        let mut follow = FollowLog::default();
+        let seen = Seen::default();
+        let row = row_of(
+            r#"{"type":"stream:online","platform":"twitch","channel":"c_7","userId":"777","game":"Doom"}"#,
+        );
+        let name_fg = |u: &UserLook| {
+            let set = EmoteSet::new();
+            let rows = layout_message(
+                &row,
+                &set,
+                EmoteMode::Text,
+                80,
+                &Look {
+                    user: Some(u),
+                    ..Look::default()
+                },
+            );
+            rows[0]
+                .line
+                .spans
+                .iter()
+                .find(|s| s.content.as_ref() == "c_7")
+                .map(|s| s.style.fg)
+                .expect("the name is on the row")
+        };
+        // nothing known: the steady colour; the heatsync-picked green is not a twitch name's
+        let bare = look(&row, &paints, &follow, &seen);
+        assert_eq!(bare.color, None);
+        assert_eq!(
+            name_fg(&bare),
+            Some(name_color(Platform::Twitch, "c_7", None, None))
+        );
+        // the badges of the id are there
+        assert!(bare.badge.is_some() && bare.stv_badge.is_some() && bare.plus.is_some());
+        // twitch's colour lands (the background lookup): the row restyles
+        follow.set_colors(vec![("c_7".into(), "#ff8800".into())]);
+        let found = look(&row, &paints, &follow, &seen);
+        assert_eq!(found.color.as_deref(), Some("#ff8800"));
+        let want = name_color(Platform::Twitch, "c_7", Some("#ff8800"), None);
+        assert_eq!(name_fg(&found), Some(want));
+        assert_ne!(want, name_color(Platform::Twitch, "c_7", None, None));
     }
 
     #[test]

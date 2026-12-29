@@ -432,6 +432,17 @@ fn room_of(ch: &Channel, platform: Platform) -> Option<&str> {
     ch.subs().find(|(p, _)| *p == platform).map(|(_, n)| n)
 }
 
+/// the room a line's badges are the pictures of: the room the line itself came from (a mention echoed into the mentions
+/// tab, or a followed channel's row in another room's tab, is not from the tab's own room), else the tab's room for its
+/// platform. the room's map is asked for by the sweep when any open tab has the room.
+fn room_for<'a>(ch: &'a Channel, m: &'a Message) -> Option<&'a str> {
+    let own = m.extra.channel.as_str();
+    if !own.is_empty() && valid_room(own) {
+        return Some(own);
+    }
+    room_of(ch, m.platform)
+}
+
 /// what a layout needs to draw a tab's badges: the pictures, and which tab.
 #[derive(Clone, Copy)]
 pub(crate) struct BadgeView<'a> {
@@ -503,7 +514,7 @@ fn slots<'a>(
             continue;
         }
         let pic = view.map_or(Pic::Never, |(pics, ch)| {
-            room_of(ch, m.platform).map_or(Pic::Never, |room| pics.pic(m.platform, room, &bd))
+            room_for(ch, m).map_or(Pic::Never, |room| pics.pic(m.platform, room, &bd))
         });
         out.push(match pic {
             Pic::At(u) => Slot::Pic(bd, Some(u)),

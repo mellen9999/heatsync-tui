@@ -649,6 +649,7 @@ fn account_live(v: serde_json::Value) -> Option<Live> {
         login,
         game: s.category.chars().take(GAME_MAX).collect(),
         title: String::new(),
+        started: 0,
     })
 }
 
@@ -826,6 +827,7 @@ fn status(follows: &[Dev], before: &picker::Live, ends: &Ends) -> Result<Vec<Liv
                     login,
                     game,
                     title: String::new(),
+                    started: 0,
                 });
             }
         }

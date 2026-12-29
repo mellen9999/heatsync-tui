@@ -743,3 +743,30 @@ fn missing_or_loading_badge_data_draws_no_empty_brackets() {
         }
     }
 }
+
+/// ennortix's red mention row, 12-29: a line shown in a tab that is not its room's (the mentions tab has no room at all)
+/// wore the letters S G H where the same line in its own room had pictures. its badges are its own room's
+#[test]
+fn a_line_from_another_room_wears_its_own_rooms_pictures_not_letters() {
+    let mut pics = BadgePics::new(true);
+    pics.seed(Platform::Twitch, "ennortix_room", twitch_map());
+    let sub = vec![badge("subscriber", 12)];
+    let mut m = msg(Platform::Twitch, sub);
+    let at = |pics: &BadgePics, ch: &Channel, m: &Message| {
+        slots(Some((pics, ch)), m, None, true)
+            .iter()
+            .map(|s| s.url().map(str::to_string))
+            .collect::<Vec<_>>()
+    };
+    let mentions = Channel::special(heatsync_core::TabKind::Mentions, 10);
+    let other = Channel::new("some_other_room", Platform::Twitch, 10);
+    // no room on the line (an old one): the tab's own room, or none
+    assert_eq!(at(&pics, &mentions, &m), [None], "no room, no picture");
+    // the line says where it came from: its room's picture, in any tab
+    m.extra.channel = "ennortix_room".into();
+    assert_eq!(at(&pics, &mentions, &m), [Some(SUB12.to_string())]);
+    assert_eq!(at(&pics, &other, &m), [Some(SUB12.to_string())]);
+    // a room name no url may carry is not trusted: the tab's room again
+    m.extra.channel = "../x".into();
+    assert_eq!(at(&pics, &mentions, &m), [None]);
+}

@@ -817,6 +817,20 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
         }
         _ => false,
     };
+    // a stream row's streamer with no colour of their own on it: twitch's, asked for in the background
+    if l.platform == Platform::Twitch
+        && l.color.is_none()
+        && matches!(
+            l.note.as_ref().map(|n| n.kind),
+            Some(
+                heatsync_core::NoteKind::Live
+                    | heatsync_core::NoteKind::Offline
+                    | heatsync_core::NoteKind::Category
+            )
+        )
+    {
+        app.special.follow.want(&l.user);
+    }
     let follow = l.stream.as_ref().is_some_and(|s| s.follow);
     if follow {
         // live list changed — the picker's cached rows are now stale.
@@ -1311,6 +1325,8 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
             .rescan(&mut app.channels, &fresh, app.personal.on());
     }
     app.heat.pump();
+    // a streamer's twitch colour landing restyles the rows that name them
+    let coloured = app.special.follow.pump();
     app.previews.pump(app.alerts.streamer);
     app.badges.pump();
     crate::card::pump(app);
@@ -1323,7 +1339,7 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     }
     // a picture paint's colours landing restyles the names already on screen
     let painted = app.paints.take_swatched();
-    pics || news || painted
+    pics || news || painted || coloured
 }
 
 /// when the focused tab's last lines were last asked for their pictures. a line asks once as it

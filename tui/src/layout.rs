@@ -1210,7 +1210,14 @@ fn layout_rows(
     cut: bool,
 ) -> (Vec<RowPlan>, bool) {
     // the chat color wins; a heatsync-picked one fills in for a user with none.
-    let user_color = name_color(m.platform, &m.user, m.color.as_deref(), look.user);
+    // a stream row's name wears what its chain found (the frame's, the follow map's, twitch's own as looked up, chat's):
+    // `look.user.color` holds it, resolved at draw time, so a source that lands later restyles the row
+    let native = m.color.as_deref().or_else(|| {
+        crate::streamrow::is_row(m)
+            .then(|| look.user.and_then(|l| l.color.as_deref()))
+            .flatten()
+    });
+    let user_color = name_color(m.platform, &m.user, native, look.user);
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;

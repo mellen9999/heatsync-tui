@@ -1146,6 +1146,72 @@ pub(crate) fn plain_login(login: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
+/// twitch's own chat colour of up to [`COLOR_BATCH`] logins in one call, from the same public gql: each login with its
+/// `#rrggbb` (None = twitch has none for them, they never picked one). `None` for the call when it failed, so the logins
+/// go again later. one request, 3s at most.
+pub fn twitch_chat_colors(logins: &[String]) -> Option<Vec<(String, Option<String>)>> {
+    let logins: Vec<&String> = logins
+        .iter()
+        .filter(|l| plain_login(l))
+        .take(COLOR_BATCH)
+        .collect();
+    if logins.is_empty() {
+        return Some(Vec::new());
+    }
+    let heads: Vec<String> = (0..logins.len())
+        .map(|i| format!("$l{i}:String!"))
+        .collect();
+    let users: Vec<String> = (0..logins.len())
+        .map(|i| format!("u{i}:user(login:$l{i}){{chatColor}}"))
+        .collect();
+    let vars: serde_json::Map<String, serde_json::Value> = logins
+        .iter()
+        .enumerate()
+        .map(|(i, l)| (format!("l{i}"), serde_json::json!(l.to_lowercase())))
+        .collect();
+    let body = serde_json::json!({
+        "query": format!("query({}){{{}}}", heads.join(","), users.join(" ")),
+        "variables": vars,
+    });
+    let resp = agent()
+        .post(GQL)
+        .header("Client-Id", GQL_CLIENT_ID)
+        .config()
+        .timeout_global(Some(Duration::from_secs(3)))
+        .build()
+        .send_json(body)
+        .ok()?;
+    let v: serde_json::Value =
+        serde_json::from_reader(resp.into_body().into_reader().take(MAX_GQL)).ok()?;
+    parse_chat_colors(&v, &logins)
+}
+
+/// most logins one colour call names.
+pub const COLOR_BATCH: usize = 20;
+
+/// gql answer → each asked login's colour. hostile: a colour is `#rgb` or `#rrggbb` and nothing else, anything else is
+/// no colour; no `data` is a failed call.
+fn parse_chat_colors(
+    v: &serde_json::Value,
+    logins: &[&String],
+) -> Option<Vec<(String, Option<String>)>> {
+    let data = v.get("data").filter(|d| d.is_object())?;
+    Some(
+        logins
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                let color = data
+                    .pointer(&format!("/u{i}/chatColor"))
+                    .and_then(|c| c.as_str())
+                    .and_then(heatsync_core::namecolor::parse_hex)
+                    .map(|rgb| format!("#{rgb:06x}"));
+                (l.to_lowercase(), color)
+            })
+            .collect(),
+    )
+}
+
 /// gql answer → the user's id: a plain number string, never zero.
 fn parse_user_id(v: &serde_json::Value) -> Option<u64> {
     let id = v.pointer("/data/user/id")?.as_str()?;
@@ -1678,6 +1744,35 @@ mod tests {
             ]
         );
         assert!(ids_in(&serde_json::json!({})).is_empty());
+    }
+
+    #[test]
+    fn a_chat_colour_answer_is_checked_before_it_is_believed() {
+        let asked: Vec<String> = ["heller", "bobross", "nocolor", "gone_1", "evil"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let refs: Vec<&String> = asked.iter().collect();
+        let v = serde_json::json!({"data": {
+            "u0": {"chatColor": "#B22222"},
+            "u1": {"chatColor": "#f80"},
+            "u2": {"chatColor": null},
+            "u3": null,
+            "u4": {"chatColor": "red; drop table"}
+        }});
+        let got = parse_chat_colors(&v, &refs).unwrap();
+        assert_eq!(
+            got,
+            vec![
+                ("heller".to_string(), Some("#b22222".to_string())),
+                ("bobross".to_string(), Some("#ff8800".to_string())),
+                ("nocolor".to_string(), None),
+                ("gone_1".to_string(), None),
+                ("evil".to_string(), None),
+            ]
+        );
+        assert!(parse_chat_colors(&serde_json::json!({"errors": []}), &refs).is_none());
+        assert!(parse_chat_colors(&serde_json::Value::Null, &refs).is_none());
     }
 
     #[test]

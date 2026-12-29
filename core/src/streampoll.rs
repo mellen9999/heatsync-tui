@@ -32,6 +32,8 @@ pub struct Live {
     pub login: String,
     pub game: String,
     pub title: String,
+    /// when the stream started, unix seconds (0: not known). two go-lives found by one read are told in this order.
+    pub started: u64,
 }
 
 fn text(v: &Value, k: &str) -> String {
@@ -61,6 +63,11 @@ pub fn page(v: &Value) -> Option<(Vec<Live>, Option<String>)> {
                 login,
                 game: text(r, "game_name"),
                 title: text(r, "title"),
+                started: r
+                    .get("started_at")
+                    .and_then(Value::as_str)
+                    .and_then(crate::iso::parse)
+                    .map_or(0, |t| u64::try_from(t).unwrap_or(0)),
             })
         })
         .collect();
@@ -186,6 +193,19 @@ impl Tracker {
                 Some(_) => {}
             }
         }
+        // go-lives of one read are told in the order the streams started (what the server's pushes say), the login's
+        // order only between ones that started in the same second or have no start
+        let places: Vec<usize> = (0..fed.changes.len())
+            .filter(|&i| matches!(fed.changes[i], Change::Online(_)))
+            .collect();
+        let mut ons: Vec<Change> = places.iter().map(|&i| fed.changes[i].clone()).collect();
+        ons.sort_by_key(|c| match c {
+            Change::Online(l) => l.started,
+            _ => 0,
+        });
+        for (i, c) in places.into_iter().zip(ons) {
+            fed.changes[i] = c;
+        }
         // missing: carried for a read, offline on the second
         let mut left: Vec<Key> = self
             .live
@@ -246,6 +266,7 @@ pub fn channels(v: &Value) -> Option<Vec<Live>> {
                     login,
                     game: text(r, "game_name"),
                     title: text(r, "title"),
+                    started: 0,
                 })
             })
             .collect(),
@@ -367,7 +388,42 @@ mod tests {
             login: login.into(),
             game: game.into(),
             title: "t".into(),
+            started: 0,
         }
+    }
+
+    // greekgodx and itsaident, 12-29: found by one read, told in the order the streams started, not the alphabet
+    #[test]
+    fn two_go_lives_of_one_read_come_in_the_order_the_streams_started() {
+        let mut t = Tracker::default();
+        t.feed(vec![live("other_1", "Go")], 1000);
+        let at = |login: &str, started: &str| {
+            page(&json!({"data": [{"user_id": "55", "user_login": login, "game_name": "Go", "title": "t",
+                "type": "live", "started_at": started}]}))
+            .unwrap()
+            .0
+            .remove(0)
+        };
+        let now = vec![
+            live("other_1", "Go"),
+            at("greekgodx", "2026-12-29T19:03:10Z"),
+            at("itsaident", "2026-12-29T19:01:40Z"),
+            at("zed_9", "garbage"),
+        ];
+        let told: Vec<String> = t
+            .feed(now, 1030)
+            .changes
+            .iter()
+            .filter_map(|c| match c {
+                Change::Online(l) => Some(l.login.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            told,
+            ["zed_9", "itsaident", "greekgodx"],
+            "no start sorts first, then by start"
+        );
     }
 
     #[test]
@@ -423,7 +479,8 @@ mod tests {
                 id: "11".into(),
                 login: "alpha".into(),
                 game: "Doom".into(),
-                title: "go".into()
+                title: "go".into(),
+                started: 0,
             }
         );
         assert_eq!(
