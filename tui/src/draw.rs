@@ -1016,7 +1016,14 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
         return;
     }
 
-    let names: Vec<String> = app.channels.iter().map(|c| c.label().to_string()).collect();
+    let names: Vec<String> = app
+        .channels
+        .iter()
+        .map(|c| match c.kind.is_special() {
+            true => c.label().to_string(),
+            false => crate::tablabel::shown(c.label()),
+        })
+        .collect();
     let name_w = names.iter().map(|n| n.width()).max().unwrap_or(0).min(24);
     let top = crate::tabwin::first(app.channels.len(), app.manage_cursor, list.height as usize);
     for (i, ch) in app.channels.iter().enumerate().skip(top) {
@@ -2384,6 +2391,50 @@ mod scroll_tests {
             r.iter().any(|l| l.contains('❯') && l.contains("room25")),
             "{r:#?}"
         );
+    }
+
+    // a tab draws its channel's name lowercase wherever the name got its capitals: a saved name (a restart reads
+    // it back as it was kept), a youtube channel's own name, a merged tab's first channel. the kept name is not rewritten
+    #[test]
+    fn a_tab_name_draws_lowercase_in_the_bar_the_column_and_the_manage_list() {
+        let mut yt = Channel::new("vid1", Platform::Youtube, 50);
+        yt.owner = "Dr Disrespect".into();
+        let merged = Channel::new("XQc", Platform::Twitch, 50);
+        let mut a = crate::special::tests::app();
+        a.channels = vec![
+            Channel::new("DrDisrespect", Platform::Twitch, 50),
+            yt,
+            merged,
+        ];
+        for pos in [TabPos::Top, TabPos::Left] {
+            a.tab_pos = pos;
+            let mut t = Terminal::new(TestBackend::new(60, 6)).unwrap();
+            t.draw(|f| draw_tabs(f, f.area(), &a)).unwrap();
+            let all = rows(&t).join("\n");
+            for want in ["drdisrespect", "dr disrespect", "xqc"] {
+                assert!(all.contains(want), "{want}: {all}");
+            }
+            assert!(
+                !all.contains("DrDisrespect")
+                    && !all.contains("Dr Disrespect")
+                    && !all.contains("XQc"),
+                "{all}"
+            );
+        }
+        let mut t = Terminal::new(TestBackend::new(60, 8)).unwrap();
+        t.draw(|f| draw_manage(f, f.area(), &a)).unwrap();
+        let all = rows(&t).join("\n");
+        assert!(
+            all.contains("drdisrespect")
+                && all.contains("dr disrespect")
+                && !all.contains("DrDisrespect"),
+            "{all}"
+        );
+        assert_eq!(
+            a.channels[0].name, "DrDisrespect",
+            "the kept name is as it was"
+        );
+        assert_eq!(a.channels[1].label(), "Dr Disrespect");
     }
 
     #[test]

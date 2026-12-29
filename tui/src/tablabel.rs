@@ -83,10 +83,16 @@ pub(crate) struct Label<'a> {
     pub live: bool,
 }
 
+/// a channel's name as its tab draws it: lowercase, whatever case it was kept in (a youtube channel's own name, a
+/// saved one). drawn that way here only; the name the tab keeps is never rewritten
+pub(crate) fn shown(name: &str) -> String {
+    name.to_lowercase()
+}
+
 /// the label as spans; `width` = the room the tab has (the column), None = as long as it needs.
 pub(crate) fn spans(l: &Label, width: Option<u16>, tab: Style) -> Vec<Span<'static>> {
     let sep = if l.count.is_empty() { "" } else { " " };
-    let all = format!(" {}{sep}{} ", l.name, l.count);
+    let all = format!(" {}{sep}{} ", shown(l.name), l.count);
     if !l.live {
         return vec![Span::styled(
             width.map_or(all.clone(), |w| fit(all, w)),
@@ -139,6 +145,20 @@ mod tests {
         let mut x = l("x_7");
         x.count = &n;
         assert_eq!(flat(&spans(&x, None, s)), " x_7 ");
+    }
+
+    #[test]
+    fn a_name_draws_lowercase_and_is_kept_as_it_was() {
+        let s = Style::default();
+        let mut x = l("DrDisrespect");
+        x.count = "";
+        assert_eq!(flat(&spans(&x, None, s)), " drdisrespect ");
+        assert_eq!(
+            flat(&spans(&l("Dr Disrespect"), None, s)),
+            " dr disrespect 12 "
+        );
+        assert_eq!(flat(&spans(&l("ÄÖ_Ñame"), None, s)), " äö_ñame 12 ");
+        assert_eq!(x.name, "DrDisrespect");
     }
 
     #[test]
