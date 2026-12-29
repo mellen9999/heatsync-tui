@@ -5,7 +5,7 @@ use heatsync_core::emote::EmoteSet;
 use heatsync_core::namebook::NameBook;
 use heatsync_core::namecolor::{hashed, readable};
 use heatsync_core::{Message, Platform};
-use ratatui::style::Color;
+use ratatui::style::{Color, Style};
 
 use crate::layout::{name_color, rgb_color};
 
@@ -444,6 +444,65 @@ fn a_tagged_name_with_a_paint_wears_it_across_the_name_in_bold() {
         true,
     );
     assert_eq!(flat(&rows), flat(&plain));
+    crate::layout::pretend_colorterm(false);
+}
+
+/// the red for-you row (any filled row) writes its words white, but a name in them keeps its colour or paint on the
+/// black cutout the sender's name sits on; the desktop app and the extension draw it the same way.
+#[test]
+fn a_name_in_a_filled_line_keeps_its_colour_and_paint_on_the_black_cutout() {
+    use ratatui::style::Modifier;
+    crate::layout::pretend_colorterm(true);
+    let paint = gradient();
+    let b = book();
+    let tag = tagger(&b);
+    let tagger: Tagger = &tag;
+    let pt = |_: Platform, n: &str, _: bool, whole: &str| {
+        (n == "Amy_T").then(|| crate::paintruns::runs(&paint, whole, crate::layout::truecolor()))
+    };
+    let look = Look {
+        tagged: Some(tagger),
+        tag_paint: Some(&pt),
+        ..Look::default()
+    };
+    let mut m = line(Platform::Twitch, "zed", None, "hey Amy_T and blue");
+    m.extra.first = true; // a filled row
+    let rows = layout_message(
+        &m,
+        &EmoteSet::new(),
+        crate::layout::EmoteMode::Text,
+        40,
+        &look,
+    );
+    let cells = |word: &str| -> Vec<(Option<Color>, Option<Color>, bool)> {
+        let all: Vec<(char, Style)> = rows
+            .iter()
+            .flat_map(|r| r.line.spans.iter())
+            .flat_map(|s| s.content.chars().map(|c| (c, s.style)))
+            .collect();
+        let text: String = all.iter().map(|c| c.0).collect();
+        let from = text.find(word).expect("the word is on screen");
+        let from = text[..from].chars().count();
+        all[from..from + word.chars().count()]
+            .iter()
+            .map(|c| (c.1.fg, c.1.bg, c.1.add_modifier.contains(Modifier::BOLD)))
+            .collect()
+    };
+    let amy = cells("Amy_T");
+    assert!(
+        amy.iter().all(|c| c.1 == Some(Color::Black) && c.2),
+        "cutout, bold: {amy:?}"
+    );
+    assert_ne!(
+        amy[0].0, amy[4].0,
+        "the paint runs across the name: {amy:?}"
+    );
+    let blue = cells("blue");
+    assert!(
+        blue.iter()
+            .all(|c| c.1 == Some(Color::Black) && c.2 && c.0 != PLAIN),
+        "colour on the cutout: {blue:?}"
+    );
     crate::layout::pretend_colorterm(false);
 }
 
