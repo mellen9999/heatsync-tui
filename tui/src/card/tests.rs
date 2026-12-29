@@ -263,6 +263,7 @@ fn card_of_bob(f: &std::sync::Arc<crate::hsauth::testkit::Fake>, id: Option<&str
         registered: id.is_some(),
         profile_id: id.map(str::to_string),
         rows: Vec::new(),
+        ..Info::default()
     })))
     .unwrap();
     pump(&mut a);
@@ -538,6 +539,7 @@ fn bang_on_a_chat_line_reports_the_person_through_the_cards_own_report() {
         registered: true,
         profile_id: Some("u7".into()),
         rows: Vec::new(),
+        ..Info::default()
     })))
     .unwrap();
     pump(&mut a);
@@ -599,6 +601,7 @@ fn a_report_from_the_cursor_in_the_demo_never_opens_a_card_and_a_stranger_says_s
         registered: false,
         profile_id: None,
         rows: Vec::new(),
+        ..Info::default()
     })))
     .unwrap();
     pump(&mut b);
@@ -819,4 +822,102 @@ fn counts_and_ages_are_white() {
     }
     assert_eq!(value_style("", "looking up"), palette::TEXT);
     assert_eq!(value_style("", FAILED), palette::OVER);
+}
+
+// "follow on twitch" / "follow on kick" / "subscribe on youtube": the card names a streamer's own page on each platform
+// they are on, as words with the address in them, and only those
+fn link_lines(a: &App) -> Vec<String> {
+    let c = a.card.as_ref().unwrap();
+    lines(c, 80, None)
+        .iter()
+        .map(|l| {
+            l.spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect::<String>()
+        })
+        .filter(|t| t.contains("https://"))
+        .collect()
+}
+
+#[test]
+fn the_profile_names_the_pages_of_the_platforms_it_has() {
+    let v = json!({"profile": {
+        "twitch_username": "Zq_7", "kick_username": "zq-7",
+        "youtube_channel_id": "UCabcdefghijklmnopqrstuv", "youtube_username": "ignored"
+    }});
+    assert_eq!(
+        parse(&v, NOW).pages,
+        [
+            (Platform::Twitch, "Zq_7".to_string()),
+            (Platform::Kick, "zq-7".to_string()),
+            (Platform::Youtube, "UCabcdefghijklmnopqrstuv".to_string()),
+        ]
+    );
+    // the card's own display identity wins; a name that is no name is no page
+    let v = json!({"profile": {
+        "twitch_username": "old", "display_identity": {"twitch": "new"},
+        "kick_username": "a/b", "youtube_username": "@zq7"
+    }});
+    assert_eq!(
+        parse(&v, NOW).pages,
+        [
+            (Platform::Twitch, "new".to_string()),
+            (Platform::Youtube, "@zq7".to_string()),
+        ]
+    );
+    assert!(parse(
+        &json!({"profile": {"is_anonymous": true, "twitch_username": "x"}}),
+        NOW
+    )
+    .pages
+    .is_empty());
+}
+
+#[test]
+fn a_card_lists_the_follow_pages_it_knows_and_nothing_else() {
+    let mut a = on_cursor();
+    press(&mut a, KeyCode::Esc);
+    let (tx, rx) = channel();
+    open_named_with(&mut a, Platform::Twitch, "bob", |_, _, _, _| rx);
+    // no answer yet: the name the card was opened on is a twitch name
+    assert_eq!(
+        link_lines(&a),
+        [" follow on twitch: https://www.twitch.tv/bob"]
+    );
+    tx.send(Got::Info(Some(Info {
+        registered: true,
+        pages: vec![
+            (Platform::Kick, "bob-k".into()),
+            (Platform::Youtube, "@bobtube".into()),
+        ],
+        ..Info::default()
+    })))
+    .unwrap();
+    pump(&mut a);
+    assert_eq!(
+        link_lines(&a),
+        [
+            " follow on twitch: https://www.twitch.tv/bob",
+            " follow on kick: https://kick.com/bob-k",
+            " subscribe on youtube: https://www.youtube.com/@bobtube",
+        ]
+    );
+    // a link is blue and underlined, like any link in chat, so it reads as one
+    let c = a.card.as_ref().unwrap();
+    let all = lines(c, 80, None);
+    let l = all
+        .iter()
+        .find(|l| l.to_string().contains("kick.com"))
+        .unwrap();
+    assert!(l.spans[1].style.add_modifier.contains(Modifier::UNDERLINED));
+}
+
+#[test]
+fn a_youtube_chatters_name_is_not_a_channel() {
+    let mut a = on_cursor();
+    press(&mut a, KeyCode::Esc);
+    let (_tx, rx) = channel();
+    open_named_with(&mut a, Platform::Youtube, "Some Name", |_, _, _, _| rx);
+    assert!(link_lines(&a).is_empty());
 }

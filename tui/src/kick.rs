@@ -74,6 +74,15 @@ fn classify(status: u16) -> Option<Fail> {
     }
 }
 
+/// a room's rule said in words (`said`: kickroom's, with how long for followers-only): for a room that takes only
+/// followers, the way to follow comes after (its page, a link).
+fn rule_text(why: Why, slug: &str, said: String) -> String {
+    match why {
+        Why::Followers => heatsync_core::followlink::with_follow(&said, Platform::Kick, slug),
+        _ => said,
+    }
+}
+
 fn say(notes: &Sender<Note>, slug: &str, text: &str) {
     let _ = notes.send(Note {
         channel: Some(slug.to_lowercase()),
@@ -126,7 +135,10 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
                     lock: None,
                 });
             }
-            Err(Fail::Rule(why)) => say(&notes, &slug, &crate::kickroom::words(why, &slug)),
+            Err(Fail::Rule(why)) => {
+                let said = crate::kickroom::words(why, &slug);
+                say(&notes, &slug, &rule_text(why, &slug, said))
+            }
             Err(Fail::Wait(why, ms)) => say(&notes, &slug, &why.text_wait(Some(ms))),
             Err(_) => say(&notes, &slug, tr("input.kick_not_sent")),
         }
@@ -241,6 +253,22 @@ fn body(id: u64, text: &str, reply: Option<&str>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // a kick room that takes only followers says where to follow after its words, as a page in the line
+    #[test]
+    fn a_followers_only_room_names_its_page_and_other_rules_do_not() {
+        assert_eq!(
+            rule_text(Why::Followers, "Zq-7", "followers-only mode: 6 min".into()),
+            "followers-only mode: 6 min · follow on kick: https://kick.com/zq-7"
+        );
+        for why in [Why::Banned, Why::Subs, Why::Links] {
+            assert_eq!(rule_text(why, "zq-7", why.text().into()), why.text());
+        }
+        assert_eq!(
+            rule_text(Why::Followers, "a/b", "followers-only mode".into()),
+            "followers-only mode"
+        );
+    }
 
     #[test]
     fn a_reply_adds_the_parent_id_and_a_plain_send_does_not() {

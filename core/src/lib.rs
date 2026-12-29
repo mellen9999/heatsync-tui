@@ -36,6 +36,7 @@ pub mod feedact;
 pub mod filter;
 pub mod followevents;
 pub mod followimport;
+pub mod followlink;
 pub mod gif;
 pub mod hashtag;
 pub mod heat;

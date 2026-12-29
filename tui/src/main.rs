@@ -128,6 +128,7 @@ mod hsmarkfb_tests;
 #[cfg(test)]
 mod hstag_tests;
 mod http;
+mod hyperlink;
 mod imgcache;
 mod inline;
 #[cfg(test)]
@@ -860,6 +861,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         std::env::var("TERM").unwrap_or_default()
     };
     app.mouse = mouse::wanted(app.mouse_pref, &term, app.fb.is_some());
+    let hyperlinks = hyperlink::available(&term, app.fb.is_some());
     if app.mouse {
         let _ = io::Write::write_all(&mut io::stdout(), mouse::ON.as_bytes());
         let _ = io::Write::flush(&mut io::stdout());
@@ -1573,6 +1575,14 @@ fn run(
                 ),
                 Err(_) => (None, None),
             };
+            // the follow pages on this frame, written as links where the terminal knows them
+            if hyperlinks && !zebra::console_now() {
+                let links = match &drew {
+                    Ok(done) => hyperlink::scan(done.buffer),
+                    Err(_) => Vec::new(),
+                };
+                terminal.backend_mut().set_links(links);
+            }
             let drew = drew.map(|_| ());
             // images in the rows the scroll pushes out are overwritten first: a
             // terminal carries a sixel past the region's top, it does not drop it.

@@ -95,6 +95,13 @@ pub fn classify_notice(line: &str) -> Option<Note> {
         }
         None => return None,
     };
+    // a room that takes only followers: the same line says where to follow (its page, a link)
+    let text = match (&channel, id) {
+        (Some(c), Some(i)) if i.starts_with("msg_followersonly") => {
+            heatsync_core::followlink::with_follow(&text, heatsync_core::Platform::Twitch, c)
+        }
+        _ => text,
+    };
     // the words twitch said, not ours: the seconds of a timeout are in them
     let lock = id.and_then(|i| heatsync_core::lock::from_notice(i, said, crate::clock::now_ms()));
     Some(Note {
@@ -512,6 +519,28 @@ mod tests {
             Some("slow mode — please wait a moment")
         );
         assert_eq!(notice_text("host_on"), None);
+    }
+
+    // a room that takes only followers: the refusal says where to follow, a page in the line
+    #[test]
+    fn a_followers_only_notice_names_the_page_to_follow_on() {
+        for id in [
+            "msg_followersonly",
+            "msg_followersonly_followed",
+            "msg_followersonly_zero",
+        ] {
+            let l =
+                format!("@msg-id={id} :tmi.twitch.tv NOTICE #Zq_7 :This room is followers-only.");
+            let n = classify_notice(&l).unwrap();
+            assert!(
+                n.text
+                    .ends_with(" · follow on twitch: https://www.twitch.tv/zq_7"),
+                "{id}: {}",
+                n.text
+            );
+        }
+        let l = "@msg-id=msg_subsonly :tmi.twitch.tv NOTICE #zq_7 :subs only";
+        assert!(!classify_notice(l).unwrap().text.contains("https://"));
     }
 
     #[test]

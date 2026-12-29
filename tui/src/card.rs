@@ -27,6 +27,8 @@ pub(crate) struct Info {
     /// their heatsync user id, when a real account (the id notes hang off).
     pub(crate) profile_id: Option<String>,
     pub(crate) rows: Vec<(&'static str, String)>,
+    /// the channels the profile names, by platform: where their own page is (`followlink`).
+    pub(crate) pages: Vec<(Platform, String)>,
 }
 
 pub(crate) enum Load {
@@ -248,6 +250,32 @@ pub(crate) fn parse(v: &Value, now: i64) -> Info {
             },
         ));
     }
+    // the platforms they are on, in the card's order: their own pages, where to follow or subscribe
+    let pages: Vec<(Platform, String)> = real
+        .map(|p| {
+            let id = |k: &str| text(p, &format!("/display_identity/{k}"));
+            [
+                (
+                    Platform::Twitch,
+                    id("twitch").or_else(|| text(p, "/twitch_username")),
+                ),
+                (
+                    Platform::Kick,
+                    id("kick").or_else(|| text(p, "/kick_username")),
+                ),
+                (
+                    Platform::Youtube,
+                    text(p, "/youtube_channel_id")
+                        .or_else(|| id("youtube"))
+                        .or_else(|| text(p, "/youtube_username")),
+                ),
+            ]
+            .into_iter()
+            .filter_map(|(pl, n)| Some((pl, n?.to_string())))
+            .filter(|(pl, n)| heatsync_core::followlink::page(*pl, n).is_some())
+            .collect()
+        })
+        .unwrap_or_default();
     Info {
         registered: real.is_some(),
         profile_id: real
@@ -255,6 +283,28 @@ pub(crate) fn parse(v: &Value, now: i64) -> Info {
             .filter(|id| heatsync_core::notes::server_id(id))
             .map(str::to_string),
         rows,
+        pages,
+    }
+}
+
+impl Card {
+    /// where to follow or subscribe to them: a plain link to their own page on each platform the card
+    /// knows them on, the profile's channel first, else the name the card was opened on (a twitch or kick
+    /// chatter has a channel there; a youtube chatter's name is not a channel).
+    fn follow_pages(&self) -> Vec<(Platform, String)> {
+        let known = match &self.load {
+            Load::Got(i) => i.pages.as_slice(),
+            _ => &[],
+        };
+        [Platform::Twitch, Platform::Kick, Platform::Youtube]
+            .into_iter()
+            .filter_map(|p| {
+                let name = known.iter().find(|(q, _)| *q == p).map(|(_, n)| n.clone());
+                let own = (p == self.platform && p != Platform::Youtube).then(|| self.user.clone());
+                let name = name.or(own)?;
+                heatsync_core::followlink::page(p, &name).map(|_| (p, name))
+            })
+            .collect()
     }
 }
 
@@ -739,6 +789,21 @@ pub(crate) fn lines(
         out.push(Line::from(vec![
             Span::styled(format!(" {:<11}", label("note")), palette::TEXT),
             Span::styled(format!("{cut}{more}"), palette::TEXT),
+        ]));
+    }
+    for (p, name) in c.follow_pages() {
+        let Some(url) = heatsync_core::followlink::page(p, &name) else {
+            continue;
+        };
+        out.push(Line::from(vec![
+            Span::styled(
+                format!(" {}: ", heatsync_core::followlink::label(p)),
+                palette::TEXT,
+            ),
+            Span::styled(
+                url,
+                crate::linkstyle::style(Style::new(), false, crate::zebra::console_now()),
+            ),
         ]));
     }
     if c.report.is_some() {

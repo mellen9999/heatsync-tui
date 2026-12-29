@@ -9,6 +9,7 @@ use ratatui::layout::{Position, Size};
 use std::io::{self, Stdout, Write};
 use unicode_width::UnicodeWidthStr;
 
+use crate::hyperlink::{self, Span};
 use crate::sched::FrameOut;
 use crate::scroll::Shift;
 
@@ -24,6 +25,8 @@ pub struct HeldBackend<W: Write = FrameOut<Stdout>> {
     /// where we last put the cursor: ratatui asks before a clear, and asking the
     /// terminal can time out (a late reply from tmux) — it is never asked.
     cursor: Position,
+    /// the stretches of this frame that are hyperlinks (see hyperlink.rs): written between a link's open and close.
+    links: Vec<Span>,
 }
 
 impl<W: Write> HeldBackend<W> {
@@ -33,7 +36,20 @@ impl<W: Write> HeldBackend<W> {
             held: Vec::new(),
             shown: None,
             cursor: Position::ORIGIN,
+            links: Vec::new(),
         }
+    }
+
+    /// the hyperlinks of the frame about to be written.
+    pub(crate) fn set_links(&mut self, links: Vec<Span>) {
+        self.links = links;
+    }
+
+    /// which link the cell at (x, y) belongs to.
+    fn link_at(&self, x: u16, y: u16) -> Option<usize> {
+        self.links
+            .iter()
+            .position(|l| l.y == y && (l.x0..l.x1).contains(&x))
     }
 
     /// something else may have changed the terminal's cursor (a stop and a continue, a clear): the next
@@ -110,9 +126,38 @@ impl<W: Write> HeldBackend<W> {
     fn paint(&mut self, cells: &[(u16, u16, Cell)]) -> io::Result<()> {
         // no cells, no bytes: the writer ends every draw with a colour reset, even for none
         if !cells.is_empty() {
-            self.inner.draw(no_trailing_blanks(cells))?;
+            if self.links.is_empty() {
+                self.inner.draw(no_trailing_blanks(cells))?;
+            } else {
+                self.paint_linked(cells)?;
+            }
         }
+        // a frame's links are that frame's
+        self.links.clear();
         Backend::flush(&mut self.inner)
+    }
+
+    /// the cells in runs: each run of one link is written between that link's open and close, the rest as ever.
+    fn paint_linked(&mut self, cells: &[(u16, u16, Cell)]) -> io::Result<()> {
+        let items: Vec<(u16, u16, &Cell)> = no_trailing_blanks(cells).collect();
+        let mut i = 0;
+        while i < items.len() {
+            let at = self.link_at(items[i].0, items[i].1);
+            let mut j = i + 1;
+            while j < items.len() && self.link_at(items[j].0, items[j].1) == at {
+                j += 1;
+            }
+            if let Some(k) = at {
+                let open = hyperlink::open(&self.links[k].url);
+                self.inner.write_all(open.as_bytes())?;
+            }
+            self.inner.draw(items[i..j].iter().copied())?;
+            if at.is_some() {
+                self.inner.write_all(hyperlink::CLOSE.as_bytes())?;
+            }
+            i = j;
+        }
+        Ok(())
     }
 }
 

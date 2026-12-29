@@ -1648,6 +1648,11 @@ fn spawn<F>(
     std::thread::spawn(move || {
         let ((o, dead, undo), link) = f();
         let logged_out = dead || is_logged_out(&o.text);
+        // a kick or twitch room that takes only followers: the same line says where to follow
+        let mut o = o;
+        if send.is_some() && !o.ok && o.text == tr("input.notice_msg_followersonly") {
+            o.text = heatsync_core::followlink::with_follow(&o.text, platform, &channel);
+        }
         if logged_out {
             who.forget(); // a dead login must not linger on disk
         }
