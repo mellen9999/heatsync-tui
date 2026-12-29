@@ -64,6 +64,9 @@ pub(crate) struct Hist {
     pub(crate) failed: bool,
     /// the room's heatsync sends: (platform message id, send id).
     pub(crate) origins: Vec<(String, String, u32)>,
+    /// (lowercase login, twitch id) of history senders the archive gave no id for, asked of heatsync: the id the
+    /// paint, plus mark and badges are looked up by.
+    pub(crate) ids: Vec<(String, String)>,
 }
 
 /// the archive holds a room by its twitch or kick name, and a youtube one by its channel id (in any
@@ -92,17 +95,67 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
         let live = ask.and_then(|h| h.join().ok()).flatten();
         let failed = got.is_none();
         let msgs = got.unwrap_or_default();
+        // who spoke, to look the id up for: the archive's lines have none
+        let said: Vec<String> = if platform == Platform::Twitch {
+            msgs.iter()
+                .filter(|m| m.uid.is_none() && m.note.is_none())
+                .map(|m| m.user.to_lowercase())
+                .collect()
+        } else {
+            Vec::new()
+        };
         if failed || !msgs.is_empty() || !origins.is_empty() {
             let _ = tx.send(Hist {
                 platform,
-                name,
+                name: name.clone(),
                 msgs,
                 live,
                 failed,
                 origins,
+                ids: Vec::new(),
             });
         }
+        // the archive's rows carry no sender id, and the paint, plus mark and badges are looked up by id: the lines
+        // are on screen first, then one request for the room's recent lines (as the extension and the desktop app
+        // make for their history) says who is who
+        if !said.is_empty() {
+            let ids: Vec<(String, String)> = http::recent_ids(&name)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(n, _)| said.contains(n))
+                .collect();
+            if !ids.is_empty() {
+                let _ = tx.send(Hist {
+                    platform,
+                    name,
+                    msgs: Vec::new(),
+                    live: None,
+                    failed: false,
+                    origins: Vec::new(),
+                    ids,
+                });
+            }
+        }
     });
+}
+
+/// stamp the ids that came for a room's history on the lines that have none, and ask for their looks.
+fn apply_ids(
+    ch: &mut heatsync_core::Channel,
+    paints: &mut crate::paints::Paints,
+    ids: &[(String, String)],
+) {
+    for (login, id) in ids {
+        paints.want(id);
+        for m in ch.messages.iter_mut().filter(|m| {
+            m.uid.is_none()
+                && m.note.is_none()
+                && m.platform == Platform::Twitch
+                && m.user.to_lowercase() == *login
+        }) {
+            m.uid = Some(id.clone());
+        }
+    }
 }
 
 /// the rooms the open tabs read, each once (a room open in two tabs is one), at most 50.
@@ -142,6 +195,7 @@ fn spawn_origins(tx: &Sender<Hist>, platform: Platform, name: String) {
                 live: None,
                 failed: false,
                 origins,
+                ids: Vec::new(),
             });
         }
     });
@@ -191,6 +245,7 @@ pub(crate) fn drain_history(app: &mut App) {
         me_yt,
         zebra,
         status,
+        paints,
         ..
     } = app;
     let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
@@ -201,6 +256,7 @@ pub(crate) fn drain_history(app: &mut App) {
         live,
         failed,
         origins,
+        ids,
     }) = hist_rx.try_recv()
     {
         if failed {
@@ -228,6 +284,9 @@ pub(crate) fn drain_history(app: &mut App) {
                 m
             });
             channels[i].backfill(&name, msgs.collect());
+            for c in channels.iter_mut().filter(|c| c.matches(platform, &name)) {
+                apply_ids(c, paints, &ids);
+            }
             // then what the server says went out through heatsync folds them
             for c in channels.iter_mut().filter(|c| c.matches(platform, &name)) {
                 for (id, sid, legs) in &origins {
@@ -2856,6 +2915,81 @@ mod tests {
         assert_eq!(sender_uid(&ch, &hist), None);
     }
 
+    /// the archive's rows carry no sender id, so a history line has no paint, plus mark or badges until its sender is
+    /// resolved: the lines draw first, then the ids come (before: none ever did, unless that name spoke live)
+    #[test]
+    fn a_history_line_gets_its_senders_id_after_it_drew_and_then_the_plus_mark() {
+        let (mut a, _tx) = live();
+        let tab = 0;
+        let mut h1 = archived("h1", "old");
+        h1.platform = Platform::Twitch;
+        h1.user = "Bob".into();
+        h1.extra.ts = 100;
+        let mut h2 = archived("h2", "older");
+        h2.platform = Platform::Twitch;
+        h2.user = "ボブ".into();
+        h2.extra.ts = 90;
+        let room = a.channels[tab].name.clone();
+        let say = |a: &mut App, msgs: Vec<Message>, ids: Vec<(String, String)>| {
+            a.hist_tx
+                .send(Hist {
+                    platform: Platform::Twitch,
+                    name: room.clone(),
+                    msgs,
+                    live: None,
+                    failed: false,
+                    origins: Vec::new(),
+                    ids,
+                })
+                .unwrap();
+            drain_history(a);
+        };
+        say(&mut a, vec![h2, h1], Vec::new());
+        let shown = |a: &App| -> Vec<Option<String>> {
+            a.channels[tab]
+                .messages
+                .iter()
+                .filter(|m| m.id.as_deref().is_some_and(|i| i.starts_with('h')))
+                .map(|m| m.uid.clone())
+                .collect()
+        };
+        assert_eq!(shown(&a), vec![None, None], "drawn first, no id yet");
+        assert_eq!(
+            plus_months_of(
+                &a.paints,
+                sender_uid(&a.channels[tab], &a.channels[tab].messages[0]),
+                &a.channels[tab].messages[0]
+            ),
+            None
+        );
+        a.paints.insert_for_test(
+            "42",
+            crate::paints::UserLook {
+                plus: Some(i64::try_from(crate::clock::now_secs()).unwrap() - 400 * 86_400),
+                ..Default::default()
+            },
+        );
+        say(&mut a, Vec::new(), vec![("bob".into(), "42".into())]);
+        let ch = &a.channels[tab];
+        let bob = ch
+            .messages
+            .iter()
+            .find(|m| m.id.as_deref() == Some("h1"))
+            .unwrap();
+        assert_eq!(bob.uid.as_deref(), Some("42"));
+        assert_eq!(
+            plus_months_of(&a.paints, sender_uid(ch, bob), bob),
+            Some(13),
+            "the mark is a year and a month on"
+        );
+        let other = ch
+            .messages
+            .iter()
+            .find(|m| m.id.as_deref() == Some("h2"))
+            .unwrap();
+        assert_eq!(other.uid, None, "a name not in the answer stays as it was");
+    }
+
     #[test]
     fn a_history_that_could_not_be_asked_says_so_and_adds_nothing() {
         let (mut a, _tx) = live();
@@ -2868,6 +3002,7 @@ mod tests {
                 live: None,
                 failed: true,
                 origins: Vec::new(),
+                ids: Vec::new(),
             })
             .unwrap();
         drain_history(&mut a);
@@ -2912,6 +3047,7 @@ mod tests {
                         ("t1".into(), "s-1".into(), 0),
                         ("k1".into(), "s-1".into(), 0),
                     ],
+                    ids: Vec::new(),
                 })
                 .unwrap();
         };
@@ -2936,6 +3072,7 @@ mod tests {
                 live: None,
                 failed: false,
                 origins: Vec::new(),
+                ids: Vec::new(),
             })
             .unwrap();
         drain_history(&mut a);

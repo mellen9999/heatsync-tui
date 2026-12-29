@@ -1036,6 +1036,70 @@ pub fn twitch_user_id(login: &str) -> Option<u64> {
     parse_user_id(&v)
 }
 
+/// who spoke in a twitch room lately, as (lowercase name, user id): heatsync's own `/api/recent-messages/<room>`,
+/// the one request the extension and the desktop app make for a room's history, whose lines carry the sender's id
+/// (the archive's do not). `None` when it could not be asked.
+pub fn recent_ids(channel: &str) -> Option<Vec<(String, String)>> {
+    if !plain_login(channel) {
+        return None;
+    }
+    let v: serde_json::Value = agent()
+        .get(&format!(
+            "{BASE}/api/recent-messages/{}?limit=500",
+            channel.to_lowercase()
+        ))
+        .config()
+        .timeout_global(Some(Duration::from_secs(8)))
+        .build()
+        .call()
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()?;
+    Some(ids_in(&v))
+}
+
+/// the (name, id) of every chat line in a recent-messages answer, a name once. hostile input: lines are cut,
+/// the count is capped, an id is digits or nothing.
+fn ids_in(v: &serde_json::Value) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let Some(lines) = v.get("messages").and_then(|m| m.as_array()) else {
+        return out;
+    };
+    for line in lines.iter().take(1000).filter_map(|l| l.as_str()) {
+        let Some(rest) = line.strip_prefix('@') else {
+            continue;
+        };
+        let Some((tags, tail)) = rest.split_once(' ') else {
+            continue;
+        };
+        if tags.len() > 4096 || !tail.contains(" PRIVMSG ") {
+            continue;
+        }
+        let tag = |k: &str| {
+            tags.split(';')
+                .find_map(|t| t.strip_prefix(k)?.strip_prefix('='))
+        };
+        let Some(id) = tag("user-id").filter(|i| {
+            !i.is_empty() && i.len() <= 20 && i.bytes().all(|b| b.is_ascii_digit()) && *i != "0"
+        }) else {
+            continue;
+        };
+        // the display name, and the login the line was said under (`:login!login@…`)
+        let login = tail
+            .strip_prefix(':')
+            .and_then(|t| t.split('!').next())
+            .filter(|l| plain_login(l));
+        for name in tag("display-name").into_iter().chain(login) {
+            let name = name.to_lowercase();
+            if !name.is_empty() && name.len() <= 50 && !out.iter().any(|(n, _)| *n == name) {
+                out.push((name, id.to_string()));
+            }
+        }
+    }
+    out
+}
+
 /// the twitch login of a room id (`/api/resolve/twitch-id`): the other channel of a shared
 /// chat. `None` for an unknown id or anything at all going wrong.
 pub fn twitch_login_of(id: &str) -> Option<String> {
@@ -1075,7 +1139,7 @@ pub fn twitch_prediction(login: &str, now: i64) -> Option<Option<heatsync_core::
     heatsync_core::pred::parse(&v, now)
 }
 
-fn plain_login(login: &str) -> bool {
+pub(crate) fn plain_login(login: &str) -> bool {
     !login.is_empty()
         && login.len() <= 25
         && login
@@ -1592,6 +1656,29 @@ mod tests {
             done(settle(Chan::Body(b, None), Some(vec![]), Some(&held))),
             Outcome::Changed(..)
         ));
+    }
+
+    #[test]
+    fn a_recent_messages_answer_gives_each_chatter_their_id_once() {
+        let v = serde_json::json!({"messages": [
+            "@badges=;color=#FF0000;display-name=Bob;user-id=42 :bob!bob@bob.tmi.twitch.tv PRIVMSG #room :hi",
+            "@display-name=Bob;user-id=42 :bob!bob@bob.tmi.twitch.tv PRIVMSG #room :again",
+            "@display-name=ボブ;user-id=7 :bobu!bobu@bobu.tmi.twitch.tv PRIVMSG #room :hi",
+            "@display-name=Zed;user-id=0 :zed!zed@zed.tmi.twitch.tv PRIVMSG #room :no id",
+            "@display-name=Yo;user-id=12a :yo!yo@yo.tmi.twitch.tv PRIVMSG #room :bad id",
+            "@display-name=Sys;user-id=9 :tmi.twitch.tv USERNOTICE #room :not a chat line",
+            "not irc at all",
+            12
+        ]});
+        assert_eq!(
+            ids_in(&v),
+            vec![
+                ("bob".to_string(), "42".to_string()),
+                ("ボブ".to_string(), "7".to_string()),
+                ("bobu".to_string(), "7".to_string()),
+            ]
+        );
+        assert!(ids_in(&serde_json::json!({})).is_empty());
     }
 
     #[test]
