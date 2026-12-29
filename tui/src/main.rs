@@ -177,6 +177,8 @@ mod pager;
 mod paintoff;
 mod paintruns;
 mod paints;
+#[cfg(test)]
+mod paintsurfaces_tests;
 mod paintswatch;
 mod palette;
 mod panel;

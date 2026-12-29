@@ -1028,6 +1028,16 @@ fn shipped(app: &App, typed: &str) -> heatsync_core::emote::Line {
         .ship(typed, &app.inventory, &app.picks.sent(typed))
 }
 
+/// the id a name on `platform` was heard with in any open tab (the tab on screen first): yours, for your own name.
+/// none = no tab has heard you yet, and the row stays plain until its echo lands.
+fn own_id(app: &App, platform: Platform, who: &str) -> Option<String> {
+    let heard = |c: &heatsync_core::Channel| c.names.find(platform, who, false)?.uid.clone();
+    app.channels
+        .get(app.focus)
+        .and_then(heard)
+        .or_else(|| app.channels.iter().find_map(heard))
+}
+
 /// the row standing for a line just sent.
 fn stand_in(app: &mut App, platform: Platform, name: &str, (typed, sid, at): (&str, &str, u64)) {
     let who = if platform == Platform::Kick {
@@ -1040,6 +1050,11 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, (typed, sid, at): (&s
     // your own row shows what went out: the text the law shipped, and the pictures its words are
     let line = shipped(app, typed);
     let mut row = crate::sendmark::stand_in(platform, name, &who, &line.sent, at);
+    // your id, from any tab that has heard you: the row wears your paint at once, not when its echo lands
+    row.uid = own_id(app, platform, &who);
+    if let Some(id) = row.uid.clone() {
+        app.paints.want(&id);
+    }
     if let Some(sent) = row.extra.sent.as_mut() {
         sent.id = sid.into();
     }

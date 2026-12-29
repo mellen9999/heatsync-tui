@@ -552,7 +552,7 @@ fn stv_badge_url(b: &Value) -> Option<String> {
 
 /// `/api/paints` + `/api/cosmetics/batch` bodies → one look per id. a
 /// heatsync paint beats a 7tv one.
-fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook> {
+pub(crate) fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook> {
     ids.iter()
         .map(|id| {
             let spec = hs.get("paints").and_then(|p| p.get(id));
