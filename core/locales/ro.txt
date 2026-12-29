@@ -1028,6 +1028,7 @@ settings.n_link_previews=linkul merge la heatsync.org pentru căutare, niciodat�
 settings.d_clock=ora înaintea fiecărui mesaj: oprit, 24h sau 12h, cu sau fără secunde
 settings.d_big_emote_lines=rândurile doar cu emote se desenează de două ori mai mari
 settings.d_animate_emotes=redă emote-urile animate; oprit le ține pe primul cadru
+settings.d_animate_paints=culorile numelor se mișcă; oprit le ține pe loc
 settings.d_zebra=umbrește un mesaj din două
 settings.d_readable=luminează numele închise ca să se poată citi
 settings.d_badges=insigne ca imagini sau litere

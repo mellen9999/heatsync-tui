@@ -145,6 +145,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "animate_paints",
+        0,
+        Kind::Bool,
+        "settings.d_animate_paints",
+        None,
+    ),
+    row(
         "personal_emotes",
         0,
         Kind::Bool,
@@ -609,6 +616,7 @@ pub(super) fn stored_current(app: &App, key: &str) -> String {
         }
         .into(),
         "animate_emotes" => onoff(!crate::emote::switch::still()),
+        "animate_paints" => onoff(!crate::paintclock::off()),
         "personal_emotes" => onoff(app.personal.on()),
         "holiday_emotes_first" => onoff(app.holiday_first),
         "case_insensitive_emotes" => onoff(heatsync_core::emote::fold_on()),
@@ -708,6 +716,7 @@ fn stored_apply(app: &mut App, key: &str, word: &str) {
         "badges" => app.badges.set_on(word == "pictures"),
         "emotes" => crate::emote::switch::set_names(word == "names"),
         "animate_emotes" => crate::emote::switch::set_still(!on),
+        "animate_paints" => crate::paintclock::set_off(!on),
         "personal_emotes" => app.personal.set_on(on),
         "holiday_emotes_first" => app.holiday_first = on,
         "case_insensitive_emotes" => heatsync_core::emote::set_fold(on),

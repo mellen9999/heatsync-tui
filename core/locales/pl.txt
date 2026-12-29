@@ -1028,6 +1028,7 @@ settings.n_link_previews=link trafia do heatsync.org do sprawdzenia, nigdy na w�
 settings.d_clock=godzina przed każdą wiadomością: wyłączona, 24h lub 12h, z sekundami lub bez
 settings.d_big_emote_lines=linie z samych emotek rysowane dwa razy większe
 settings.d_animate_emotes=odtwarzaj animowane emotki; wyłączone zatrzymuje każdą na pierwszej klatce
+settings.d_animate_paints=kolory nicków się ruszają; wyłączone zatrzymuje je
 settings.d_zebra=cieniuj co drugą wiadomość
 settings.d_readable=rozjaśnij ciemne nazwy, żeby dało się czytać
 settings.d_badges=odznaki jako obrazki lub litery

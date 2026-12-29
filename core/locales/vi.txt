@@ -1028,6 +1028,7 @@ settings.n_link_previews=liên kết được gửi tới heatsync.org để tra
 settings.d_clock=giờ trước mỗi tin nhắn: tắt, 24h hoặc 12h, có hoặc không có giây
 settings.d_big_emote_lines=dòng chỉ có emote vẽ to gấp đôi
 settings.d_animate_emotes=chạy emote động; tắt thì giữ mỗi emote ở khung hình đầu
+settings.d_animate_paints=màu tên chuyển động; tắt thì đứng yên
 settings.d_zebra=tô bóng mỗi tin nhắn thứ hai
 settings.d_readable=làm sáng tên tối để đọc được
 settings.d_badges=huy hiệu dạng ảnh hoặc chữ

@@ -1,7 +1,9 @@
 //! a painted name, cut into the runs of one colour it is drawn in. a paint is a gradient across the name,
 //! a terminal cell has one colour, so the cut is per character; it depends only on the paint, the name, and
 //! how many colours the terminal takes, so it is worked out once and kept (the draw asks every frame).
-//! nothing here reads the network or the clock, and nothing runs on a keystroke.
+//! a paint that moves is cut again for each step of `paintclock` (8 a second), only while it is on screen;
+//! one that does not (a plate behind the name is still) is cut once. nothing here reads the network or the
+//! clock itself (the frame's instant is `paintclock`'s), and nothing runs on a keystroke.
 //!
 //! a name inside a line's words (`layout::tagged_parts`) is cut by the same `runs`, through `Look::tag_paint`:
 //! that chatter's paint when it is shown here (`paintoff::shown_paint`: not hidden, not 7tv's with 7tv off).
@@ -11,15 +13,29 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use heatsync_core::paint::Paint;
-use ratatui::style::Color;
+use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthChar;
 
-/// one run: the name's text up to byte `end` (from the end of the run before), its colour, its cells.
+use crate::paintclock;
+
+/// one run: the name's text up to byte `end` (from the end of the run before), its colour, the cell behind
+/// it when the paint's scene gives one (a plate, a lit weather cell), its cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Run {
     pub(crate) end: usize,
     pub(crate) fg: Color,
+    pub(crate) bg: Option<Color>,
     pub(crate) width: u16,
+}
+
+impl Run {
+    /// `style` with this run's colours: the letter's, and the cell behind it unless the style has its own.
+    pub(crate) fn dress(&self, style: Style) -> Style {
+        match (self.bg, style.bg) {
+            (Some(bg), None) => style.fg(self.fg).bg(bg),
+            _ => style.fg(self.fg),
+        }
+    }
 }
 
 /// names kept before the memory is let go and refilled by the next frames: a screen shows tens of names,
@@ -30,7 +46,11 @@ type Key = (u64, bool);
 
 #[derive(Default)]
 struct Held {
+    /// cuts of a paint that holds still (or is held still): made once.
     by_paint: HashMap<Key, HashMap<Box<str>, Rc<[Run]>>>,
+    /// cuts of a paint that moves, for the step `moving_at` only: the next step starts it empty.
+    moving: HashMap<Key, HashMap<Box<str>, Rc<[Run]>>>,
+    moving_at: u64,
     count: usize,
     /// cuts worked out (a cache miss), for the tests and the cost report.
     made: usize,
@@ -44,39 +64,60 @@ thread_local! {
 /// the colours are the paint's own, as the desktop app draws them: a dark paint is not lifted.
 pub(crate) fn runs(p: &Paint, text: &str, truecolor: bool) -> Rc<[Run]> {
     let key = (p.key, truecolor);
+    // the instant it is drawn at: 0 (the rest frame) for a paint that holds still, or when paints are
+    // held still; a moving paint on screen says so, and the loop asks for the next step
+    let at = if p.animated() { paintclock::at() } else { 0 };
+    let moving = at != 0;
+    if moving {
+        paintclock::touch();
+    }
     HELD.with(|h| {
         let mut h = h.borrow_mut();
-        if let Some(r) = h.by_paint.get(&key).and_then(|m| m.get(text)) {
+        if moving && h.moving_at != at {
+            h.moving.clear();
+            h.moving_at = at;
+        }
+        let held = if moving { &h.moving } else { &h.by_paint };
+        if let Some(r) = held.get(&key).and_then(|m| m.get(text)) {
             return r.clone();
         }
         if h.count >= CAP {
             h.by_paint.clear();
+            h.moving.clear();
             h.count = 0;
         }
-        let r = cut(p, text, truecolor);
+        let r = cut(p, text, truecolor, at);
         h.made += 1;
         h.count += 1;
-        h.by_paint
-            .entry(key)
-            .or_default()
-            .insert(text.into(), r.clone());
+        let into = if moving {
+            &mut h.moving
+        } else {
+            &mut h.by_paint
+        };
+        into.entry(key).or_default().insert(text.into(), r.clone());
         r
     })
 }
 
-fn cut(p: &Paint, text: &str, truecolor: bool) -> Rc<[Run]> {
+fn cut(p: &Paint, text: &str, truecolor: bool, at: u64) -> Rc<[Run]> {
     let n = text.chars().count();
     let mut out: Vec<Run> = Vec::new();
-    for ((at, c), rgb) in text.char_indices().zip(p.colors(n)) {
-        let fg = tint(rgb, truecolor);
-        let end = at + c.len_utf8();
+    for ((i, c), cell) in text.char_indices().zip(p.cells_at(n, at)) {
+        let fg = tint(cell.fg, truecolor);
+        let bg = cell.bg.map(|b| tint(b, truecolor));
+        let end = i + c.len_utf8();
         let w = UnicodeWidthChar::width(c).unwrap_or(0) as u16;
         match out.last_mut() {
-            Some(last) if last.fg == fg => {
+            Some(last) if last.fg == fg && last.bg == bg => {
                 last.end = end;
                 last.width += w;
             }
-            _ => out.push(Run { end, fg, width: w }),
+            _ => out.push(Run {
+                end,
+                fg,
+                bg,
+                width: w,
+            }),
         }
     }
     out.into()

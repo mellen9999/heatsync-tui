@@ -1028,6 +1028,7 @@ settings.n_link_previews=der link geht zum nachschlagen an heatsync.org, nie an 
 settings.d_clock=uhrzeit vor jeder nachricht: aus, 24h oder 12h, mit oder ohne sekunden
 settings.d_big_emote_lines=zeilen nur mit emotes werden doppelt so groß gezeichnet
 settings.d_animate_emotes=animierte emotes abspielen; aus hält jedes beim ersten bild an
+settings.d_animate_paints=namensfarben bewegen sich; aus hält sie still
 settings.d_zebra=jede zweite nachricht schattieren
 settings.d_readable=dunkle namen aufhellen, damit sie lesbar sind
 settings.d_badges=badges als bilder oder buchstaben

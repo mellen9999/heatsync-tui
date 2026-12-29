@@ -1028,6 +1028,7 @@ settings.n_link_previews=linket sendes til heatsync.org for at blive slået op, 
 settings.d_clock=tid før hver besked: fra, 24h eller 12h, med eller uden sekunder
 settings.d_big_emote_lines=linjer kun med emotes tegnes dobbelt så store
 settings.d_animate_emotes=afspil animerede emotes; fra holder hver på sit første billede
+settings.d_animate_paints=navnefarver bevæger sig; fra holder dem stille
 settings.d_zebra=skygge hver anden besked
 settings.d_readable=gør mørke navne lysere så de kan læses
 settings.d_badges=badges som billeder eller bogstaver

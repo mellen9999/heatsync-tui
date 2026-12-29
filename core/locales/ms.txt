@@ -1028,6 +1028,7 @@ settings.n_link_previews=pautan dihantar ke heatsync.org untuk dicari, tidak per
 settings.d_clock=masa sebelum setiap mesej: mati, 24h atau 12h, dengan atau tanpa saat
 settings.d_big_emote_lines=baris emote sahaja dilukis dua kali ganda besar
 settings.d_animate_emotes=main emote beranimasi; tutup menahan setiap satu pada bingkai pertama
+settings.d_animate_paints=warna nama bergerak; tutup menahannya diam
 settings.d_zebra=teduhkan setiap mesej kedua
 settings.d_readable=cerahkan nama gelap supaya boleh dibaca
 settings.d_badges=lencana sebagai gambar atau huruf

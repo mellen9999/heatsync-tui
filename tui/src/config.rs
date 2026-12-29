@@ -101,6 +101,9 @@ pub struct Config {
     /// a card names the chatter's pronouns (`pronouns=off`; the account's `hs_show_pronouns`; on by default,
     /// so only the off is written).
     pub pronouns: bool,
+    /// name paints move (`animate_paints=off` holds each at its rest; the account's `animatePaints`; on by
+    /// default, so only the off is written). the emotes held still hold them too, as in the desktop app.
+    pub animate_paints: bool,
     /// a 7tv name paint colours a name (`seventv_paints=off`; the account's `sevenTvPaints`; on by default, so
     /// only the off is written).
     pub seventv_paints: bool,
@@ -333,6 +336,7 @@ impl Config {
             "confirm_ban" => on(self.confirm_ban),
             "link_previews" => on(self.link_previews),
             "animate_emotes" => on(self.animate_emotes),
+            "animate_paints" => on(self.animate_paints),
             "pronouns" => on(self.pronouns),
             "seventv_paints" => on(self.seventv_paints),
             "sub_flair" => on(self.sub_flair),
@@ -388,6 +392,7 @@ impl Config {
             "confirm_ban" => self.confirm_ban = on,
             "link_previews" => self.link_previews = on,
             "animate_emotes" => self.animate_emotes = on,
+            "animate_paints" => self.animate_paints = on,
             "pronouns" => self.pronouns = on,
             "seventv_paints" => self.seventv_paints = on,
             "sub_flair" => self.sub_flair = on,
@@ -984,6 +989,7 @@ pub(crate) fn parse(text: &str) -> Config {
         badge_pics: true,
         emotes_names: false,
         animate_emotes: true,
+        animate_paints: true,
         zebra: false,
         mouse: false,
         update_check: true,
@@ -1083,6 +1089,7 @@ pub(crate) fn parse(text: &str) -> Config {
                     }
                 }
                 "animate_emotes" => cfg.animate_emotes = flag(v).unwrap_or(cfg.animate_emotes),
+                "animate_paints" => cfg.animate_paints = flag(v).unwrap_or(cfg.animate_paints),
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
                 "mouse" => cfg.mouse = flag(v).unwrap_or(cfg.mouse),
                 "update_check" => cfg.update_check = flag(v).unwrap_or(cfg.update_check),
@@ -1437,6 +1444,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.animate_emotes {
         out.push_str("animate_emotes=off\n");
+    }
+    if !cfg.animate_paints {
+        out.push_str("animate_paints=off\n");
     }
     if cfg.zebra {
         out.push_str("zebra=on\n");
@@ -1963,6 +1973,16 @@ mod tests {
         assert!(!c.animate_emotes);
         assert!(render(&c).contains("animate_emotes=off\n"));
         assert!(parse("animate_emotes=maybe\n").animate_emotes);
+    }
+
+    #[test]
+    fn animate_paints_is_on_by_default_and_only_the_off_is_written() {
+        assert!(parse("").animate_paints);
+        assert!(!render(&parse("")).contains("animate_paints"));
+        let c = parse("animate_paints=off\n");
+        assert!(!c.animate_paints);
+        assert!(render(&c).contains("animate_paints=off\n"));
+        assert!(parse("animate_paints=maybe\n").animate_paints);
     }
 
     #[test]

@@ -991,7 +991,7 @@ fn tagged_parts<'a>(
             Some(runs) => {
                 let mut from = 0;
                 for run in runs.iter() {
-                    parts.push((&whole[from..run.end], style.fg(run.fg)));
+                    parts.push((&whole[from..run.end], run.dress(style)));
                     from = run.end;
                 }
             }
@@ -1032,7 +1032,7 @@ pub(crate) fn name_parts(
     let mut parts = Vec::new();
     for run in crate::paintruns::runs(p, user, truecolor()).iter() {
         parts.push((
-            Span::styled(user[from..run.end].to_string(), bold.fg(run.fg)),
+            Span::styled(user[from..run.end].to_string(), run.dress(bold)),
             run.width,
         ));
         from = run.end;

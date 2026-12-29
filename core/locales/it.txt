@@ -1028,6 +1028,7 @@ settings.n_link_previews=il link va a heatsync.org per essere cercato, mai al su
 settings.d_clock=ora prima di ogni messaggio: no, 24h o 12h, con o senza secondi
 settings.d_big_emote_lines=le righe di soli emote si disegnano al doppio
 settings.d_animate_emotes=anima le emote; spento le ferma sul primo fotogramma
+settings.d_animate_paints=i colori dei nomi si muovono; spento li ferma
 settings.d_zebra=ombreggia un messaggio su due
 settings.d_readable=schiarisci i nomi scuri perché si leggano
 settings.d_badges=badge come immagini o lettere

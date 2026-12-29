@@ -1028,6 +1028,7 @@ settings.n_link_previews=връзката отива към heatsync.org за с
 settings.d_clock=час преди всяко съобщение: изкл., 24h или 12h, със или без секунди
 settings.d_big_emote_lines=редове само с емоути се рисуват двойно по-големи
 settings.d_animate_emotes=анимираните емоути се движат; изключено ги задържа на първия кадър
+settings.d_animate_paints=цветовете на имената се движат; изключено ги спира
 settings.d_zebra=засенчи всяко второ съобщение
 settings.d_readable=изсветли тъмните имена, за да се четат
 settings.d_badges=значки като картинки или букви

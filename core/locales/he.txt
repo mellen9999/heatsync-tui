@@ -1028,6 +1028,7 @@ settings.n_link_previews=הקישור נשלח ל-heatsync.org לבדיקה, א�
 settings.d_clock=השעה לפני כל הודעה: כבוי, 24h או 12h, עם שניות או בלעדיהן
 settings.d_big_emote_lines=שורות emote בלבד מצוירות בגודל כפול
 settings.d_animate_emotes=הפעלת אימוטים מונפשים; כבוי משאיר כל אחד על הפריים הראשון
+settings.d_animate_paints=צבעי השמות זזים; כבוי משאיר אותם במקום
 settings.d_zebra=הצללת כל הודעה שנייה
 settings.d_readable=הבהרת שמות כהים כדי שייקראו
 settings.d_badges=תגים כתמונות או כאותיות

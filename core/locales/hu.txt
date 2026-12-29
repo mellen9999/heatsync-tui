@@ -1028,6 +1028,7 @@ settings.n_link_previews=a hivatkozás a heatsync.org-hoz megy utánanézésre, 
 settings.d_clock=idő minden üzenet előtt: ki, 24h vagy 12h, másodperccel vagy anélkül
 settings.d_big_emote_lines=a csak emote-ot tartalmazó sorok kétszer akkorák
 settings.d_animate_emotes=animált emote-ok lejátszása; kikapcsolva mind az első képkockán áll
+settings.d_animate_paints=a névszínek mozognak; kikapcsolva állnak
 settings.d_zebra=minden második üzenet árnyékolva
 settings.d_readable=sötét nevek világosítása, hogy olvashatók legyenek
 settings.d_badges=jelvények képként vagy betűként

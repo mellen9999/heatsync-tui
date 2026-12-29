@@ -38,6 +38,13 @@ pub fn wait_for(flip: Option<Duration>, draw_cost: Duration, tick_left: Duration
     }
 }
 
+/// does a moving name paint get its frame now? only when one is due and no key, paste or click is waiting:
+/// input is always read and answered before an animation frame is drawn, so painting never stands between
+/// a key and the screen.
+pub fn paint_frame(due: bool, input_waiting: bool) -> bool {
+    due && !input_waiting
+}
+
 /// synchronized output (DECSET 2026) holds presentation until a frame is whole,
 /// so its blits land at once instead of tearing. wanted everywhere EXCEPT:
 /// inside tmux with passthrough emotes (sixel/kitty), which tmux cannot see —

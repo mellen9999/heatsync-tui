@@ -1028,6 +1028,7 @@ settings.n_link_previews=odkaz jde na heatsync.org k vyhledání, nikdy na svůj
 settings.d_clock=čas před každou zprávou: vypnuto, 24h nebo 12h, s vteřinami nebo bez
 settings.d_big_emote_lines=řádky jen s emote se kreslí dvakrát větší
 settings.d_animate_emotes=přehrávat animované emoty; vypnuto drží každý na prvním snímku
+settings.d_animate_paints=barvy jmen se hýbou; vypnuto je drží v klidu
 settings.d_zebra=zvýraznit každou druhou zprávu
 settings.d_readable=zesvětlit tmavá jména, aby šla číst
 settings.d_badges=odznaky jako obrázky nebo písmena

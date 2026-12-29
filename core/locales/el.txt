@@ -1028,6 +1028,7 @@ settings.n_link_previews=ο σύνδεσμος πάει στο heatsync.org γι
 settings.d_clock=ώρα πριν από κάθε μήνυμα: όχι, 24h ή 12h, με ή χωρίς δευτερόλεπτα
 settings.d_big_emote_lines=οι γραμμές μόνο με emote σχεδιάζονται διπλάσιες
 settings.d_animate_emotes=αναπαραγωγή κινούμενων emotes· όταν είναι ανενεργό μένουν στο πρώτο καρέ
+settings.d_animate_paints=τα χρώματα ονομάτων κινούνται· όταν είναι ανενεργό μένουν ακίνητα
 settings.d_zebra=σκίαση σε κάθε δεύτερο μήνυμα
 settings.d_readable=φωτισμός σκούρων ονομάτων για να διαβάζονται
 settings.d_badges=badges ως εικόνες ή γράμματα

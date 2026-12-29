@@ -1028,6 +1028,7 @@ settings.n_link_previews=tautan dikirim ke heatsync.org untuk dicari, tidak pern
 settings.d_clock=waktu sebelum tiap pesan: mati, 24h atau 12h, dengan atau tanpa detik
 settings.d_big_emote_lines=baris khusus emote digambar dua kali lebih besar
 settings.d_animate_emotes=putar emote animasi; mati menahan tiap emote di bingkai pertamanya
+settings.d_animate_paints=warna nama bergerak; mati menahannya diam
 settings.d_zebra=beri bayangan tiap pesan kedua
 settings.d_readable=terangkan nama gelap agar terbaca
 settings.d_badges=lencana sebagai gambar atau huruf

@@ -174,6 +174,9 @@ mod openurl;
 mod outbox;
 mod ownact;
 mod pager;
+mod paintclock;
+#[cfg(test)]
+mod paintmotion_tests;
 mod paintoff;
 mod paintruns;
 mod paints;
@@ -561,6 +564,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     });
     emote::switch::set_names(cfg.emotes_names);
     emote::switch::set_still(!cfg.animate_emotes);
+    paintclock::set_off(!cfg.animate_paints);
     heatsync_core::block::load(cfg.blocks.clone());
     let mut app = if mock_mode {
         let (hs_tx, hs_rx) = std::sync::mpsc::channel::<hsauth::Note>();
@@ -1191,6 +1195,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         badge_pics: app.badges.on(),
         emotes_names: emote::switch::names_only(),
         animate_emotes: !emote::switch::still(),
+        animate_paints: !paintclock::off(),
         zebra: app.zebra,
         mouse: app.mouse_pref,
         update_check: app.update.on,
@@ -1492,7 +1497,10 @@ fn run(
                 // a slow pty stretches the cadence for these frames too (see the full draw below)
                 draw_cost = (draw_cost * 3 + drew_at.elapsed()) / 4;
             }
-        } else if dirty || emote_mode(&app).next_flip_in().is_some() {
+        } else if dirty
+            || emote_mode(&app).next_flip_in().is_some()
+            || (paintclock::due() && sched::paint_frame(true, event::poll(Duration::ZERO)?))
+        {
             // snapshot the animation clock + reset the per-draw blit budget, so every
             // emote in this frame is sampled at the same instant.
             if let Some(store) = &app.store {
@@ -1512,6 +1520,8 @@ fn run(
             if sync {
                 sync_gate.open();
             }
+            // every painted name in the frame is drawn at one instant (see paintclock.rs)
+            paintclock::begin_frame();
             let drew = terminal.draw(|f| {
                 ui(f, &app);
                 draw::settle_frame(f.buffer_mut(), emote_mode(&app));
@@ -1521,6 +1531,7 @@ fn run(
                     fb.seal(f.buffer_mut());
                 }
             });
+            paintclock::end_frame();
             // the diff is held, not yet written. chat that is just last frame's
             // chat moved up is scrolled for real, so the terminal moves its own
             // pixels and only the new rows are written (see scroll.rs).
@@ -1601,7 +1612,13 @@ fn run(
         // play at their authored fps instead of a fixed cadence — and it means a
         // text-only or all-static view never wakes up early at all.
         let tick_left = tick.saturating_sub(last.elapsed());
-        let wait = sched::wait_for(emote_mode(&app).next_flip_in(), draw_cost, tick_left);
+        // the soonest the emotes or the paints want a frame: a moving paint is asked for 8 times a second
+        // while one is on screen and the window is in front, never otherwise
+        let flip = [emote_mode(&app).next_flip_in(), paintclock::next_in()]
+            .into_iter()
+            .flatten()
+            .min();
+        let wait = sched::wait_for(flip, draw_cost, tick_left);
         // wake often enough to pick up chat, but only to look: no draw unless
         // something arrived (see `dirty`).
         woke = false;
@@ -1693,6 +1710,7 @@ fn run(
                 }
                 Event::FocusGained => {
                     app.alerts.focus(true);
+                    paintclock::set_away(false);
                     tmuxenv::nudge();
                     conpal::refresh();
                     if let Some(fb) = &app.fb {
@@ -1701,6 +1719,7 @@ fn run(
                 }
                 Event::FocusLost => {
                     app.alerts.focus(false);
+                    paintclock::set_away(true);
                     if let Some(fb) = &app.fb {
                         fb.ask();
                     }

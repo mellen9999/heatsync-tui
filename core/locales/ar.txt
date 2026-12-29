@@ -1028,6 +1028,7 @@ settings.n_link_previews=يُرسل الرابط إلى heatsync.org ليُبح�
 settings.d_clock=الوقت قبل كل رسالة: إيقاف أو 24h أو 12h، مع الثواني أو بدونها
 settings.d_big_emote_lines=أسطر emote فقط تظهر بضعف الحجم
 settings.d_animate_emotes=تشغيل الإيموتات المتحركة؛ عند الإيقاف يثبت كل منها على إطاره الأول
+settings.d_animate_paints=ألوان الأسماء تتحرك؛ عند الإيقاف تبقى ثابتة
 settings.d_zebra=تظليل كل رسالة ثانية
 settings.d_readable=رفع الأسماء الداكنة لتُقرأ
 settings.d_badges=الشارات كصور أو حروف

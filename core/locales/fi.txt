@@ -1028,6 +1028,7 @@ settings.n_link_previews=linkki lähetetään heatsync.orgiin haettavaksi, ei ko
 settings.d_clock=kellonaika ennen jokaista viestiä: pois, 24h tai 12h, sekunneilla tai ilman
 settings.d_big_emote_lines=pelkät emote-rivit piirretään kaksi kertaa isompina
 settings.d_animate_emotes=toista animoidut emotet; pois päältä pitää jokaisen ensimmäisessä ruudussa
+settings.d_animate_paints=nimivärit liikkuvat; pois päältä pitää ne paikallaan
 settings.d_zebra=sävytä joka toinen viesti
 settings.d_readable=vaalenna tummat nimet luettaviksi
 settings.d_badges=merkit kuvina tai kirjaimina

@@ -1028,6 +1028,7 @@ settings.n_link_previews=de link gaat naar heatsync.org om opgezocht te worden, 
 settings.d_clock=tijd voor elk bericht: uit, 24h of 12h, met of zonder seconden
 settings.d_big_emote_lines=regels met alleen emotes worden twee keer zo groot getekend
 settings.d_animate_emotes=geanimeerde emotes afspelen; uit houdt elk op het eerste beeld
+settings.d_animate_paints=naamkleuren bewegen; uit houdt ze stil
 settings.d_zebra=elk tweede bericht arceren
 settings.d_readable=donkere namen oplichten zodat ze leesbaar zijn
 settings.d_badges=badges als plaatjes of letters

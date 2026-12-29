@@ -1028,6 +1028,7 @@ settings.n_link_previews=链接只发往 heatsync.org 查询，绝不发往它�
 settings.d_clock=每条消息前显示时间：关闭、24h 或 12h，可带秒
 settings.d_big_emote_lines=纯 emote 的行画成两倍大
 settings.d_animate_emotes=播放动态表情；关闭后停在第一帧
+settings.d_animate_paints=名字涂色会动；关闭后静止
 settings.d_zebra=每隔一条消息加底色
 settings.d_readable=调亮深色名字让它读得清
 settings.d_badges=徽章显示为图片或字母

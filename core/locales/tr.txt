@@ -1028,6 +1028,7 @@ settings.n_link_previews=bağlantı bakılmak üzere heatsync.org'a gider, kendi
 settings.d_clock=her mesajdan önce saat: kapalı, 24h veya 12h, saniyeli veya saniyesiz
 settings.d_big_emote_lines=yalnızca emote içeren satırlar iki kat büyük çizilir
 settings.d_animate_emotes=hareketli emote'ları oynat; kapalıyken her biri ilk karede durur
+settings.d_animate_paints=isim renkleri hareket eder; kapalıyken sabit kalır
 settings.d_zebra=her ikinci mesajı gölgele
 settings.d_readable=koyu adları okunsun diye aç
 settings.d_badges=rozetler resim veya harf olarak

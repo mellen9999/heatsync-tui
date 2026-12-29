@@ -188,6 +188,28 @@ fn animate_emotes_off_holds_every_animation_on_its_first_frame_and_is_written() 
 }
 
 #[test]
+fn animate_paints_off_holds_every_paint_at_its_rest_and_is_written() {
+    let (mut a, dir) = saving();
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "animate_paints");
+    press(&mut a, KeyCode::Enter);
+    assert!(crate::paintclock::off());
+    assert!(
+        file_in(&dir).contains("animate_paints=off\n"),
+        "{}",
+        file_in(&dir)
+    );
+    press(&mut a, KeyCode::Enter);
+    assert!(!crate::paintclock::off());
+    assert!(
+        !file_in(&dir).contains("animate_paints"),
+        "{}",
+        file_in(&dir)
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
 fn every_row_but_the_process_wide_ones_changes_the_app_and_comes_back() {
     // case_insensitive_emotes and heatsync_emotes are process-wide too: no test may read them mid-walk
     let _s = crate::conpal::SERIAL

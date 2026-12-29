@@ -17,7 +17,7 @@ fn cfg(text: &str) -> Config {
 #[test]
 fn each_key_comes_out_of_the_accounts_answer_as_the_terminals_switch() {
     let v = json!({"settings": {
-        "confirmBan": false, "linkPreviewsEnabled": true, "animateEmotes": "never",
+        "confirmBan": false, "linkPreviewsEnabled": true, "animateEmotes": "never", "animatePaints": "never",
         "hs_show_pronouns": false, "sevenTvPaints": false, "pickerRoomOnly": true,
     }});
     let mut got = read(&v);
@@ -26,6 +26,7 @@ fn each_key_comes_out_of_the_accounts_answer_as_the_terminals_switch() {
         got,
         vec![
             ("animate_emotes", 0),
+            ("animate_paints", 0),
             ("confirm_ban", 0),
             ("link_previews", 1),
             ("picker_here", 1),
@@ -37,6 +38,12 @@ fn each_key_comes_out_of_the_accounts_answer_as_the_terminals_switch() {
     assert_eq!(
         read(&json!({"settings": {"animateEmotes": "hover"}})),
         vec![("animate_emotes", 1)]
+    );
+    // a paint's motion has no hover word here: it says nothing
+    assert!(read(&json!({"settings": {"animatePaints": "hover"}})).is_empty());
+    assert_eq!(
+        read(&json!({"settings": {"animatePaints": "always"}})),
+        vec![("animate_paints", 1)]
     );
     assert_eq!(
         read(&json!({"settings": {"animateEmotes": "always"}})),
@@ -68,6 +75,7 @@ fn the_accounts_word_moves_what_the_terminal_does() {
             ("confirm_ban", 0),
             ("link_previews", 1),
             ("animate_emotes", 0),
+            ("animate_paints", 0),
             ("pronouns", 0),
             ("seventv_paints", 0),
             ("picker_here", 1),
@@ -80,8 +88,10 @@ fn the_accounts_word_moves_what_the_terminal_does() {
         "emotes hold their first frame"
     );
     assert!(!a.show.pronouns && !a.show.seventv && a.show.here);
-    apply(&mut a, vec![("animate_emotes", 1)]);
+    assert!(crate::paintclock::off(), "paints hold their rest frame");
+    apply(&mut a, vec![("animate_emotes", 1), ("animate_paints", 1)]);
     assert!(!crate::emote::switch::still());
+    assert!(!crate::paintclock::off());
 }
 
 #[test]

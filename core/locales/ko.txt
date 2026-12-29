@@ -1028,6 +1028,7 @@ settings.n_link_previews=링크는 조회를 위해 heatsync.org로만 가고 �
 settings.d_clock=메시지마다 앞에 시간: 끔, 24h 또는 12h, 초 포함 또는 제외
 settings.d_big_emote_lines=emote만 있는 줄을 두 배 크기로 그림
 settings.d_animate_emotes=움직이는 이모트 재생, 끄면 첫 프레임에 멈춤
+settings.d_animate_paints=이름 페인트가 움직임, 끄면 멈춤
 settings.d_zebra=한 줄 걸러 음영
 settings.d_readable=어두운 이름을 밝게 해서 읽기 쉽게
 settings.d_badges=배지를 그림 또는 글자로

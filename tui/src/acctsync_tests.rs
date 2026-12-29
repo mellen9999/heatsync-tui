@@ -86,6 +86,17 @@ fn every_key_of_the_map_is_one_the_account_carries_in_the_shape_the_terminal_rea
                     "{at}: plays by default, like a new login"
                 );
             }
+            // a paint's motion has two words (the third, hover, freezes a name under the pointer)
+            None if *key == "animate_paints" => {
+                assert_eq!(e["type"], "enum", "{at}");
+                assert_eq!(e["options"], json!(["always", "never"]), "{at}");
+                assert_eq!(e["default"], "always", "{at}");
+                assert_eq!(
+                    default_of(key),
+                    1,
+                    "{at}: moves by default, like a new login"
+                );
+            }
             // a switch where the terminal starts the other way on purpose: a ban from a key asks
             // first. the account's word still moves it once it has one.
             None if DELIBERATE.contains(key) => {
@@ -189,6 +200,7 @@ fn the_account_keys_read_late_are_read_and_each_has_a_thing_to_do_here() {
         ("confirmBan", "confirm_ban"),
         ("linkPreviewsEnabled", "link_previews"),
         ("animateEmotes", "animate_emotes"),
+        ("animatePaints", "animate_paints"),
         ("hs_show_pronouns", "pronouns"),
         ("sevenTvPaints", "seventv_paints"),
         ("pickerRoomOnly", "picker_here"),

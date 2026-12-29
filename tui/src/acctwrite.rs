@@ -184,6 +184,14 @@ mod tests {
             Some(("animateEmotes", json!("always")))
         );
         assert_eq!(
+            patch("animate_paints", 0),
+            Some(("animatePaints", json!("never")))
+        );
+        assert_eq!(
+            patch("animate_paints", 1),
+            Some(("animatePaints", json!("always")))
+        );
+        assert_eq!(
             patch("picker_here", 1),
             Some(("pickerRoomOnly", json!(true)))
         );

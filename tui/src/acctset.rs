@@ -37,6 +37,7 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("confirm_ban", "confirmBan"),
     ("link_previews", "linkPreviewsEnabled"),
     ("animate_emotes", "animateEmotes"),
+    ("animate_paints", "animatePaints"),
     ("pronouns", "hs_show_pronouns"),
     ("seventv_paints", "sevenTvPaints"),
     ("sub_flair", "subFlair"),
@@ -79,12 +80,13 @@ pub(crate) fn writable_site_key(key: &str) -> Option<&'static str> {
 
 /// the value the account holds `key` as, for a pick: a bool, or the word of a key with words. `badges` is the
 /// account's `textBadges` bool (on is letters), `colon_list` spells its third word `emojiOnly`, and
-/// `animate_emotes` is the account's always / hover / never (the terminal has no hover: on is always).
+/// `animate_emotes` is the account's always / hover / never (the terminal has no hover: on is always),
+/// `animate_paints` its always / never.
 pub(crate) fn account_value(key: &str, pick: Pick) -> Value {
     let on = pick > 0;
     match key {
         "badges" => Value::Bool(on),
-        "animate_emotes" => Value::from(if on { "always" } else { "never" }),
+        "animate_emotes" | "animate_paints" => Value::from(if on { "always" } else { "never" }),
         k if words_of(k).is_some() => {
             Value::from(word_of(k, pick).replace("emoji_only", "emojiOnly"))
         }
@@ -187,6 +189,7 @@ pub(crate) fn default_of(key: &str) -> Pick {
             | "tab_event_light"
             | "confirm_ban"
             | "animate_emotes"
+            | "animate_paints"
             | "pronouns"
             | "seventv_paints"
             | "sub_flair"
@@ -213,6 +216,13 @@ pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
                 // hover (which it has no pointer for) plays
                 ("animate_emotes", Value::String(w)) => match w.as_str() {
                     "always" | "hover" => 1,
+                    "never" => 0,
+                    _ => return None,
+                },
+                // a paint's motion has two words only: `hover` there means freezing the name on a hover,
+                // which a terminal has no pointer for
+                ("animate_paints", Value::String(w)) => match w.as_str() {
+                    "always" => 1,
                     "never" => 0,
                     _ => return None,
                 },
@@ -376,6 +386,7 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             "confirm_ban" => app.confirm_ban = on,
             "link_previews" => app.previews.on = on,
             "animate_emotes" => crate::emote::switch::set_still(!on),
+            "animate_paints" => crate::paintclock::set_off(!on),
             "pronouns" => app.show.pronouns = on,
             "seventv_paints" => app.show.seventv = on,
             "sub_flair" => app.badges.extra.set_flair(on),
