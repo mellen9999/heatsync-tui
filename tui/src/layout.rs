@@ -1173,10 +1173,9 @@ pub(crate) fn layout_message(
         rows = layout_rows(m, set, mode, maxw, &normal, fill.is_some()).0;
     }
     if let Some(f) = fill {
-        // a reply's dim context row stays on black, like it stays off the stripe: dim text on a fill
-        // would have to turn white, and read as the line itself
-        let skip = usize::from(m.reply_to.is_some()).min(rows.len());
-        crate::fill::paint(&mut rows[skip..], f, crate::zebra::console(mode));
+        // the reply's context row wears the fill too, its text white, as on the extension and the desktop app;
+        // its `↪@name: ` lead is what sets it apart from the line itself
+        crate::fill::paint(&mut rows, f, crate::zebra::console(mode));
     } else if striped {
         crate::zebra::apply(&mut rows, crate::zebra::style(mode), m.reply_to.is_some());
     }
@@ -1473,11 +1472,21 @@ fn layout_rows(
         } else {
             format!("↪@{r}: {}", m.extra.reply_text)
         };
-        let spans = reply_spans(fit(ctx, maxw), m.platform, look);
+        // on a fill the whole row is white (a name keeps no colour of its own there), as the other apps draw it
+        let spans = if cut {
+            vec![Span::styled(fit(ctx, maxw), palette::DIM_TAG)]
+        } else {
+            reply_spans(fit(ctx, maxw), m.platform, look)
+        };
         // the console draws an emoji of it as a picture, as the line's own body does
         let plan = match mode {
             EmoteMode::Fb(fb) if spans.iter().any(|s| heatsync_core::emoji::any(&s.content)) => {
-                Rows::reply_row(spans, maxw, fb)
+                Rows::reply_row(
+                    spans,
+                    maxw,
+                    fb,
+                    if cut { look.under } else { Default::default() },
+                )
             }
             _ => RowPlan {
                 line: Line::from(spans),
@@ -2709,8 +2718,10 @@ mod wrap_tests {
         assert_eq!(rows[0].line.style.bg, Some(palette::FILL_RED));
     }
 
+    /// the reply-context line above a reply is white on the red fill when the reply is aimed at you, as on the
+    /// extension and the desktop app; above a reply to someone else it stays the dim gray on black.
     #[test]
-    fn a_reply_aimed_at_you_keeps_its_dim_context_row_on_black_and_fills_its_own_row() {
+    fn a_reply_aimed_at_you_draws_its_context_row_white_on_the_red_fill() {
         let set = EmoteSet::new();
         let me = vec!["me_own".to_string()];
         let look = Look {
@@ -2722,20 +2733,35 @@ mod wrap_tests {
         m.extra.reply_text = "you there?".into();
         let rows = layout_message(&m, &set, EmoteMode::Text, 40, &look);
         assert_eq!(rows.len(), 2);
-        assert_eq!(
-            rows[0].line.style.bg, None,
-            "the context row stays on black"
-        );
+        assert_eq!(rows[0].line.style.bg, Some(palette::FILL_RED));
+        assert_eq!(rows[1].line.style.bg, Some(palette::FILL_RED));
+        // what sets it apart from a new chat line: the site's arrow and who it answers, then what they said
+        assert_eq!(flat(&rows)[0], "↪@me_own: you there?");
         assert!(
             rows[0]
                 .line
                 .spans
                 .iter()
-                .all(|s| s.style.fg != Some(Color::White)),
-            "its text stays dim: {:?}",
+                .all(|s| s.style.fg == Some(Color::White)),
+            "its text is white: {:?}",
             rows[0].line.spans
         );
-        assert_eq!(rows[1].line.style.bg, Some(palette::FILL_RED));
+        // a reply to someone else, from a line that pings no one: dim gray on black
+        let mut other = msg("yes");
+        other.reply_to = Some("bob".into());
+        other.extra.reply_text = "you there?".into();
+        let rows = layout_message(&other, &set, EmoteMode::Text, 40, &look);
+        assert_eq!(rows[0].line.style.bg, None);
+        assert!(
+            rows[0]
+                .line
+                .spans
+                .iter()
+                .all(|s| s.style.fg == Some(palette::READ)),
+            "{:?}",
+            rows[0].line.spans
+        );
+        assert_eq!(rows[1].line.style.bg, None);
     }
 
     #[test]

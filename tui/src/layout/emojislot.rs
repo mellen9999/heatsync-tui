@@ -52,10 +52,16 @@ impl Rows {
     }
 
     /// a reply's context row on the picture tier: its dim runs as text, each emoji a picture slot, all on
-    /// one row cut to the pane. never big, and always on black: the row stays off the stripe and off every
-    /// fill, so its pictures are the black copies whatever the message under it wears.
-    pub(super) fn reply_row(spans: Vec<Span<'static>>, maxw: u16, fb: &FbEmotes) -> RowPlan {
+    /// one row cut to the pane. never big, and off the stripe: its pictures sit on black, or on the fill the
+    /// row wears (`under`), so they are flattened onto the colour its cells show.
+    pub(super) fn reply_row(
+        spans: Vec<Span<'static>>,
+        maxw: u16,
+        fb: &FbEmotes,
+        under: crate::zebra::Under,
+    ) -> RowPlan {
         let mut b = Rows::new(maxw);
+        b.under = under;
         let ew = emojikey::width(1);
         'row: for sp in &spans {
             for p in pieces(&sp.content) {
