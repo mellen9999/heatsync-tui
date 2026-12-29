@@ -263,10 +263,10 @@ mod tests {
         app
     }
 
-    /// let the account's answer come back and be shown, as the main loop does.
+    /// let the account's answer come back and be shown, as the main loop does: a row in the tab.
     fn answered(app: &mut App) -> String {
         let t = Instant::now();
-        while app.status.is_none() {
+        while notes(app).is_empty() {
             crate::feed::drain_hs(app);
             assert!(
                 t.elapsed() < Duration::from_secs(5),
@@ -274,7 +274,11 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(2));
         }
-        app.status.clone().unwrap()
+        assert_eq!(
+            app.status, None,
+            "the row is the word: nothing by the box too"
+        );
+        notes(app).pop().unwrap()
     }
 
     /// the words the tab's own scrollback carries (the note rows), oldest first.

@@ -228,7 +228,9 @@ fn dm_delete_key(app: &mut App) -> bool {
     };
     if app.special.delete_ask.as_deref() != Some(row.as_str()) {
         app.special.delete_ask = Some(row);
-        app.status = Some(tr("feedact.delete_ask").into());
+        app.ask(tr("feedact.delete_ask").into(), |a| {
+            a.special.delete_ask.is_some()
+        });
         return true;
     }
     app.special.delete_ask = None;
@@ -293,7 +295,9 @@ pub(crate) fn delete_key(app: &mut App) -> bool {
     };
     if app.special.delete_ask.as_deref() != Some(id.as_str()) {
         app.special.delete_ask = Some(id);
-        app.status = Some(tr("feedact.delete_ask").into());
+        app.ask(tr("feedact.delete_ask").into(), |a| {
+            a.special.delete_ask.is_some()
+        });
         return true;
     }
     app.special.delete_ask = None;

@@ -137,7 +137,11 @@ fn a_hold_with_no_line_of_mine_waiting_is_just_said() {
     note(&mut a, &tx, "msg_rejected");
     let row = a.channels[0].messages.back().expect("the note row");
     assert!(row.extra.local);
-    assert_eq!(a.status.as_deref(), Some(tr("input.notice_msg_rejected")));
+    assert_eq!(
+        row.note.as_ref().map(|n| n.what.as_str()),
+        Some(tr("input.notice_msg_rejected"))
+    );
+    assert_eq!(a.status, None, "the row says it: nothing by the box too");
 }
 
 #[test]

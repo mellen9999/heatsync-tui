@@ -751,7 +751,7 @@ mod tests {
     }
 
     #[test]
-    fn a_followed_row_lands_in_every_room_tab_quietly_and_keeps_its_flash() {
+    fn a_followed_row_lands_in_every_room_tab_quietly() {
         let mut app = crate::special::tests::app();
         app.events.set(Switch::Offline, true);
         crate::special::add(&mut app, TabKind::Mentions);
@@ -760,7 +760,10 @@ mod tests {
         );
         let out = crate::feed::route(&mut app, l, 0);
         assert!(out.is_empty());
-        assert_eq!(app.status.as_deref(), Some("c_7 went live — Doom"));
+        assert_eq!(
+            app.status, None,
+            "the rows are the news, nothing by the box"
+        );
         for ch in app.channels.iter().filter(|c| c.kind == TabKind::Channel) {
             assert_eq!(ch.messages.len(), 1, "{}", ch.name);
             let m = &ch.messages[0];
@@ -814,8 +817,8 @@ mod tests {
             assert_eq!((ch.unread(), ch.heat), (Unread::None, 0.0));
         }
         assert_eq!(
-            app.status.as_deref(),
-            Some("gdq_7 switched to Super Metroid")
+            app.status, None,
+            "the rows are the news, nothing by the box"
         );
         // with the game-switch row off nothing lands, and nothing is left held
         let mut off = crate::special::tests::app();

@@ -585,8 +585,6 @@ input.status_pred_hidden	deacaa20	3c674c61
 input.status_resend_none	b81b0d43	c0983463
 input.status_send_last	c3817afc	e5d0faf9
 input.status_send_reply	3cab7591	8292d9a0
-input.status_sent	6d96736a	a42f4b45
-input.status_sent_ext	d1b65f9c	b0427cb2
 input.status_share_none	faf55242	5d3c207e
 input.status_stamps_off	beea08f5	84665e62
 input.status_stamps_on	e8607399	3c3dda36

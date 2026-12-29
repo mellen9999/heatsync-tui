@@ -94,8 +94,11 @@ pub(crate) struct App {
     pub(crate) line: edit::Line,
     /// what was typed in the tabs not on screen.
     pub(crate) drafts: crate::drafts::Drafts,
-    pub(crate) status: Option<String>, // transient one-line notice (send errors, etc.)
-    pub(crate) out: Option<net::Tx>,   // outbound channel to the live WS thread
+    /// a question waiting for its key, or a list's own footer line. everything else the app says is a row in
+    /// the tab on screen (statusrow.rs), never a line by the box that waits for esc.
+    pub(crate) status: Option<String>,
+    pub(crate) said: crate::statusrow::Said,
+    pub(crate) out: Option<net::Tx>, // outbound channel to the live WS thread
     pub(crate) twitch_tx: Option<std::sync::mpsc::Sender<twitch::Ask>>, // direct twitch sender
     /// the platform logins made here (`login twitch|kick`): what mod actions run on when there is no heatsync login.
     pub(crate) twitch_src: Option<std::sync::Arc<crate::grant::Source>>,

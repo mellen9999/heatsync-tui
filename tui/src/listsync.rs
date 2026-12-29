@@ -109,7 +109,7 @@ pub(crate) fn ask(app: &mut App, id: String) {
         "list.bring_ask",
         &[("n", &app.device.entries().len().to_string())],
     );
-    app.status = Some(line.clone());
+    app.ask(line.clone(), |a| a.device.ask.is_some());
     app.device.ask = Some((id, line));
 }
 

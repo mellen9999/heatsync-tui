@@ -38,7 +38,7 @@ pub(crate) fn labels(hits: &[Hit]) -> Vec<(char, u16, u16, &What)> {
 /// normal-mode `f`: the letters come up on the chat on screen.
 pub(crate) fn start(app: &mut App) {
     app.hints = true;
-    app.status = Some(tr("hints.prompt").into());
+    app.ask(tr("hints.prompt").into(), |a| a.hints);
 }
 
 /// a key while the letters are up: a letter on screen opens what it marks; anything else ends it.

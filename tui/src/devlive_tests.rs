@@ -224,10 +224,12 @@ fn a_twitch_login_that_may_read_follows_gets_went_live_and_switched_to_rows_in_t
         words(&a),
         ["amy_7 switched to Heretic", "new_7 went live — Myst"]
     );
-    assert_eq!(
-        a.status.as_deref(),
-        Some("new_7 went live — Myst"),
-        "the status line says it too, as the server's row does"
+    assert!(
+        !a.status
+            .as_deref()
+            .unwrap_or_default()
+            .contains("went live"),
+        "the rows are the news: the line by the box does not say it too"
     );
     // the streamer's id rides along, for the name's paint
     let m = &a.channels[0].messages[0];

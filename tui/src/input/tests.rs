@@ -1049,7 +1049,7 @@ mod send_tests {
         a.focus = 2; // youtube vid1
         enter(&mut a, "yo", 1);
         assert!(chats(&rx).is_empty(), "no copy through the relay");
-        assert_eq!(a.status.as_deref(), Some("sent → vid1"));
+        assert_eq!(a.status, None, "the line in the tab is the confirmation");
         let t0 = Instant::now();
         while f.seen.lock().unwrap().is_empty() && t0.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(5));
@@ -2166,7 +2166,16 @@ mod send_tests {
         assert!(a.line.is_empty());
         refuse_twitch(&mut a, &ntx, "slow mode: wait 30s");
         assert_eq!(a.line.text(), "slow down text");
-        assert!(a.status.as_deref().unwrap().contains("slow mode"));
+        // the refusal is the row where the line was, not a line by the box
+        assert_eq!(a.status, None);
+        assert!(a
+            .channels
+            .iter()
+            .flat_map(|c| &c.messages)
+            .any(|m| matches!(
+                &m.extra.send,
+                Some(heatsync_core::SendMark::Refused(w)) if w.contains("slow mode")
+            )));
     }
 
     #[test]

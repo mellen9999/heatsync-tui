@@ -85,7 +85,11 @@ pub(crate) fn refuse(app: &mut App, legs: &[(Platform, String)], text: &str) -> 
         return false;
     }
     app.lock_ask = Some((text.to_string(), std::time::Instant::now()));
-    app.status = Some(trf("lock.ask", &[("lock", &l.text(now))]));
+    app.ask(trf("lock.ask", &[("lock", &l.text(now))]), |a| {
+        a.lock_ask
+            .as_ref()
+            .is_some_and(|(_, at)| at.elapsed() < ASK_WINDOW)
+    });
     true
 }
 

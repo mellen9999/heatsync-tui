@@ -19,7 +19,7 @@ pub(super) fn digit(app: &mut App, code: KeyCode) -> bool {
         return false;
     }
     app.count = (app.count * 10 + c.to_digit(10).unwrap_or(0)).min(MAX_COUNT);
-    app.status = Some(app.count.to_string());
+    app.ask(app.count.to_string(), |a| a.count > 0);
     true
 }
 

@@ -192,7 +192,7 @@ fn ban(app: &mut App, who: &Who) {
     let ask = (room.clone(), login.clone());
     let reasons = !app.ban_reasons.is_empty();
     if (app.confirm_ban || reasons) && app.ban_ask.as_ref() != Some(&ask) {
-        app.status = Some(if reasons {
+        let words = if reasons {
             let list = crate::banreason::list(app);
             trf(
                 "input.ban_ask_reasons",
@@ -200,7 +200,8 @@ fn ban(app: &mut App, who: &Who) {
             )
         } else {
             trf("input.ban_ask", &[("name", &login)])
-        });
+        };
+        app.ask(words, |a| a.ban_ask.is_some());
         app.ban_ask = Some(ask);
         return;
     }

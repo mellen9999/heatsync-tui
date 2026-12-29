@@ -20,6 +20,7 @@ mod badgepics;
 mod banreason;
 mod card;
 mod copyto;
+mod statusrow;
 mod subemotes;
 #[cfg_attr(test, allow(dead_code))]
 mod subemotes_live;
@@ -593,6 +594,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             line: edit::Line::default(),
             drafts: Default::default(),
             status: None,
+            said: Default::default(),
             out: None,
             twitch_tx: None,
             twitch_src: None,
@@ -1023,6 +1025,7 @@ fn build_live(
         line: edit::Line::default(),
         drafts: Default::default(),
         status: None,
+        said: Default::default(),
         out: Some(out),
         twitch_tx,
         twitch_src: mod_twitch,
@@ -1462,6 +1465,8 @@ fn run(
             app.status = Some(tr("input.watch_failed").into());
             dirty = true;
         }
+        // what the app said since the last wake goes into the tab on screen, not by the box
+        dirty |= statusrow::settle(&mut app);
         let (loaded, changed) = tabwarm::wake(&mut app);
         dirty |= tabwarm::redraw(changed, loaded);
         // an animation frame came due and nothing else changed: only the frames that advanced are

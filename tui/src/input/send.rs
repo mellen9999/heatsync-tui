@@ -889,7 +889,6 @@ fn send_leg(
                     used,
                 );
                 stand_in(app, platform, &name, (typed, sid, at));
-                app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else {
                 match &app.twitch_tx {
@@ -899,7 +898,6 @@ fn send_leg(
                         if tx.send((name.clone(), text, reply, tag)).is_ok() {
                             stand_in(app, platform, &name, (typed, sid, at));
                             record_use(app, &used);
-                            app.status = Some(trf("input.status_sent", &[("name", &name)]));
                             true
                         } else {
                             app.status = Some(tr("input.status_twitch_stopped").into());
@@ -927,14 +925,12 @@ fn send_leg(
                     used,
                 );
                 stand_in(app, platform, &name, (typed, sid, at));
-                app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(ktx) = &app.kick_tx {
                 let tag = ticket_tag(app, typed);
                 let _ = ktx.send((name.clone(), text, reply, tag));
                 stand_in(app, platform, &name, (typed, sid, at));
                 record_use(app, &used);
-                app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(out) = app.out.as_ref().filter(|_| app.special.web_token) {
                 // the relay takes a kick line only on a socket signed in with HEATSYNC_TOKEN: any other
@@ -950,7 +946,6 @@ fn send_leg(
                 });
                 stand_in(app, platform, &name, (typed, sid, at));
                 record_use(app, &used);
-                app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
             } else {
                 app.status = Some(tr("input.status_no_login_kick").into());
@@ -970,7 +965,6 @@ fn send_leg(
                     used,
                 );
                 stand_in(app, platform, &name, (typed, sid, at));
-                app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(out) = app.out.as_ref().filter(|_| app.special.web_token) {
                 if !relay_up(app) {
@@ -984,7 +978,6 @@ fn send_leg(
                 });
                 stand_in(app, platform, &name, (typed, sid, at));
                 record_use(app, &used);
-                app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
             } else {
                 // youtube sends ride a heatsync login or a token; the anonymous socket answers a send with a refusal nobody shows

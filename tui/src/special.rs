@@ -990,6 +990,7 @@ pub(crate) mod tests {
             line: edit::Line::default(),
             drafts: Default::default(),
             status: None,
+            said: Default::default(),
             out: None,
             twitch_tx: None,
             twitch_src: None,

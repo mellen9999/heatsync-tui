@@ -51,10 +51,17 @@ pub(crate) fn line(app: &mut App) {
         .take()
         .is_some_and(|(a, at)| a == ask && at.elapsed() < ASK_WINDOW);
     if !asked {
-        app.status = Some(trf(
-            "pin.ask",
-            &[("user", &who), ("room", &room), ("platform", platform.id())],
-        ));
+        app.ask(
+            trf(
+                "pin.ask",
+                &[("user", &who), ("room", &room), ("platform", platform.id())],
+            ),
+            |a| {
+                a.pin_ask
+                    .as_ref()
+                    .is_some_and(|(_, at)| at.elapsed() < ASK_WINDOW)
+            },
+        );
         app.pin_ask = Some((ask, Instant::now()));
         return;
     }

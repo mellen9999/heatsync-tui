@@ -187,7 +187,7 @@ through tmux the colours only reach the console when tmux lets them out: add `se
 - on the linux console (bare, or tmux on it): in full colour at the top of the chat, drawn to the display itself like an emote, with the sound in step. it takes about 40% of the height and the chat keeps the rest.
 - `p` again, or the escape key, stops it and the chat gets its rows back. it pauses by itself while the console shows something else (another tmux window, another tty).
 - on a desktop: a window of its own, like a video link.
-- on any other text screen (an ssh login): nothing plays, the status line says so and the chat stays.
+- on any other text screen (an ssh login): nothing plays, a line in the tab says so and the chat stays.
 
 the console picture is a small copy of the stream (360p at most, 15 frames a second) so it stays light on a small machine.
 

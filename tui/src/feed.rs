@@ -857,13 +857,10 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     out
 }
 
-/// followed-channel lines that passed the guards: a status flash and every room tab (never the mentions
-/// tab: that holds the lines that ping you, nothing else).
+/// followed-channel lines that passed the guards: every room tab (never the mentions tab: that holds the
+/// lines that ping you, nothing else). the rows are the news; nothing is said by the box as well.
 fn follow_out(app: &mut App, lines: &[ChatLine], now: u64) {
     for l in lines {
-        if let Some(n) = &l.note {
-            app.status = Some(format!("{} {}", l.channel, n.what));
-        }
         fan_out(app, l, now);
     }
 }
@@ -1056,10 +1053,13 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 if !ok {
                     let why = error.unwrap_or_default();
                     // an answer that names its send settles that one; one that names none is the oldest waiting
-                    if !room.is_some_and(|(p, chan)| refuse_in(app, p, &chan, &why)) {
-                        refuse_relayed(app, &why);
+                    let told = room.is_some_and(|(p, chan)| refuse_in(app, p, &chan, &why))
+                        || refuse_relayed(app, &why);
+                    // a refusal that found its line is a row where the line was; one that did not is said
+                    // in the tab on screen
+                    if !told {
+                        app.status = Some(format!("send failed: {why}"));
                     }
-                    app.status = Some(format!("send failed: {why}"));
                 }
             }
         }
@@ -1097,17 +1097,19 @@ fn refuse_in(app: &mut App, p: Platform, chan: &str, why: &str) -> bool {
 /// the server said a relayed send (kick, youtube) did not go and named no room: it is the oldest
 /// such line still waiting, in the tab being looked at first and then any other. that tab's stand-in
 /// turns into the reason, and its words come back to the box if that tab is where the person is.
-fn refuse_relayed(app: &mut App, why: &str) {
+/// false = no tab has one waiting.
+fn refuse_relayed(app: &mut App, why: &str) -> bool {
     let n = app.channels.len();
     for i in (0..n).map(|d| (app.focus + d) % n.max(1)) {
         let Some(ch) = app.channels.get_mut(i) else {
-            return;
+            return false;
         };
         if let Some((p, name, words)) = crate::sendmark::refuse_relayed(ch, why) {
             crate::input::give_back(app, p, &name, &words);
-            return;
+            return true;
         }
     }
+    false
 }
 
 /// a channel's own room (not the mentions, feed, whispers or mod log tab).
@@ -1144,8 +1146,7 @@ pub(crate) fn note_row(platform: Platform, text: &str) -> Message {
 }
 
 /// twitch sender feedback → a system line in the tab it belongs to (so a
-/// rejection stays in scrollback) and the status line (so it shows while
-/// composing). connection-wide notes have no tab: status only.
+/// rejection stays in scrollback). connection-wide notes have no tab: they are said in the tab on screen.
 pub(crate) fn drain_twitch(app: &mut App) {
     drain_notes(app, Platform::Twitch);
     drain_notes(app, Platform::Kick);
@@ -1163,12 +1164,15 @@ fn drain_notes(app: &mut App, platform: Platform) {
         if let (Some(name), Some(lock)) = (&n.channel, n.lock) {
             crate::lock::noted(app, platform, name, lock);
         }
+        // said as a row in its own tab when it has one; the tab on screen says the rest
+        let mut told = false;
         if let Some(name) = &n.channel {
             let mut back = None;
             if let Some(ch) = app.channels.iter_mut().find(|c| c.matches(platform, name)) {
                 // automod holding a line is not a refusal: it stays, marked, and may still post
                 let held = n.held && crate::sendmark::hold(ch, platform, name);
                 if !held {
+                    told = true;
                     match crate::sendmark::refuse(ch, platform, name, &n.text) {
                         Some(words) => back = Some(words),
                         None => ch.system(note_row(platform, &n.text)),
@@ -1179,7 +1183,9 @@ fn drain_notes(app: &mut App, platform: Platform) {
                 crate::input::give_back(app, platform, name, &words);
             }
         }
-        app.status = Some(n.text);
+        if !told {
+            app.status = Some(n.text);
+        }
     }
 }
 
@@ -1195,7 +1201,7 @@ fn is_me(names: crate::layout::Names, platform: Platform, user: &str) -> bool {
 }
 
 /// finished heatsync sends / mod actions → a line in the tab they belong to (so
-/// a confirmation or a refusal stays in scrollback) and the status line.
+/// a confirmation or a refusal stays in scrollback); one with no tab is said in the tab on screen.
 /// a clean send has no words: nothing to say.
 pub(crate) fn drain_hs(app: &mut App) {
     while let Ok(names) = app.names_rx.try_recv() {
@@ -1268,11 +1274,13 @@ pub(crate) fn drain_hs(app: &mut App) {
             }
         }
         let mut back = None;
+        let mut told = false;
         if let Some(ch) = app
             .channels
             .iter_mut()
             .find(|c| c.matches(n.platform, &n.channel))
         {
+            told = true;
             match n
                 .is_send
                 .then(|| crate::sendmark::refuse(ch, n.platform, &n.channel, &n.text))
@@ -1284,7 +1292,10 @@ pub(crate) fn drain_hs(app: &mut App) {
         if let Some(words) = back {
             crate::input::give_back(app, n.platform, &n.channel, &words);
         }
-        app.status = Some(n.text);
+        // a tab that has the row needs no second saying
+        if !told {
+            app.status = Some(n.text);
+        }
     }
 }
 
@@ -2065,7 +2076,8 @@ mod tests {
             .messages
             .iter()
             .all(|m| m.extra.send.is_none()));
-        assert_eq!(a.status.as_deref(), Some("send failed: slow mode"));
+        // the refusal is the row on that tab: nothing is said a second time by the box
+        assert_eq!(a.status, None);
     }
 
     /// a signed-out youtube send comes back as `chat:send_youtube_result` with its `reqId`: it settles the
