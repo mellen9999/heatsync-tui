@@ -1,0 +1,251 @@
+{
+  "about": "what colour a name wears when it has none of its own: one rule for every heatsync chat (site, mobile, extension, desktop app, tui). key = the login, trimmed and lowercased with the language lowercase (never the display name); h starts at 5381, for each utf-16 unit c of the key h = ((h << 5) + h + c) | 0 (wraps at 32 bits); the colour is palette[abs(h) % 15]. a colour the sender picked (twitch: their own; kick/youtube: the heatsync pick, never on twitch) always wins over this.",
+  "palette": [
+    "#ff7a7a",
+    "#ff9d4d",
+    "#ffd24d",
+    "#b3e833",
+    "#5fd75f",
+    "#33d9b2",
+    "#5fbfd7",
+    "#69a8ff",
+    "#a675ff",
+    "#d76bcb",
+    "#ff6e9c",
+    "#ff8fc0",
+    "#e57373",
+    "#f0a23a",
+    "#7bc46c"
+  ],
+  "hash": [
+    {
+      "name": "bazaarinfo",
+      "colour": "#ff9d4d"
+    },
+    {
+      "name": "BazaarInfo",
+      "colour": "#ff9d4d"
+    },
+    {
+      "name": "heller",
+      "colour": "#f0a23a"
+    },
+    {
+      "name": "darthmicrotransaction",
+      "colour": "#5fd75f"
+    },
+    {
+      "name": "nl_kripp",
+      "colour": "#ff9d4d"
+    },
+    {
+      "name": "NL_Kripp",
+      "colour": "#ff9d4d"
+    },
+    {
+      "name": "mellen9999",
+      "colour": "#ffd24d"
+    },
+    {
+      "name": "MELLEN9999",
+      "colour": "#ffd24d"
+    },
+    {
+      "name": "amy_t",
+      "colour": "#5fd75f"
+    },
+    {
+      "name": "AMY_T",
+      "colour": "#5fd75f"
+    },
+    {
+      "name": "bobby",
+      "colour": "#5fbfd7"
+    },
+    {
+      "name": "x_7",
+      "colour": "#69a8ff"
+    },
+    {
+      "name": "a",
+      "colour": "#ff6e9c"
+    },
+    {
+      "name": "ab",
+      "colour": "#a675ff"
+    },
+    {
+      "name": "12345",
+      "colour": "#ff9d4d"
+    },
+    {
+      "name": "zzzzzzzzzzzzzzzzzzzzzzzzz",
+      "colour": "#ff8fc0"
+    },
+    {
+      "name": "a_very_long_twitch_login_25",
+      "colour": "#5fd75f"
+    },
+    {
+      "name": "émile",
+      "colour": "#ff6e9c"
+    },
+    {
+      "name": "ÉMILE",
+      "colour": "#ff6e9c"
+    },
+    {
+      "name": "😀smile",
+      "colour": "#ff9d4d"
+    },
+    {
+      "name": "محمد",
+      "colour": "#69a8ff"
+    },
+    {
+      "name": "İstanbul",
+      "colour": "#ff8fc0"
+    },
+    {
+      "name": "ΟΔΥΣΣΕΥΣ",
+      "colour": "#a675ff"
+    },
+    {
+      "name": "Straße",
+      "colour": "#e57373"
+    },
+    {
+      "name": "日本語",
+      "colour": "#7bc46c"
+    },
+    {
+      "name": "kick_user-1",
+      "colour": "#e57373"
+    },
+    {
+      "name": "xqc",
+      "colour": "#ff7a7a"
+    },
+    {
+      "name": "pokimane",
+      "colour": "#ff8fc0"
+    },
+    {
+      "name": "shroud",
+      "colour": "#ffd24d"
+    },
+    {
+      "name": "@alpha_one",
+      "colour": "#33d9b2"
+    },
+    {
+      "name": "@beta-9",
+      "colour": "#ff7a7a"
+    },
+    {
+      "name": "@gamma.three",
+      "colour": "#33d9b2"
+    },
+    {
+      "name": "@😀smile",
+      "colour": "#f0a23a"
+    },
+    {
+      "name": "@éclair",
+      "colour": "#a675ff"
+    },
+    {
+      "name": "@zeta1234567890abcdefghijklmnop",
+      "colour": "#5fd75f"
+    },
+    {
+      "name": "UCX6OQ3DkcsbYNE6H8uQQuVA",
+      "colour": "#ff6e9c"
+    },
+    {
+      "name": "",
+      "colour": "#ff8fc0"
+    },
+    {
+      "name": "_",
+      "colour": "#a675ff"
+    },
+    {
+      "name": "__init__",
+      "colour": "#a675ff"
+    },
+    {
+      "name": "Sub_Mon_1",
+      "colour": "#ff8fc0"
+    },
+    {
+      "name": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "colour": "#33d9b2"
+    }
+  ],
+  "resolve": [
+    {
+      "platform": "twitch",
+      "native": "",
+      "picked": "",
+      "login": "bazaarinfo",
+      "colour": "#ff9d4d"
+    },
+    {
+      "platform": "twitch",
+      "native": "#ff0000",
+      "picked": "",
+      "login": "Heller",
+      "colour": "#ff0000"
+    },
+    {
+      "platform": "twitch",
+      "native": "",
+      "picked": "#112233",
+      "login": "AmY",
+      "colour": "#f0a23a"
+    },
+    {
+      "platform": "twitch",
+      "native": "#112233",
+      "picked": "#445566",
+      "login": "AmY",
+      "colour": "#112233"
+    },
+    {
+      "platform": "kick",
+      "native": "",
+      "picked": "#445566",
+      "login": "AmY",
+      "colour": "#445566"
+    },
+    {
+      "platform": "kick",
+      "native": "#112233",
+      "picked": "#445566",
+      "login": "AmY",
+      "colour": "#445566"
+    },
+    {
+      "platform": "kick",
+      "native": "",
+      "picked": "",
+      "login": "AmY",
+      "colour": "#f0a23a"
+    },
+    {
+      "platform": "youtube",
+      "native": "",
+      "picked": "",
+      "login": "@alpha_one",
+      "colour": "#33d9b2"
+    },
+    {
+      "platform": "twitch",
+      "native": "",
+      "picked": "",
+      "login": "",
+      "colour": ""
+    }
+  ]
+}

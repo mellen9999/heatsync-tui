@@ -182,6 +182,39 @@ mod tests {
         }
     }
 
+    // the contract every client runs (`tests/name-colour.vectors.json`, made by the site's own `usernameColor`
+    // and `resolveNameColor`): the desktop app, the extension and the site hold the same file
+    #[test]
+    fn the_name_colour_vectors_hold() {
+        let v: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/name-colour.vectors.json")).unwrap();
+        let cases = v["hash"].as_array().unwrap();
+        assert!(cases.len() >= 30);
+        for c in cases {
+            let name = c["name"].as_str().unwrap();
+            assert_eq!(hex(hashed(name)), c["colour"].as_str().unwrap(), "{name:?}");
+        }
+        let palette: Vec<String> = v["palette"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(palette, PALETTE.iter().map(|&p| hex(p)).collect::<Vec<_>>());
+        for c in v["resolve"].as_array().unwrap() {
+            let s = |k: &str| c[k].as_str().unwrap();
+            let platform = match s("platform") {
+                "twitch" => Platform::Twitch,
+                "kick" => Platform::Kick,
+                _ => Platform::Youtube,
+            };
+            let got = resolve(platform, Some(s("native")), Some(s("picked")), s("login"))
+                .map(hex)
+                .unwrap_or_default();
+            assert_eq!(got, s("colour"), "{c}");
+        }
+    }
+
     // the site's `resolveNameColor`
     #[test]
     fn the_rungs_are_the_sites() {

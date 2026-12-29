@@ -1118,7 +1118,7 @@
       "op": "set",
       "at": 24,
       "row": {
-        "color": "#e07325"
+        "color": "#ff8fc0"
       },
       "why": "the site draws no sender name on a notice, so the colour is each app's own"
     }
