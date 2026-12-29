@@ -209,10 +209,10 @@ fn letters_and_a_busy_picture_budget_keep_the_one_cell_plus() {
     let letters = rows(&user, EmoteMode::Term(&built), None);
     assert!(letters[0].places.is_empty());
     assert_eq!(text(&letters), "H bob: hi");
-    // held (the budget has none left): the H in the picture's width
+    // held (the budget has none left): the H alone, no blank kept for a picture that is not coming
     let held = rows(&user, EmoteMode::Term(&built), Some(view(&pics, &ch, true)));
     assert!(held[0].places.is_empty());
-    assert_eq!(text(&held), "H  bob: hi");
+    assert_eq!(text(&held), "H bob: hi");
 }
 
 #[test]

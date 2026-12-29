@@ -58,7 +58,8 @@ pub(crate) fn lay(b: &mut Rows, months: u32, look: &Look, mode: EmoteMode) {
         b.prefix(Span::raw(" ".repeat(usize::from(w))), w);
     } else {
         b.prefix(text(months), 1);
-        if w > 1 {
+        // a line the budget has no picture for holds no slot: the `H` alone
+        if w > 1 && !held {
             b.prefix(Span::raw(" ".repeat(usize::from(w) - 1)), w - 1);
         }
     }

@@ -11,6 +11,9 @@
 //! letter. the letter fills it until the map and the image are both ready, and
 //! stays in it if they never are, so the line never moves when a picture lands.
 //! a badge that can never have one (youtube) is one cell exactly as before.
+//! the one exception is a line the frame's picture budget gave nothing (inside tmux, past its cap): it has no
+//! picture this frame, so its letters stand one cell each, no blank after them, as the
+//! older lines past it (words) already draw them.
 //!
 //! kick's role badges (broadcaster, moderator, vip, og, founder, staff, sub gifter, and a subscriber whose
 //! channel has no tier art) are the generic pictures heatsync.org serves at `/badges/kick/<name>.png`. each is
@@ -553,7 +556,8 @@ fn pic_key(url: &str, under: crate::zebra::Under) -> String {
 /// ONE picture, built once from the run's addresses (`run_key`): the same cells the slots reserve, so the
 /// line never moves when it lands, and it is one picture of the frame's budget instead of one per badge.
 /// until it is ready its slots hold their letters; if it can never be built each slot shows its own
-/// picture, asked for then.
+/// picture, asked for then. a line the budget gave no picture (`held`) holds nothing: its letters one cell
+/// each, no blank after them (the cells would stay empty for as long as the line is on screen).
 pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bool {
     let slot = look.badges.and(mode.badge_cells());
     let held = look.badges.is_some_and(|v| v.held);
@@ -567,7 +571,10 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bo
             match &row[i] {
                 Slot::Letter(bd) => b.prefix(badge_span(*bd), 1),
                 // the room's map has not landed: the letter holds the slot its picture will fill
-                Slot::Pic(bd, _) => letter_in_slot(b, *bd, slot.unwrap_or(1)),
+                // (a line the picture budget has none for keeps no slot, see `held` below)
+                Slot::Pic(bd, _) => {
+                    letter_in_slot(b, *bd, if held { 1 } else { slot.unwrap_or(1) })
+                }
                 Slot::Extra(_) => {}
             }
             i += 1;
@@ -611,7 +618,11 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bo
                     b.places.push(Place { col: b.col, w, key });
                     b.prefix(Span::raw(" ".repeat(w as usize)), w);
                 }
-                (Slot::Pic(bd, _), None) => letter_in_slot(b, *bd, w),
+                // a line the budget has no picture for stands its letters one cell each, as the older lines
+                // that show words do, and a flair or third-party badge (no letter to show) takes no cell:
+                // no empty cell is kept for art that is not coming
+                (Slot::Pic(bd, _), None) => letter_in_slot(b, *bd, if held { 1 } else { w }),
+                _ if held => {}
                 _ => b.prefix(Span::raw(" ".repeat(w as usize)), w),
             }
         }

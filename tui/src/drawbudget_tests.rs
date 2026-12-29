@@ -297,7 +297,7 @@ fn the_newest_lines_keep_badges_then_emotes_then_words_inside_tmux() {
         );
     }
     assert!(
-        text(2).contains("M M") && text(2).contains('\u{a0}'),
+        text(2).contains("MM") && text(2).contains('\u{a0}'),
         "{:?}",
         text(2)
     );

@@ -2,7 +2,7 @@
 //! together (its MAX_IMAGE_COUNT), and forgets the oldest past that: its next repaint leaves them
 //! as holes. so inside tmux the draft being typed takes its pictures first, the newest lines get
 //! the rest. a line's badges are ONE picture (the whole run side by side), its emotes one each. a line that cannot have every picture keeps its emotes and wears its badges as letters
-//! (they hold the same slot, nothing moves); one that cannot have even those shows its emotes as words,
+//! (one cell each, no blank kept for a picture that is not coming); one that cannot have even those shows its emotes as words,
 //! and so does every older line.
 //!
 //! a video's still (still.rs) is one picture too, and the last in line: it never takes a slot an emote or a

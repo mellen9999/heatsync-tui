@@ -54,6 +54,8 @@ mod cheers;
 mod cli;
 mod clock;
 mod colour;
+#[cfg(test)]
+mod compactprefix_tests;
 mod composer;
 #[cfg(test)]
 mod composer_tests;
