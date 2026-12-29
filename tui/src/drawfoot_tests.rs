@@ -331,7 +331,8 @@ fn a_tab_reads_as_its_bare_name_never_a_prefix_an_at_or_a_platform_letter() {
         " f_one1 ",
         " slug ",
         " d_streamer_1 ",
-        &format!(" {UC} "),
+        // a channel id keeps its case in the key (case-sensitive), the tab draws it lowercase
+        &format!(" {} ", UC.to_lowercase()),
         " mix ",
     ] {
         assert!(r.contains(want), "{want:?} in {r:?}");
@@ -342,6 +343,7 @@ fn a_tab_reads_as_its_bare_name_never_a_prefix_an_at_or_a_platform_letter() {
     );
     // the feed's own key keeps its `@`: it is what subscribes and what is saved
     assert_eq!(a.channels[2].name, "@d_streamer_1");
+    assert_eq!(a.channels[3].name, UC);
 }
 
 /// the lit state of each `[x]` chip in the box's row, by its words: true = reverse video.
