@@ -270,6 +270,7 @@ mod tests {
         heat: 0,
         preview: None,
         still: false,
+        still_mode: None,
         user: None,
         big_rows: 40,
         badges: None,

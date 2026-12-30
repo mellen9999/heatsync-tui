@@ -334,6 +334,10 @@ pub(crate) struct Look<'a> {
     /// a youtube link of the line draws the video's still under it (`link_previews`, and the frame's
     /// pictures have room for one: see `picbudget`).
     pub(crate) still: bool,
+    /// the pictures the still is drawn by when the line's own emotes are words (a line the frame's pictures
+    /// could not dress still has its video's still, from the one picture kept for it): the line's own mode
+    /// when `None`.
+    pub(crate) still_mode: Option<EmoteMode<'a>>,
     /// the sender's heatsync heat, once asked for (0 = none held, or not a twitch row): it draws the heat bar.
     pub(crate) heat: u64,
     /// the sender's heatsync name paint / picked color, once resolved.
@@ -1649,7 +1653,8 @@ fn layout_rows(
     }
     // the still of the video the line links, last of all: rows only when it can be drawn (see still.rs)
     if let (true, None) = (look.still, &m.gone) {
-        rows.extend(crate::still::row(&m.text, mode, still_w, still_at));
+        let by = look.still_mode.unwrap_or(mode);
+        rows.extend(crate::still::row(&m.text, by, still_w, still_at));
     }
     // a big line the pane cannot hold (too narrow for an emote, too short for
     // the rows) draws at the normal size instead
@@ -3732,6 +3737,7 @@ mod big_tests {
         heat: 0,
         preview: None,
         still: false,
+        still_mode: None,
         user: None,
         big_rows: 40,
         badges: None,

@@ -68,8 +68,22 @@ fn pictured(
     lay: impl Fn(Pics, bool) -> Vec<RowPlan>,
 ) -> Vec<RowPlan> {
     let count = |rows: &[RowPlan]| rows.iter().map(|r| r.places.len()).sum::<usize>();
+    let tall = |r: &[RowPlan]| r.iter().map(|r| usize::from(r.h)).sum::<usize>();
+    // the video's still, under the line however it was dressed: the rows it would take say whether it can be
+    // drawn at all (a picture tier, a pane wide enough, one that did not fail): no rows, nothing to give. a
+    // line the pictures ran out for (an older one, a history line on load) says its emotes as words and still
+    // has its still, from the picture the frame kept for the newest video (see `ui`)
+    let with_still = |stills: &mut Stills, pics: Pics, rows: Vec<RowPlan>| {
+        if video {
+            let with = lay(pics, true);
+            if tall(&with) > tall(&rows) && stills.grant() {
+                return with;
+            }
+        }
+        rows
+    };
     if !budget.open() {
-        return lay(Pics::Words, false);
+        return with_still(stills, Pics::Words, lay(Pics::Words, false));
     }
     // the badges as pictures too, where the pictures are not short (or this line is among the newest few)
     let top = if budget.badges_as_pictures() {
@@ -84,16 +98,7 @@ fn pictured(
         if n > 0 {
             budget.lined();
         }
-        if video {
-            // the rows it would take say whether it can be drawn at all (a picture tier, a pane wide
-            // enough, one that did not fail): no rows, nothing to give
-            let with = lay(top, true);
-            let tall = |r: &[RowPlan]| r.iter().map(|r| usize::from(r.h)).sum::<usize>();
-            if tall(&with) > tall(&rows) && stills.grant() {
-                return with;
-            }
-        }
-        return rows;
+        return with_still(stills, top, rows);
     }
     let held = if top == Pics::Letters {
         rows
@@ -102,9 +107,9 @@ fn pictured(
     };
     if budget.take(count(&held)) {
         budget.lined();
-        held
+        with_still(stills, Pics::Letters, held)
     } else {
-        lay(Pics::Words, false)
+        with_still(stills, Pics::Words, lay(Pics::Words, false))
     }
 }
 
@@ -651,6 +656,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                     seconds: app.stamp_seconds,
                     preview: preview.as_deref(),
                     still,
+                    still_mode: still.then_some(mode),
                     heat: if app.marks.bar && m.platform == heatsync_core::Platform::Twitch {
                         app.heat.score(&m.user)
                     } else {

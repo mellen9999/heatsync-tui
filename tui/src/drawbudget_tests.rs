@@ -563,6 +563,29 @@ fn without_a_cap_every_video_has_its_still() {
     assert_eq!(links.len(), 2);
 }
 
+/// a link from the archive's history, loaded at start: the lines below it (live ones, here) hold every
+/// picture the cap allows, so it is past the edge of the budget. it still has its still: the newest video of the
+/// frame is given the one picture kept for it, and its emotes (it has none here) stay words.
+#[test]
+fn a_history_link_under_a_full_frame_still_gets_its_still_inside_tmux() {
+    let store = store_with_stills(true, &[VIDEO_A]);
+    let mut a = says(TMUX, &[]);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "wollip", VIDEO_A, 1);
+    m.extra.send = None;
+    m.extra.sent = None;
+    m.extra.ts = 1; // a history line: it goes in by its time, behind everything live
+    m.id = Some("h1".into());
+    a.channels[0].backfill("x_7", vec![m]);
+    let (pics, links) = picture_rows(&a, &store);
+    println!("pictured rows {pics}, link rows {links:?}");
+    assert_eq!(
+        pics,
+        (TMUX - 1) * 2 + 8,
+        "the still's eight rows, and the oldest emote line gave its picture for it"
+    );
+    assert_eq!(links.len(), 1, "{links:?}");
+}
+
 /// the switch (`link_previews`) off, or a text terminal: just the link.
 #[test]
 fn no_rows_with_the_switch_off_or_in_a_text_terminal() {
