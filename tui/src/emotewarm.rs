@@ -1,7 +1,8 @@
 //! the pictures a first tab lands on, built before the tab: the emotes you send most, your own and the global
 //! sets (twitch, 7tv, bttv, ffz), so tab on "kappa" puts the picture in the box, not its name for the length of
-//! a download and a build. the room's own set is not warmed (thousands of files; the next five steps of every tab
-//! are, `tabwarm`). which files, and in what order, is `heatsync_core::warm`.
+//! a download and a build. the open room's own set is warmed too, short names first and capped (a big room is
+//! thousands of files; the next five steps of every tab are loaded as it walks, `tabwarm`), and follows the tab.
+//! which files, and in what order, is `heatsync_core::warm`.
 //!
 //! never on a key: this runs once per set load, at idle (3s after the last change), in small chunks a moment
 //! apart. nothing in `input`, a key or a tab reaches it; the loop's pass only compares three sizes. a picture is
@@ -25,8 +26,9 @@ const HELD_BYTES: usize = 8 << 20;
 
 #[derive(Default)]
 pub(crate) struct EmoteWarm {
-    /// the sizes the sets had at the last pass (globals, yours, the room's native): a change is a set loading.
-    stamp: Option<(usize, usize, usize)>,
+    /// the sizes the sets had at the last pass (globals, yours, the room's native, the room's own, the tab on
+    /// screen): a change is a set loading or a room switched to.
+    stamp: Option<(usize, usize, usize, usize, usize)>,
     /// when the next slice runs.
     pub(crate) due: Option<Instant>,
     /// the sets changed since the plan was made.
@@ -47,6 +49,8 @@ pub(crate) fn pass(app: &mut App, now: Instant) {
         app.globals.global_len(),
         app.offered().len(),
         app.set_here().native().len(),
+        app.set_here().room_len(),
+        app.focus,
     );
     let w = &mut app.emote_warm;
     if w.stamp != Some(stamp) {
@@ -322,9 +326,16 @@ mod tests {
         );
         let slices = run(&mut a);
         assert!(slices.iter().all(|n| *n <= CHUNK), "{slices:?}");
-        assert_eq!(slices.iter().sum::<usize>(), heatsync_core::warm::MAX);
+        assert_eq!(
+            slices.iter().sum::<usize>(),
+            heatsync_core::warm::MAX + heatsync_core::warm::ROOM_MAX
+        );
         let held = &a.emote_warm.held;
-        assert_eq!(held.len(), heatsync_core::warm::MAX, "capped");
+        assert_eq!(
+            held.len(),
+            heatsync_core::warm::MAX + heatsync_core::warm::ROOM_MAX,
+            "capped"
+        );
         assert_eq!(
             held[0], "https://cdn.test/7tv/7.webp",
             "what you send most leads"
@@ -334,7 +345,12 @@ mod tests {
             held[2], "https://cdn.test/twitch/25.webp",
             "then the twitch globals"
         );
-        assert!(held[3].contains("/7tv/"), "then 7tv's: {}", held[3]);
+        assert!(
+            held[3].contains("/ffz/"),
+            "then the open room's first, in turn: {}",
+            held[3]
+        );
+        assert!(held[4].contains("/7tv/"), "then 7tv's: {}", held[4]);
         assert!(
             held.iter().all(|k| a.store.as_ref().unwrap().is_ready(k)),
             "all built"
@@ -415,7 +431,11 @@ mod tests {
         let sent = a.store.as_ref().unwrap().test_len();
         run(&mut a);
         let second = &a.emote_warm.held;
-        assert_eq!(second.len(), heatsync_core::warm::MAX, "within the cap");
+        assert_eq!(
+            second.len(),
+            heatsync_core::warm::MAX + heatsync_core::warm::ROOM_MAX,
+            "within the cap"
+        );
         assert_eq!(second[0], "https://cdn.test/twitch/1.webp", "its own order");
         assert!(
             a.store.as_ref().unwrap().test_len() - sent <= 2,
@@ -427,5 +447,45 @@ mod tests {
             !store.is_held(first.last().unwrap()),
             "the tail fell off the cap and is let go"
         );
+    }
+
+    /// the open room's own emote: tab on it after the warm draws the picture at the press, asking for nothing
+    #[test]
+    fn a_first_tab_on_the_open_rooms_own_emote_draws_the_picture_after_the_warm() {
+        let _cdn = Cdn::up();
+        let mut a = app();
+        run(&mut a);
+        keys(&mut a, "hi po0003r");
+        let before = a.store.as_ref().unwrap().test_len();
+        tab(&mut a);
+        assert!(
+            a.line.text().starts_with("hi Po0003Room"),
+            "{}",
+            a.line.text()
+        );
+        assert!(picture(&a), "the box draws the picture, not the word");
+        crate::tabwarm::wake(&mut a);
+        assert_eq!(
+            a.store.as_ref().unwrap().test_len(),
+            before,
+            "and the press asked for nothing"
+        );
+    }
+
+    /// a room's list landing, or another tab on screen, is a set change: the warm looks again at idle
+    #[test]
+    fn a_room_landing_or_a_tab_switch_arms_the_warm() {
+        let _cdn = Cdn::up();
+        let mut a = app();
+        run(&mut a);
+        pass(&mut a, Instant::now());
+        assert!(a.emote_warm.due.is_none(), "settled");
+        let mut set = heatsync_core::emote::EmoteSet::from_list(
+            (0..10).map(|i| em(&format!("Nw{i}"), "ffz", 9000 + i)),
+        );
+        set.merge(a.globals.clone());
+        a.emotes[0] = set.into();
+        pass(&mut a, Instant::now());
+        assert!(a.emote_warm.due.is_some(), "the room's own set changed");
     }
 }

@@ -651,6 +651,11 @@ impl EmoteSet {
             .is_some_and(|e| e.kind == RefKind::Gone)
     }
 
+    /// how many emotes the room's own set holds: a size to watch for a change, with no walk.
+    pub fn room_len(&self) -> usize {
+        self.room.names.len()
+    }
+
     /// how many pooled globals this set holds: a size to watch for a change, with no walk.
     pub fn global_len(&self) -> usize {
         self.globals.len()
