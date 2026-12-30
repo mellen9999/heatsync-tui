@@ -525,7 +525,11 @@ mod tests {
         );
         assert!(a.special.local_follows.has("555"));
         by_name(&mut a, "ghost", true);
-        assert_eq!(looked_up(&mut a), "no heatsync user ghost");
+        assert_eq!(
+            looked_up(&mut a),
+            trf("input.follow_watch", &[("name", "ghost")])
+        );
+        assert!(a.special.local_watch.has(Platform::Twitch, "ghost"));
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://heatsync.org/api/lookup/twitch/cat");
         assert!(seen.iter().all(|s| s.2.is_none()), "never a bearer");
