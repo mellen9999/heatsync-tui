@@ -177,6 +177,9 @@ fn nobody(app: &App) -> Option<&'static str> {
     (app.hs.is_none() && app.special.local_follows.is_empty()).then(|| {
         if app.special.import_none {
             tr("feedview.import_none")
+        } else if app.twitch_src.is_none() {
+            // no twitch login: `I` would only refuse, so the line leads with `o`, which works signed out
+            tr("feedview.no_follows_out")
         } else {
             tr("feedview.no_follows")
         }
@@ -603,14 +606,16 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn with_no_login_and_nobody_followed_here_the_line_names_the_twitch_import() {
+    fn with_no_login_and_nobody_followed_here_the_line_leads_with_the_live_list() {
         let mut a = live_app(View::Following);
         a.special.local_follows = heatsync_core::localfollows::Follows::default();
         a.focus = crate::special::find(&a, TabKind::Feed).unwrap();
         a.special.feed_settled = true;
         let say = empty(&a).expect("the line");
-        assert_eq!(say, tr("feedview.no_follows"));
-        assert!(say.starts_with("press I"), "{say}");
+        assert_eq!(say, tr("feedview.no_follows_out"));
+        // `I` refuses signed out, so it is not what the line leads with; `o` works with no login
+        assert!(say.starts_with("press o for who's live"), "{say}");
+        assert!(!say.contains("press I"), "{say}");
         // one follow on this machine and the line is about their posts again
         a.special.local_follows.add("u7", "ann");
         assert_eq!(empty(&a), Some(tr("feedview.follows_none")));

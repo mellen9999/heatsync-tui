@@ -1,5 +1,6 @@
-//! the first-run tour: six cards, one idea each — add a channel, type a message, pick a line, find a line,
-//! settings, and the switches that start off. the same ideas as the site's and the desktop app's tours, said
+//! the first-run tour: three cards, each one a thing a new person would not find alone — the live list (`o`),
+//! how to send (no heatsync account, where to log in, tab for emotes), and the line picker with the one
+//! switch most people want. the same shape as the extension's and the desktop app's tours, said
 //! for a keyboard. it opens once on a fresh install (no settings file yet, no marker), `/tour` brings it
 //! back. enter or → goes on, ← goes back, esc skips; the last card holds real settings rows, turned
 //! with space through the very path the settings screen uses. every key it answers is shown in the footer,
@@ -16,13 +17,10 @@ use ratatui::text::{Line, Span};
 const SEEN: &str = "tour";
 
 /// the locale key of each card (`title · line · line`) and the settings rows it holds.
-const CARDS: [(&str, &[&str]); 6] = [
+const CARDS: [(&str, &[&str]); 3] = [
     ("tour.c1", &[]),
     ("tour.c2", &[]),
-    ("tour.c3", &[]),
-    ("tour.c4", &[]),
-    ("tour.c5", &[]),
-    ("tour.c6", &["zebra", "mention_notify"]),
+    ("tour.c3", &["mention_notify"]),
 ];
 const LAST: usize = CARDS.len() - 1;
 
@@ -230,19 +228,24 @@ mod tests {
         let d = crate::config::own_test_dir();
         let mut a = app();
         open(&mut a);
-        assert!(text(&a).starts_with(" 1/6 "));
+        assert!(text(&a).starts_with(" 1/3 "));
         press(&mut a, KeyCode::Enter);
         press(&mut a, KeyCode::Right);
-        assert!(text(&a).starts_with(" 3/6 "));
+        assert!(text(&a).starts_with(" 3/3 "));
+        press(&mut a, KeyCode::Right);
+        assert!(
+            text(&a).starts_with(" 3/3 "),
+            "stops at the last until enter ends it"
+        );
         press(&mut a, KeyCode::Left);
         press(&mut a, KeyCode::Char('h'));
-        assert!(text(&a).starts_with(" 1/6 "));
+        assert!(text(&a).starts_with(" 1/3 "));
         press(&mut a, KeyCode::Left);
-        assert!(text(&a).starts_with(" 1/6 "), "stops at the first");
-        for _ in 0..5 {
+        assert!(text(&a).starts_with(" 1/3 "), "stops at the first");
+        for _ in 0..2 {
             press(&mut a, KeyCode::Enter);
         }
-        assert!(text(&a).starts_with(" 6/6 "));
+        assert!(text(&a).starts_with(" 3/3 "));
         press(&mut a, KeyCode::Enter);
         assert_eq!(a.mode, InputMode::Normal, "enter on the last card is done");
         open(&mut a);
@@ -263,9 +266,9 @@ mod tests {
         }
         assert_eq!(a.mode, InputMode::Tour);
         assert_eq!(a.zebra, zebra);
-        assert!(text(&a).starts_with(" 1/6 "));
+        assert!(text(&a).starts_with(" 1/3 "));
         assert!(!hint(&a).is_empty() && hint(&a).contains("esc"));
-        for _ in 0..5 {
+        for _ in 0..2 {
             press(&mut a, KeyCode::Enter);
         }
         assert!(hint(&a).contains("space") && hint(&a).contains("esc"));
@@ -277,29 +280,33 @@ mod tests {
         let d = crate::config::own_test_dir();
         let mut a = live();
         open(&mut a);
-        for _ in 0..5 {
+        for _ in 0..2 {
             press(&mut a, KeyCode::Enter);
         }
-        assert!(text(&a).contains("zebra") && text(&a).contains("mention_notify"));
+        assert!(text(&a).contains("mention_notify"));
         // every row on this card starts off: link previews are on from the start, so they are not a row here
         assert!(!text(&a).contains("link_previews"));
-        assert!(!a.zebra);
+        assert!(!a.alerts.notify);
         press(&mut a, KeyCode::Char(' '));
         assert!(
-            a.zebra,
+            a.alerts.notify,
             "applied at once, by the settings screen's own path"
         );
         press(&mut a, KeyCode::Char('j'));
         press(&mut a, KeyCode::Down);
         press(&mut a, KeyCode::Char(' '));
-        assert!(a.alerts.notify, "j and the arrow stop on the last row");
+        assert!(
+            !a.alerts.notify,
+            "j and the arrow stop on the last row, space flips it back"
+        );
+        press(&mut a, KeyCode::Char(' '));
         crate::saver::flush();
         let file = std::fs::read_to_string(d.join("config")).unwrap_or_default();
-        assert!(file.contains("zebra=on"), "{file}");
+        assert!(file.contains("mention_notify=on"), "{file}");
         // a card with no switches takes no space
         press(&mut a, KeyCode::Left);
         press(&mut a, KeyCode::Char(' '));
-        assert!(a.zebra && a.alerts.notify);
+        assert!(a.alerts.notify);
         std::fs::remove_dir_all(d).ok();
     }
 
@@ -324,7 +331,9 @@ mod tests {
             .collect();
         let all = rows.join("\n");
         assert!(
-            all.contains("1/6") && all.contains("add a channel"),
+            all.contains("1/3")
+                && all.contains("add a channel")
+                && all.contains("press o for who's live"),
             "{all}"
         );
         assert!(
@@ -366,6 +375,44 @@ mod tests {
                         .sum();
                     assert!(n <= w as usize, "card {at} at {w}: a line is {n} wide");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_tour_is_three_cards_and_each_one_says_its_place() {
+        assert_eq!(CARDS.len(), 3);
+        let mut a = app();
+        for at in 0..3 {
+            a.tour.at = at;
+            assert!(text(&a).starts_with(&format!(" {}/3 ", at + 1)), "{at}");
+        }
+    }
+
+    #[test]
+    fn the_cards_teach_the_live_list_how_to_send_and_where_no_account_is_needed() {
+        let all = CARDS.map(|(k, _)| tr(k)).join("\n");
+        assert!(all.contains("press o"), "the live list: {all}");
+        assert!(
+            all.contains("heatsync-tui login twitch"),
+            "how to log in: {all}"
+        );
+        assert!(all.contains("no account needed"), "{all}");
+        assert!(all.contains("tab opens the emote list"), "{all}");
+        // nothing that only states the obvious
+        assert!(!all.contains("type a message"), "{all}");
+    }
+
+    #[test]
+    fn every_locale_has_the_three_cards_and_the_old_ones_are_gone() {
+        for code in heatsync_core::i18n::LOCALES {
+            let by: std::collections::HashMap<_, _> =
+                heatsync_core::i18n::entries(code).into_iter().collect();
+            for k in ["tour.c1", "tour.c2", "tour.c3"] {
+                assert!(by.contains_key(k), "{code}: {k}");
+            }
+            for k in ["tour.c4", "tour.c5", "tour.c6"] {
+                assert!(!by.contains_key(k), "{code}: {k} is retired");
             }
         }
     }

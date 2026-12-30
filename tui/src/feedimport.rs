@@ -199,12 +199,28 @@ mod tests {
     }
 
     #[test]
-    fn the_empty_signed_out_tab_names_the_key_not_a_command() {
+    fn the_empty_signed_out_tab_leads_with_the_live_list_not_the_import_that_refuses() {
         let a = nobody();
         let say = empty(&a).expect("the line");
-        assert_eq!(say, tr("feedview.no_follows"));
-        assert!(say.starts_with("press I"), "the action comes first: {say}");
+        assert_eq!(say, tr("feedview.no_follows_out"));
+        assert!(say.starts_with("press o for who's live"), "{say}");
         assert!(!say.contains("heatsync-tui"), "{say}");
+        // pressing I signed out is what the line no longer sends people to
+        let mut b = nobody();
+        press_i(&mut b);
+        assert_eq!(
+            b.status.as_deref(),
+            Some(tr("input.status_no_login_twitch"))
+        );
+    }
+
+    #[test]
+    fn with_a_twitch_login_the_empty_tab_names_the_import_key() {
+        let mut a = nobody();
+        with_twitch(&mut a);
+        let say = empty(&a).expect("the line");
+        assert_eq!(say, tr("feedview.no_follows"));
+        assert!(say.starts_with("press I"), "{say}");
     }
 
     #[test]
@@ -398,7 +414,7 @@ mod tests {
         assert!(!a.special.import_busy);
         assert_eq!(a.status.as_deref(), Some(tr("feedimport.off")));
         assert!(a.special.local_follows.is_empty());
-        assert_eq!(empty(&a), Some(tr("feedview.no_follows")));
+        assert_eq!(empty(&a), Some(tr("feedview.no_follows_out")));
     }
 
     #[test]
