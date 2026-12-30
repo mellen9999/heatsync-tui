@@ -77,7 +77,7 @@ pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<B
 /// before each key (they are the ones `pictures` returns, so what a key moves over is what is on screen).
 pub(crate) fn units(app: &App) -> Vec<std::ops::Range<usize>> {
     let mode = crate::draw::emote_mode(app);
-    let mut budget = crate::draw::budget(mode);
+    let mut budget = crate::draw::frame_budget(app, mode);
     pictures(app, mode, &mut budget)
         .iter()
         .map(|p| p.lo..p.hi)

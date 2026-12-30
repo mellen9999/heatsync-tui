@@ -14,7 +14,7 @@ use std::time::Duration;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 mod emojislot;
-mod marklogo;
+pub(crate) mod marklogo;
 
 /// which emote backend a channel column should draw with this frame.
 #[derive(Clone, Copy)]
@@ -1327,7 +1327,11 @@ fn layout_rows(
     // the mark before the name (`origin_tag`): wrapped rows hang under the text after it.
     let marks = platform_marks(look, m);
     let link = crate::emote::logo::link_of(m);
-    if marklogo::wanted(look, &mode, &marks, link.as_deref()) {
+    // inside tmux's own sixel the logo and the line's badges are one picture: the cells wait, `badgepics::lay` fills them
+    let fold = marklogo::folds(look, &mode, m, &marks, link.as_deref());
+    if let Some(p) = fold {
+        hang += marklogo::width(&mode, p);
+    } else if marklogo::wanted(look, &mode, &marks, link.as_deref()) {
         hang += marklogo::lay(&mut b, &mode, &marks, link.as_deref());
     } else {
         for (tag, style) in origin_tag(look, m) {
@@ -1351,7 +1355,7 @@ fn layout_rows(
     if let Some(n) = m.note.as_ref().filter(|_| crate::streamrow::is_row(m)) {
         let (words, hue) = crate::streamrow::parts(n);
         // the streamer's badges before the name and the badge they picked after it, as a chat line wears them
-        let extra = crate::badgepics::lay(&mut b, m, look, mode);
+        let extra = crate::badgepics::lay(&mut b, m, look, mode, None);
         let plus = look.user.and_then(|l| l.plus_months());
         if let Some(months) = plus {
             crate::plusmark::lay(&mut b, months, look, mode);
@@ -1436,7 +1440,7 @@ fn layout_rows(
         return (b.finish(), false);
     }
     // role badges, capped — a badge wall must not eat the line.
-    let extra = crate::badgepics::lay(&mut b, m, look, mode);
+    let extra = crate::badgepics::lay(&mut b, m, look, mode, fold);
     // the heatsync plus mark of an active member sits among the badges before the name, after the role
     // badges (the desktop app's order), one heatsync mark per name: a member's replaces any badge they picked
     let plus = look.user.and_then(|l| l.plus_months());

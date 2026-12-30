@@ -159,6 +159,37 @@ fn rig() -> Rig {
     app.emotes = vec![catalogue().into(), EmoteSet::new().into()];
     app.focus = 0;
     app.mode = InputMode::Normal;
+    // `HS_LAT_TMUX=1`: the first tab is a merged twitch + kick tab inside tmux's own sixel, the platform logos
+    // built (the lines wear them, the box's chips too): what typing costs where pictures are counted
+    if std::env::var_os("HS_LAT_TMUX").is_some() {
+        use crate::emote::{logo, render::mark_key};
+        app.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
+        let mut s = crate::emote::render::EmoteStore::test_store(8, 16).test_in_tmux();
+        for p in [Platform::Twitch, Platform::Kick] {
+            s.test_ready_sixel(&mark_key(logo::url(p)), &[60]);
+        }
+        // a line in tmux says one emote, as a lively room does: the frame's pictures run out in both builds
+        s.test_ready_sixel("u/Po001Room", &[60]);
+        // and a moderator's badge before the name, the logo and the badge one picture where tmux counts them
+        const MOD: &str = "https://static-cdn.jtvnw.net/badges/v1/mod/2";
+        s.test_ready_sixel(&crate::emote::render::badge_key(MOD), &[60]);
+        let both = [logo::url(Platform::Twitch), MOD];
+        s.test_ready_sixel(&crate::emote::render::run_key(&both).expect("a run"), &[60]);
+        s.begin_frame();
+        app.store = Some(s);
+        app.badges = crate::badgepics::BadgePics::new(true);
+        app.badges.seed(
+            Platform::Twitch,
+            "x_7",
+            crate::badgepics::Map::twitch(&serde_json::json!({"badges": {"moderator/1": MOD}})),
+        );
+        for ch in &mut app.channels {
+            for m in ch.messages.iter_mut() {
+                m.text.push_str(" Po001Room");
+                m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap()];
+            }
+        }
+    }
     let mut r = Rig {
         app,
         term: Terminal::new(TestBackend::new(W, H)).unwrap(),

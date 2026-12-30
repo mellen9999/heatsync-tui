@@ -205,3 +205,34 @@ fn the_twitch_and_kick_chips_are_their_logos_where_pictures_draw_and_youtube_kee
     let rows = drawn(&a);
     assert!(rows.iter().any(|r| r.contains("[T] [K] [Y]")), "{rows:?}");
 }
+
+/// inside tmux's own sixel the pictures are counted: the chips' logos draw, and take their pictures from the
+/// frame's cap before the box or the chat does. a cap too short to hold them keeps the letters.
+#[test]
+fn inside_tmux_the_chips_are_their_logos_and_are_counted_first() {
+    let mut a = tab();
+    a.store = Some(logo_store().test_in_tmux());
+    let rows = drawn(&a);
+    assert!(
+        !rows.iter().any(|r| r.contains("[T]") || r.contains("[K]")),
+        "the logos stand where the letters did, inside tmux too: {rows:?}"
+    );
+    let mode = crate::draw::emote_mode(&a);
+    let cap = crate::draw::budget(mode).left().expect("tmux counts");
+    assert_eq!(
+        crate::draw::frame_budget(&a, mode).left(),
+        Some(cap - 2),
+        "twitch's and kick's chips took one picture each"
+    );
+    // not typing: no chips, nothing taken
+    a.mode = InputMode::Normal;
+    let mode = crate::draw::emote_mode(&a);
+    assert_eq!(crate::draw::frame_budget(&a, mode).left(), Some(cap));
+    // a cap too short to hold the chips: the letters, and nothing taken
+    let mut a = tab();
+    a.store = Some(logo_store().test_in_tmux().test_capped_at(4));
+    let rows = drawn(&a);
+    assert!(rows.iter().any(|r| r.contains("[T] [K] [Y]")), "{rows:?}");
+    let mode = crate::draw::emote_mode(&a);
+    assert_eq!(crate::draw::frame_budget(&a, mode).left(), Some(4));
+}

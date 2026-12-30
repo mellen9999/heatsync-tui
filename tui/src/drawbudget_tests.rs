@@ -336,6 +336,70 @@ fn twelve_lines_of_a_badge_and_an_emote_each_all_keep_their_emote_inside_tmux() 
     }
 }
 
+/// a merged tab's lines wear the platform's mark, and inside tmux the logo and the line's badges are ONE picture:
+/// the logo costs the frame nothing more than the badges did, so every line keeps its emote picture as before.
+/// the logo is a picture on the newest four lines (the ones whose badges are pictures when pictures run short) and
+/// `[T]` on the older ones, whose badges are letters too.
+#[test]
+fn inside_tmux_the_platform_logo_and_the_badges_are_one_picture() {
+    use crate::emote::{logo, render::mark_key};
+    let both = [logo::url(Platform::Twitch), MOD_ART];
+    let store = tmux_store_with_runs(&[&both]);
+    let mut a = mods_say(12, "Kappa");
+    a.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
+    let rows = chat(&a, EmoteMode::Term(&store), 30);
+    let line = |i: usize| {
+        rows.iter()
+            .find(|r| r.trim_end().ends_with(&format!(" {i}")))
+            .unwrap_or_else(|| panic!("line {i}: {rows:?}"))
+            .clone()
+    };
+    for i in 0..12 {
+        let l = line(i);
+        assert_eq!(
+            l.contains("[T]"),
+            i < 8,
+            "line {i}: the logo on the newest four: {l:?}"
+        );
+        assert!(
+            !l.contains("Kappa"),
+            "every line keeps its emote picture: {l:?}"
+        );
+        if i >= 8 {
+            assert!(
+                l.starts_with("\u{a0}\u{a0}\u{a0}\u{a0}"),
+                "logo and badge, 2 + 2 cells: {l:?}"
+            );
+        }
+    }
+    // the run is the only mark picture asked for: the logo alone was never wanted
+    assert!(!store.test_asked(&mark_key(logo::url(Platform::Twitch))));
+    // a lone line has pictures to spare, the same
+    let mut a = mods_say(1, "hello");
+    a.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
+    let rows = chat(&a, EmoteMode::Term(&store), 3);
+    assert!(!rows.iter().any(|r| r.contains("[T]")), "{rows:?}");
+}
+
+/// a line with no badge picture to join keeps the logo as a picture of its own, counted like any other.
+#[test]
+fn inside_tmux_a_line_with_no_badge_wears_the_logo_alone() {
+    use crate::emote::{logo, render::mark_key};
+    let mut store = EmoteStore::test_store(8, 16).test_in_tmux();
+    store.test_ready_sixel(&mark_key(logo::url(Platform::Twitch)), &[60]);
+    store.begin_frame();
+    let mut a = mods_say(1, "hello");
+    a.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
+    a.channels[0]
+        .messages
+        .iter_mut()
+        .for_each(|m| m.badges.clear());
+    let rows = chat(&a, EmoteMode::Term(&store), 3);
+    let l = rows.iter().find(|r| r.contains("hello")).expect("the line");
+    assert!(l.starts_with("\u{a0}\u{a0}"), "{l:?}");
+    assert!(!l.contains("[T]"), "{l:?}");
+}
+
 /// one picture per run, not one per badge: twelve lines of four badges (three room badges and a sub flair)
 /// fit under the cap of 16 with a picture each. one picture per badge made it 4 lines.
 #[test]

@@ -1217,6 +1217,12 @@ impl EmoteStore {
         self
     }
 
+    /// the same tmux store with a picture cap of `cap` (a tmux whose own image limit is small).
+    pub(crate) fn test_capped_at(mut self, cap: usize) -> Self {
+        self.cap = cap;
+        self
+    }
+
     /// `key` is decoded for real: square frames, sixel-encoded at the rows the key
     /// asks for, on an 8x16 pixel cell grid, one frame per delay.
     pub(crate) fn test_ready_sixel(&mut self, key: &str, delays: &[u32]) {

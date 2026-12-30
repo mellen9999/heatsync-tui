@@ -255,8 +255,9 @@ fn centred(img: &RgbaImage, w: u32, tw: u32, th: u32) -> RgbaImage {
 
 /// a badge run (see `run_key`) as ONE picture: every badge decoded, its first frame scaled into its own
 /// square slot exactly as a lone badge is, the slots side by side. the picture is as many badge slots wide
-/// as the run has badges, so it covers the cells the slots reserve. a badge that does not decode fails the
-/// whole run (the layout then falls back to one picture per badge).
+/// as the run has badges, so it covers the cells the slots reserve. a platform's logo at the front of the run
+/// (`logo.rs`) takes its own width in whole cells, as it does alone, never a square slot. a badge that does not
+/// decode fails the whole run (the layout then falls back to one picture per badge).
 fn compose_run(
     picker: &Picker,
     fetched: Vec<(Layer, Vec<u8>)>,
@@ -265,13 +266,25 @@ fn compose_run(
 ) -> Option<Built> {
     let (cw, ch) = picker.font_size();
     let slot = width_cells_in(1.0, cw, ch, BADGE_H);
-    let mut badges = Vec::with_capacity(fetched.len());
-    for (_, bytes) in &fetched {
-        badges.push(decode::decode(bytes).ok()?.frames.into_iter().next()?.img);
+    let mut tiles = Vec::with_capacity(fetched.len());
+    for (spec, bytes) in &fetched {
+        let img = decode::decode(bytes).ok()?.frames.into_iter().next()?.img;
+        let cells = if super::logo::bytes(&spec.url).is_some() {
+            let (w, h) = img.dimensions();
+            if w == 0 || h == 0 {
+                return None;
+            }
+            super::logo::cells_for(w as f32 / h as f32, cw, ch)
+        } else {
+            slot
+        };
+        tiles.push((img, cells));
     }
-    let slot_px = (u32::from(slot) * u32::from(cw.max(1)), u32::from(ch.max(1)));
-    let strip = side_by_side(&badges, slot_px, cut);
-    let w_cells = slot.checked_mul(u16::try_from(badges.len()).ok()?)?;
+    let cell_w = u32::from(cw.max(1));
+    let strip = side_by_side(&tiles, cell_w, u32::from(ch.max(1)), cut);
+    let w_cells = tiles
+        .iter()
+        .try_fold(0u16, |sum, (_, c)| sum.checked_add(*c))?;
     encode_cells(
         picker,
         vec![(strip, MIN_DELAY_MS)],
@@ -301,12 +314,15 @@ fn still(
     encode_cells(picker, vec![(canvas, MIN_DELAY_MS)], rows, cols, cut, wrap)
 }
 
-/// `badges` each fitted and centred in a `slot` (w, h) pixel block, the blocks in a row.
-fn side_by_side(badges: &[RgbaImage], slot: (u32, u32), cut: bool) -> RgbaImage {
-    let mut strip = RgbaImage::new(slot.0 * badges.len().max(1) as u32, slot.1);
-    for (i, b) in badges.iter().enumerate() {
-        let tile = fit_center_in(b, slot.0, slot.1, cut);
-        image::imageops::replace(&mut strip, &tile, i64::from(slot.0) * i as i64, 0);
+/// the tiles, each fitted and centred in a block of its own cells (`cell_w` pixels a cell, `h` tall), the blocks in a row.
+fn side_by_side(tiles: &[(RgbaImage, u16)], cell_w: u32, h: u32, cut: bool) -> RgbaImage {
+    let wide = |c: u16| u32::from(c) * cell_w;
+    let mut strip = RgbaImage::new(tiles.iter().map(|(_, c)| wide(*c)).sum::<u32>().max(1), h);
+    let mut x = 0i64;
+    for (img, cells) in tiles {
+        let tile = fit_center_in(img, wide(*cells), h, cut);
+        image::imageops::replace(&mut strip, &tile, x, 0);
+        x += i64::from(wide(*cells));
     }
     strip
 }
@@ -470,7 +486,7 @@ mod tests {
     fn a_run_keeps_each_badge_in_its_own_slot_and_a_bad_one_fails_the_run() {
         let red = RgbaImage::from_pixel(36, 36, Rgba([255, 0, 0, 255]));
         let blue = RgbaImage::from_pixel(10, 5, Rgba([0, 0, 255, 255]));
-        let strip = side_by_side(&[red, blue], (16, 16), false);
+        let strip = side_by_side(&[(red, 2), (blue, 2)], 8, 16, false);
         assert_eq!(strip.dimensions(), (32, 16));
         assert_eq!(*strip.get_pixel(8, 8), Rgba([255, 0, 0, 255]), "first slot");
         assert_eq!(
@@ -488,6 +504,28 @@ mod tests {
         bad[1].1 = b"not a picture".to_vec();
         let picker = super::super::render::test_picker();
         assert!(compose_run(&picker, bad, true, SixelWrap::Bare).is_none());
+    }
+
+    /// a platform's logo at the front of a run keeps its own width, not a badge's square: the run is the logo's
+    /// cells plus a slot for each badge.
+    #[test]
+    fn a_logo_at_the_front_of_a_run_keeps_its_own_width() {
+        let picker = super::super::render::test_picker();
+        let url = super::super::logo::url(heatsync_core::Platform::Youtube);
+        let mut run = run_of(&[[255, 0, 0, 255]]);
+        run.insert(
+            0,
+            (
+                heatsync_core::emote::split_key(url).remove(0),
+                super::super::logo::bytes(url).expect("bundled").to_vec(),
+            ),
+        );
+        let built =
+            compose_run(&picker, run, true, SixelWrap::Bare).expect("logo and badge compose");
+        let slot = width_cells_in(1.0, 8, 16, BADGE_H);
+        let logo = super::super::logo::cells(heatsync_core::Platform::Youtube, 8, 16);
+        assert!(logo > slot, "youtube's icon is wider than a badge's slot");
+        assert_eq!(built.w_cells, logo + slot);
     }
 
     /// `Kappa fog0` is ONE picture: the overlay lies on the base, and where the overlay is see-through the

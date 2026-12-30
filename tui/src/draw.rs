@@ -56,6 +56,20 @@ pub(crate) fn budget(mode: EmoteMode) -> Budget {
     })
 }
 
+/// [`budget`] for a frame of this app: inside tmux the send chips' logos are taken first, so what the box and the chat
+/// count is what is left (the one place both the draw and the box's own keys read it from).
+pub(crate) fn frame_budget(app: &App, mode: EmoteMode) -> Budget {
+    let mut b = budget(mode);
+    if b.left().is_some() && app.mode == InputMode::Insert {
+        let chips = crate::composer::lead(app, app.channels.get(app.focus))
+            .1
+            .len();
+        // the chips are never logos on a cap too short to hold them (`sendchips::ROOM`), so this cannot miss
+        b.claim(chips);
+    }
+    b
+}
+
 /// a line's rows with every picture when the budget has room for them all; else with its emotes and its
 /// badges as letters when it has room for those; else as words. `lay` lays the line out at a size of
 /// pictures, with its video's still (the second argument) or without; `video` = the line links one.
@@ -119,7 +133,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     let mode = emote_mode(app);
     // inside tmux one cap counts every picture on screen: what is being typed takes its pictures
     // first (the preview, then the `:` list), the chat the rest
-    let mut budget = budget(mode);
+    let mut budget = frame_budget(app, mode);
     // wysiwyg box: while composing, an emote of the draft is its picture where its word stands, and the
     // box grows to hold it. one row (and zero cost) when the draft holds none: the box always sits on
     // the window's last rows, in every mode, with nothing empty under it.

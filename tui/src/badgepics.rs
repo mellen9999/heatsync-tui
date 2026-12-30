@@ -596,6 +596,62 @@ fn pic_key(url: &str, under: crate::zebra::Under) -> String {
     crate::zebra::picture_key(badge_key(url), under)
 }
 
+/// the platform's logo at the front of the line's first badge run (`layout::marklogo::folds` hands it over): inside tmux's
+/// own sixel the logo and the run are ONE picture, so the logo costs the frame nothing more than the badges do. the
+/// cells the logo and the slots reserve are filled here, and the number of slots taken is returned. with no run to
+/// join (no badge has a picture) or a run that can never be built, the logo is its own picture as it is alone; while
+/// the joined picture is made the logo and the badges stand as letters in the slots it will fill, so nothing moves.
+fn lay_lead(
+    b: &mut Rows,
+    m: &Message,
+    mode: EmoteMode,
+    p: Platform,
+    row: &[Slot],
+    slot: Option<u16>,
+    held: bool,
+) -> usize {
+    use crate::emote::logo;
+    use crate::layout::marklogo;
+    let alone = |b: &mut Rows| {
+        let link = logo::link_of(m);
+        marklogo::lay(b, &mode, &[(p, String::new())], link.as_deref());
+        0
+    };
+    let n = pics_from(row, 0);
+    let Some(w) = slot.filter(|_| n > 0 && !held) else {
+        return alone(b);
+    };
+    let urls: Vec<&str> = std::iter::once(logo::url(p))
+        .chain(row[..n].iter().filter_map(Slot::url))
+        .collect();
+    let Some(rk) = run_key(&urls) else {
+        return alone(b);
+    };
+    let key = crate::zebra::picture_key(rk, b.under);
+    let wide = marklogo::width(&mode, p).saturating_add(w.saturating_mul(n as u16));
+    if mode.cells(&key) == Some(wide) {
+        b.places.push(Place {
+            col: b.col,
+            w: wide,
+            key,
+        });
+        b.prefix(Span::raw(" ".repeat(usize::from(wide))), wide);
+        return n;
+    }
+    mode.want(&key);
+    if mode.failed(&key) {
+        return alone(b);
+    }
+    marklogo::letter(b, p, marklogo::width(&mode, p));
+    for s in &row[..n] {
+        match s {
+            Slot::Pic(bd, _) => letter_in_slot(b, *bd, w),
+            _ => b.prefix(Span::raw(" ".repeat(usize::from(w))), w),
+        }
+    }
+    n
+}
+
 /// a name's badges, in the row: a letter as before, or (pictures on, a graphics
 /// tier) a slot of one fixed width holding the picture once it is ready, else the
 /// letter. a badge whose room has no picture for it is its letter alone. at most [`MAX_BADGES`].
@@ -606,13 +662,19 @@ fn pic_key(url: &str, under: crate::zebra::Under) -> String {
 /// until it is ready its slots hold their letters; if it can never be built each slot shows its own
 /// picture, asked for then. a line the budget gave no picture (`held`) holds nothing: its letters one cell
 /// each, no blank after them (the cells would stay empty for as long as the line is on screen).
-pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bool {
+pub(crate) fn lay(
+    b: &mut Rows,
+    m: &Message,
+    look: &Look,
+    mode: EmoteMode,
+    lead: Option<Platform>,
+) -> bool {
     let slot = look.badges.and(mode.badge_cells());
     let held = look.badges.is_some_and(|v| v.held);
     let stv = look.user.and_then(|u| u.stv_badge.as_deref());
     let row = slots(look.badges.map(|v| (v.pics, v.ch)), m, stv, slot.is_some());
     let join = mode.joins_badges();
-    let mut i = 0;
+    let mut i = lead.map_or(0, |p| lay_lead(b, m, mode, p, &row, slot, held));
     while i < row.len() {
         let n = pics_from(&row, i);
         let Some(w) = slot.filter(|_| n > 0) else {

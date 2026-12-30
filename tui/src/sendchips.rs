@@ -30,6 +30,10 @@ pub(crate) struct Row {
     pub(crate) at: Vec<(usize, std::ops::Range<u16>)>,
 }
 
+/// the pictures a frame must have to spare for the chips' logos inside tmux (a tab holds at most six chips), taken
+/// from the frame's cap before anything else is: a cap with less keeps the letters, so the claim cannot miss
+pub(crate) const ROOM: usize = 8;
+
 /// twitch's and kick's chips are their logo where the terminal draws pictures (youtube's icon is drawn only where
 /// it links to a video, and a chip is no link: its letter stays). `Some((key, cells))` = this chip is a logo now.
 fn logo_of(app: &crate::app::App, p: heatsync_core::Platform) -> Option<(String, u16)> {
@@ -41,7 +45,8 @@ fn logo_of(app: &crate::app::App, p: heatsync_core::Platform) -> Option<(String,
         return None;
     };
     let (cw, ch) = store.cell_px();
-    if store.picture_cap().is_some() || !logo::fits(ch) {
+    // inside tmux's own sixel the pictures are counted: a frame this short of them keeps the letters
+    if store.picture_cap().is_some_and(|c| c < ROOM) || !logo::fits(ch) {
         return None;
     }
     let key = mark_key(logo::url(p));

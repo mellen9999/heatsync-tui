@@ -177,9 +177,10 @@ fn letters_where_pictures_do_not_draw() {
     assert!(off[0].places.is_empty() && txt[0].places.is_empty() && held[0].places.is_empty());
 }
 
-// emotes first: inside tmux's own sixel pictures are counted, and a mark never spends one an emote could have had
+// inside tmux's own sixel pictures are counted, and the mark is one of a line's pictures like its badges: the
+// logo wherever the line has pictures, the letters on a line the budget gave none (`held`)
 #[test]
-fn under_tmuxs_picture_cap_a_mark_stays_its_letters() {
+fn under_tmuxs_picture_cap_a_mark_is_its_logo_where_the_line_has_pictures() {
     let (pics, ch) = fixture();
     let mut s = EmoteStore::test_store(8, 16).test_in_tmux();
     s.test_ready(
@@ -188,16 +189,19 @@ fn under_tmuxs_picture_cap_a_mark_stays_its_letters() {
         &[100],
     );
     assert!(s.picture_cap().is_some(), "the test store is under a cap");
-    let r = rows(
-        &said(Platform::Twitch),
-        EmoteMode::Term(&s),
-        true,
-        false,
-        &pics,
-        &ch,
+    let m = said(Platform::Twitch);
+    let r = rows(&m, EmoteMode::Term(&s), true, false, &pics, &ch);
+    let places: Vec<_> = r[0].places.iter().map(|x| (x.col, x.w)).collect();
+    assert_eq!(
+        places,
+        [(0, 2)],
+        "the logo, as outside tmux: {:?}",
+        text(&r)
     );
-    assert!(text(&r).starts_with("[T] "), "{:?}", text(&r));
-    assert!(r[0].places.is_empty());
+    // the line does not move when the budget takes the picture away: letters in the same columns
+    let held = rows(&m, EmoteMode::Term(&s), true, true, &pics, &ch);
+    assert!(text(&held).starts_with("[T] "), "{:?}", text(&held));
+    assert!(held[0].places.is_empty());
 }
 
 #[test]
