@@ -524,7 +524,7 @@ mod tests {
         let mut chat = live.clone();
         chat.note = None;
         let look = Look::default();
-        let time = |m: &Message, held: bool| {
+        let mut time = |m: &Message, held: bool| {
             if !held {
                 a.title_sets.held.clear();
                 a.title_sets.order.clear();

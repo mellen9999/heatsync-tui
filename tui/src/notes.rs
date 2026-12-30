@@ -276,6 +276,7 @@ mod tests {
             registered: id.is_some(),
             profile_id: id.map(str::to_string),
             rows: Vec::new(),
+            pages: Vec::new(),
         })))
         .unwrap();
         card::open_named_with(a, Platform::Twitch, name, move |_, _, _, _| rx);

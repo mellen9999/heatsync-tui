@@ -878,7 +878,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             return Err(e);
         }
     };
-    let res = run(&mut terminal, app, &sync_gate);
+    let res = run(&mut terminal, app, &sync_gate, hyperlinks);
     alert::restore_terminal();
     let _ = ratatui::try_restore();
     intr::plain_phase();
@@ -1393,6 +1393,8 @@ fn run(
     terminal: &mut Terminal<held::HeldBackend>,
     mut app: App,
     sync_gate: &sched::SyncGate,
+    // the terminal writes the follow pages as links (hyperlink.rs)
+    hyperlinks: bool,
 ) -> io::Result<()> {
     // the frame's writer: the first byte a frame writes opens its synchronized output (see sched.rs)
     let mut out = sync_gate.out(io::stdout());
