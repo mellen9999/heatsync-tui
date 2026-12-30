@@ -260,19 +260,19 @@ pub(crate) fn held_for(ch: &Channel, platform: Platform, channel: &str, text: &s
         .is_some_and(|(i, k)| mark_of(&ch.messages[i], k) == Some(&SendMark::Held))
 }
 
-/// a leg that was skipped for want of a link: its stand-in goes, with no row in its place.
-pub(crate) fn retire(ch: &mut Channel, platform: Platform, channel: &str) -> bool {
-    let Some((i, k)) = oldest_pending(ch, platform, channel) else {
-        return false;
-    };
-    let gone = match k {
-        None => true,
-        Some(k) => fan::drop_leg(&mut ch.messages[i], k),
-    };
-    if gone {
-        ch.remove_line(i);
-    }
-    true
+/// a line of yours the room turned down after its stand-in was gone (it timed out first): the words as a
+/// red ✗ row all the same, so a refusal is never a bare note.
+pub(crate) fn refused_row(
+    platform: Platform,
+    channel: &str,
+    user: &str,
+    text: &str,
+    why: &str,
+    now: u64,
+) -> Message {
+    let mut m = stand_in(platform, channel, user, text, now);
+    m.extra.send = Some(SendMark::Refused(why.to_string()));
+    m
 }
 
 /// alt-enter: the legs of the newest line that was turned down, to be sent again. one leg per

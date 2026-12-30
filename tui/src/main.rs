@@ -753,7 +753,6 @@ fn chat(args: &[String]) -> io::Result<()> {
             vods: Default::default(),
             solo: None,
             unlinked: Default::default(),
-            link_told: Default::default(),
         }
     } else {
         let feed_open = cfg.special.contains(&TabKind::Feed);
@@ -1175,7 +1174,6 @@ fn build_live(
         vods: Default::default(),
         solo: None,
         unlinked: Default::default(),
-        link_told: Default::default(),
     }
 }
 

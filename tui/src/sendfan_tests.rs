@@ -65,6 +65,34 @@ fn refuse(a: &mut App, p: Platform, why: &str) {
             logged_out: false,
             undo: None,
             link: false,
+            words: String::new(),
+        })
+        .unwrap();
+    crate::feed::drain_hs(a);
+}
+
+/// a merged tab of twitch + youtube, sending to both
+fn merged_yt() -> App {
+    let (mut a, _rx, _trx) = merged();
+    a.channels[0].extra = vec![(Platform::Youtube, "vid1".into())];
+    assert!(a.channels[0].toggle_send("youtube", true, &[], &|_, _| false));
+    a
+}
+
+/// heatsync's answer to a youtube send: refused, with the words that were sent
+fn refuse_yt(a: &mut App, why: &str, words: &str, link: bool) {
+    a.hs_tx
+        .send(crate::hsauth::Note {
+            platform: Platform::Youtube,
+            channel: "vid1".into(),
+            text: why.into(),
+            sent: false,
+            is_send: true,
+            used: Vec::new(),
+            logged_out: false,
+            undo: None,
+            link,
+            words: words.into(),
         })
         .unwrap();
     crate::feed::drain_hs(a);
@@ -223,26 +251,40 @@ fn a_feed_with_no_answer_in_20_seconds_is_named() {
 }
 
 #[test]
-fn a_feed_with_no_link_leaves_a_plain_single_row() {
-    let (mut a, _rx, _trx) = merged();
-    say(&mut a, WORDS);
-    assert!(crate::sendmark::retire(
-        &mut a.channels[0],
-        Platform::Kick,
-        "x_7"
-    ));
-    let r = rows(&a);
-    assert_eq!(r.len(), 1);
-    assert!(r[0].extra.send_legs.is_empty());
-    assert_eq!(r[0].extra.send, Some(SendMark::Pending));
-    echo(&mut a, Platform::Twitch, "t1", "me_tw", WORDS);
-    assert_eq!(rows(&a).len(), 1);
-}
-
-#[test]
 fn a_send_note_names_kick_in_full_never_kk() {
     let (mut a, _rx, _trx) = merged();
     say(&mut a, WORDS);
     let note = &rows(&a)[0].extra.send_note;
     assert!(note.contains("kick") && !note.contains("kk"), "{note:?}");
+}
+
+#[test]
+fn every_not_linked_youtube_answer_is_a_red_row_even_when_twitch_sent_fine() {
+    let mut a = merged_yt();
+    say(&mut a, "first words");
+    say(&mut a, "second words");
+    refuse_yt(&mut a, "link youtube at heatsync.org", "first words", true);
+    refuse_yt(&mut a, "link youtube at heatsync.org", "second words", true);
+    let r = rows(&a);
+    assert_eq!(r.len(), 2, "no row dropped, none added");
+    for m in r {
+        assert!(
+            matches!(&m.extra.send, Some(SendMark::Refused(w)) if w.contains("youtube") && w.contains("link youtube at heatsync.org")),
+            "{:?}",
+            m.extra.send
+        );
+    }
+}
+
+#[test]
+fn a_youtube_refusal_with_no_row_waiting_is_still_a_red_row_with_the_words() {
+    let mut a = merged_yt();
+    refuse_yt(&mut a, "youtube chat is off", "hello there", false);
+    let r = rows(&a);
+    assert_eq!(r.len(), 1);
+    assert_eq!(r[0].text, "hello there");
+    assert_eq!(
+        r[0].extra.send,
+        Some(SendMark::Refused("youtube chat is off".into()))
+    );
 }

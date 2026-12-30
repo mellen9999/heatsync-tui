@@ -2308,6 +2308,7 @@ mod send_tests {
                 logged_out: false,
                 undo: None,
                 link: true,
+                words: String::new(),
             })
             .unwrap();
         crate::feed::drain_hs(a);
@@ -2365,6 +2366,7 @@ mod send_tests {
                     logged_out: false,
                     undo: None,
                     link: false,
+                    words: String::new(),
                 })
                 .unwrap();
             crate::feed::drain_hs(&mut a);

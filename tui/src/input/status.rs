@@ -101,6 +101,7 @@ pub(super) fn run(app: &mut App) {
             logged_out: false,
             undo: None,
             link: false,
+            words: String::new(),
         });
     });
 }

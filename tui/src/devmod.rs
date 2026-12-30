@@ -561,6 +561,7 @@ where
             logged_out: false,
             undo: None,
             link: false,
+            words: String::new(),
         });
     });
 }

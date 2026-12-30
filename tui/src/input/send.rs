@@ -1217,12 +1217,14 @@ fn send_via_heatsync(
     used: Vec<String>,
 ) {
     let chan = name.clone();
+    let words = text.clone();
     hsauth::spawn_send(
         &client.clone(),
         app.hs_tx.clone(),
         platform,
         name,
         used,
+        words,
         move || match client.send_told(platform, &chan, &text, reply.as_deref(), &sid, refs) {
             (Ok(()), _) => (
                 hsauth::Outcome {

@@ -187,31 +187,6 @@ pub(crate) fn fold(ch: &mut Channel, went: usize, mine: &[String]) {
     ch.seq += 1;
 }
 
-/// a fan row without leg `k` (that feed has no linked account, so it never went). one feed
-/// left = a plain single send again; if the first leg went, the next one is the row's name.
-/// true = the row has nothing left to wait on and goes.
-pub(crate) fn drop_leg(row: &mut Message, k: usize) -> bool {
-    row.extra.send_legs.remove(k);
-    match row.extra.send_legs.len() {
-        0 => return true,
-        1 => {
-            let l = row.extra.send_legs.remove(0);
-            (row.platform, row.extra.channel, row.user) = (l.platform, l.channel, l.user);
-            row.extra.send = l.mark;
-            row.extra.send_note.clear();
-            return false;
-        }
-        _ => {}
-    }
-    if k == 0 {
-        let l = &row.extra.send_legs[0];
-        (row.platform, row.extra.channel, row.user) =
-            (l.platform, l.channel.clone(), l.user.clone());
-    }
-    refresh(row);
-    false
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

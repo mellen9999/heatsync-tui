@@ -1318,27 +1318,10 @@ pub(crate) fn drain_hs(app: &mut App) {
         if !n.is_send && n.platform == Platform::Twitch {
             app.preds.ask_again(&n.channel.to_lowercase());
         }
-        // the account is not linked there (or lapsed): a known state. said once per tab; while another
-        // feed carries the line it is left out of the next sends, and nothing is said again.
+        // the account is not linked there (or lapsed): a known state, so the feed is left out of the next
+        // merged sends. the refusal below is still a red row every time, with its words
         if n.is_send && n.link {
             app.unlinked.insert(n.platform);
-            let told = !app.link_told.insert((n.platform, n.channel.to_lowercase()));
-            let others = app.channels.iter().any(|c| {
-                c.matches(n.platform, &n.channel)
-                    && crate::input::legs_here(app, c, None)
-                        .iter()
-                        .any(|(p, _)| *p != n.platform && !app.unlinked.contains(p))
-            });
-            if told && others {
-                if let Some(ch) = app
-                    .channels
-                    .iter_mut()
-                    .find(|c| c.matches(n.platform, &n.channel))
-                {
-                    crate::sendmark::retire(ch, n.platform, &n.channel);
-                }
-                continue;
-            }
         }
         let mut back = None;
         let mut told = false;
@@ -1353,6 +1336,24 @@ pub(crate) fn drain_hs(app: &mut App) {
                 .then(|| crate::sendmark::refuse(ch, n.platform, &n.channel, &n.text))
             {
                 Some(Some(words)) => back = Some(words),
+                // a send turned down with no stand-in left to carry it (it timed out first): still a red
+                // row with the words, never a plain note
+                Some(None) if !n.words.is_empty() => {
+                    let who = if n.platform == Platform::Kick {
+                        app.me_kick.first()
+                    } else {
+                        app.me.first()
+                    };
+                    let who = who.map_or("you", String::as_str);
+                    ch.system(crate::sendmark::refused_row(
+                        n.platform,
+                        &n.channel,
+                        who,
+                        &n.words,
+                        &n.text,
+                        crate::clock::now_secs(),
+                    ));
+                }
                 _ => ch.system(note_row(n.platform, &n.text)),
             }
         }
@@ -2499,6 +2500,7 @@ mod tests {
                 logged_out: false,
                 undo: None,
                 link: false,
+                words: String::new(),
             })
             .unwrap();
         drain_hs(&mut a);
@@ -3465,6 +3467,7 @@ mod tests {
                 logged_out: false,
                 undo: None,
                 link: false,
+                words: String::new(),
             })
             .unwrap();
         drain_hs(&mut a);

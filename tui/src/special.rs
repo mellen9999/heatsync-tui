@@ -1124,7 +1124,6 @@ pub(crate) mod tests {
             vods: Default::default(),
             solo: None,
             unlinked: Default::default(),
-            link_told: Default::default(),
         }
     }
 

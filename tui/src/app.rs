@@ -347,8 +347,6 @@ pub(crate) struct App {
     pub(crate) solo: Option<(Platform, String, String)>,
     /// feeds a send found unlinked (or lapsed): left out of merged sends, quietly, until the account answers again.
     pub(crate) unlinked: std::collections::HashSet<Platform>,
-    /// the (feed, room) pairs already told so: said once per tab per session.
-    pub(crate) link_told: std::collections::HashSet<(Platform, String)>,
     /// mention log + feed backlog channel for the virtual tabs.
     pub(crate) special: crate::special::State,
     /// `/vod`: the answers on their way (replay.rs).

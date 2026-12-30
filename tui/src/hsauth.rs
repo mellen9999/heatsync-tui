@@ -1588,8 +1588,12 @@ pub struct Note {
     pub logged_out: bool,
     /// the account refused a block change made here: the UI takes it back.
     pub undo: Option<Undo>,
-    /// a send refused because the account is not linked there (or lapsed): said once, then skipped.
+    /// a send refused because the account is not linked there (or lapsed): the feed is left out of the
+    /// next sends. the refusal itself is still said, every time.
     pub link: bool,
+    /// the words of the chat send this answers, so a refusal can show them even when the line's own
+    /// stand-in is gone. empty for anything that is not a send.
+    pub words: String,
 }
 
 /// what a change to your own emotes came to: the words, whether the server called the saved login
@@ -1602,7 +1606,7 @@ pub fn spawn_note<F>(who: &Client, tx: Sender<Note>, platform: Platform, channel
 where
     F: FnOnce() -> Outcome + Send + 'static,
 {
-    spawn(who, tx, platform, channel, None, move || {
+    spawn(who, tx, platform, channel, None, String::new(), move || {
         ((f(), false, None), false)
     })
 }
@@ -1614,11 +1618,12 @@ pub fn spawn_send<F>(
     platform: Platform,
     channel: String,
     used: Vec<String>,
+    words: String,
     f: F,
 ) where
     F: FnOnce() -> (Outcome, bool) + Send + 'static,
 {
-    spawn(who, tx, platform, channel, Some(used), move || {
+    spawn(who, tx, platform, channel, Some(used), words, move || {
         let (o, link) = f();
         ((o, false, None), link)
     })
@@ -1629,7 +1634,9 @@ pub fn spawn_emote<F>(who: &Client, tx: Sender<Note>, platform: Platform, channe
 where
     F: FnOnce() -> Said + Send + 'static,
 {
-    spawn(who, tx, platform, channel, None, move || (f(), false))
+    spawn(who, tx, platform, channel, None, String::new(), move || {
+        (f(), false)
+    })
 }
 
 /// `who` is the login the call is made with: when the server calls it dead, that login's file goes, and
@@ -1640,6 +1647,7 @@ fn spawn<F>(
     platform: Platform,
     channel: String,
     send: Option<Vec<String>>,
+    words: String,
     f: F,
 ) where
     F: FnOnce() -> (Said, bool) + Send + 'static,
@@ -1670,6 +1678,7 @@ fn spawn<F>(
             logged_out,
             undo,
             link,
+            words,
         });
     });
 }
