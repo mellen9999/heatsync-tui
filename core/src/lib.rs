@@ -73,6 +73,7 @@ pub mod notes;
 pub mod notice;
 pub mod only;
 pub mod ownname;
+pub mod pace;
 pub mod paint;
 pub mod paintfx;
 pub mod people;
@@ -872,37 +873,6 @@ impl Channel {
             .is_some_and(|m| !m.extra.stripe)
     }
 
-    /// a copy of a send can land after a line that was said later (a youtube poll trails): the
-    /// newest line goes back to where its own time puts it, near the live end, and the stripes
-    /// alternate again from there. a line with no time stays where it landed.
-    fn by_said(&mut self, said: u64) {
-        const NEAR: usize = 64;
-        if said == 0 {
-            return;
-        }
-        let last = self.messages.len() - 1;
-        let mut at = last;
-        while at > 0 && last - at < NEAR && self.messages[at - 1].extra.said_ms > said {
-            at -= 1;
-        }
-        if at == last {
-            return;
-        }
-        if let Some(m) = self.messages.pop_back() {
-            self.messages.insert(at, m);
-        }
-        let mut last_shown = at.checked_sub(1).and_then(|i| {
-            let m = &self.messages[i];
-            (!filter::hidden(m)).then_some(m.extra.stripe)
-        });
-        for m in self.messages.iter_mut().skip(at) {
-            m.extra.stripe = last_shown.is_some_and(|s| !s);
-            if !filter::hidden(m) {
-                last_shown = Some(m.extra.stripe);
-            }
-        }
-    }
-
     fn stamp_tail(&self, msg: &mut Message) {
         msg.extra.stripe = self.next_stripe();
     }
@@ -1534,7 +1504,9 @@ impl Channel {
     }
 
     /// record a message: decay to now, add one increment, snapshot heat onto
-    /// the line, then store it (evicting the oldest past the cap).
+    /// the line, then store it (evicting the oldest past the cap). a live line always lands at the
+    /// bottom, in arrival order, whatever time its platform says: twitch and kick keep different
+    /// clocks and a relay runs late. only history and replays are placed by time (`merge_cold`).
     pub fn record(&mut self, mut msg: Message, now_ms: u64) {
         // a hype train's standing re-words the train's open line where it sits: no new row, no unread, no heat. a
         // train with no open line left (it was never seen, or it aged out of the ring) gets this one as its line
@@ -1565,11 +1537,9 @@ impl Channel {
         }
         self.stamp_tail(&mut msg);
         let shown = !filter::hidden(&msg);
-        let said = msg.extra.said_ms;
         let is_event = msg.note.is_some();
         self.messages.push_back(msg);
         self.seq += 1;
-        self.by_said(said);
         // a line the filters hide is not news: it is not counted as unread
         if shown {
             self.unread = self.unread.saturating_add(1);
@@ -2213,6 +2183,27 @@ mod channel_tests {
         assert_eq!(ids(&a), ["k1", "t1", "k2", "t2"]);
         assert_eq!(ids(&a), ids(&b));
         assert_eq!((a.heat, a.unread()), (0.0, Unread::None));
+    }
+
+    #[test]
+    fn a_live_line_said_earlier_than_the_tail_still_lands_at_the_bottom() {
+        // a merged twitch + kick tab: the kick relay runs behind twitch, so its line carries an older
+        // platform time than the twitch lines already drawn. it arrived last, so it is last
+        let said = |id: &str, platform: Platform, ms: u64| {
+            let mut m = timed(id, ms / 1000);
+            m.platform = platform;
+            m.extra.said_ms = ms;
+            m
+        };
+        let mut c = Channel::new("c", Platform::Twitch, 20);
+        c.record(said("t1", Platform::Twitch, 10_000), 1);
+        c.record(said("t2", Platform::Twitch, 11_000), 1);
+        c.record(said("t3", Platform::Twitch, 12_000), 1);
+        c.record(said("k1", Platform::Kick, 10_500), 1);
+        c.record(said("k2", Platform::Kick, 9_000), 1);
+        assert_eq!(ids(&c), ["t1", "t2", "t3", "k1", "k2"]);
+        let s = stripes(&c);
+        assert!(s.windows(2).all(|w| w[0] != w[1]), "{s:?}");
     }
 
     #[test]

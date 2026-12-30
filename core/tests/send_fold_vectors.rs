@@ -427,7 +427,7 @@ impl Run<'_> {
             }
             want.push(w);
         }
-        let got: Vec<String> = self
+        let mut got: Vec<String> = self
             .ch
             .messages
             .iter()
@@ -455,6 +455,10 @@ impl Run<'_> {
                 w
             })
             .collect();
+        // the file is about WHICH rows stand, not where: a live line lands at the bottom in arrival order
+        // (not by the time its platform says), so the extension and the desktop app compare the rows as a set
+        got.sort();
+        want.sort();
         if got == want {
             Ok(())
         } else {
