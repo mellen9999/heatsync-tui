@@ -97,6 +97,48 @@ fn yt_store() -> EmoteStore {
     s
 }
 
+// a channel page is youtube content: a youtube line with no video of its own still draws the icon, linking the tab's
+// live video, else its channel; a twitch row of a send that also reached youtube takes the tab's
+#[test]
+fn youtube_falls_back_to_the_tabs_video_then_the_channel() {
+    const UC: &str = "UCaaaaaaaaaaaaaaaaaaaaaa";
+    let (pics, ch) = fixture();
+    let s = store(&[Platform::Twitch, Platform::Youtube]);
+    let draw = |m: &Message, tab: (&str, &str)| {
+        let look = Look {
+            tag_platform: true,
+            badges: Some(BadgeView {
+                pics: &pics,
+                ch: &ch,
+                held: false,
+            }),
+            yt_tab: tab,
+            ..Look::default()
+        };
+        let r = layout_message(m, &EmoteSet::new(), EmoteMode::Term(&s), 60, &look);
+        (r[0].places.len(), logo::link_of(m, tab))
+    };
+    let mut yt = said(Platform::Youtube);
+    yt.extra.channel = UC.into();
+    assert_eq!(
+        draw(&yt, ("", "")),
+        (1, Some(format!("https://www.youtube.com/channel/{UC}")))
+    );
+    assert_eq!(
+        draw(&yt, (UC, "dQw4w9WgXcQ")),
+        (
+            1,
+            Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".into())
+        )
+    );
+    let multi = sent_to(Platform::Twitch, &[Platform::Twitch, Platform::Youtube]);
+    let (pictures, link) = draw(&multi, (UC, ""));
+    assert_eq!(pictures, 2, "twitch's and youtube's");
+    assert_eq!(link, Some(format!("https://www.youtube.com/channel/{UC}")));
+    // no video and no channel anywhere: the letter
+    assert_eq!(draw(&said(Platform::Youtube), ("", "")), (0, None));
+}
+
 #[test]
 fn youtube_is_its_icon_with_a_video_to_open_and_the_letter_without() {
     let (pics, ch) = fixture();
@@ -124,7 +166,7 @@ fn youtube_is_its_icon_with_a_video_to_open_and_the_letter_without() {
     assert_eq!(places, [(0, 3)], "the icon, wider than twitch's and kick's");
     assert!(!text(&r).contains('['), "{:?}", text(&r));
     let spots: Vec<(u16, &[crate::layout::Place])> = vec![(5, r[0].places.as_slice())];
-    let url = logo::link_of(&m).unwrap();
+    let url = logo::link_of(&m, ("", "")).unwrap();
     let hit = crate::mouse::logo_hit(&spots, &url).expect("the icon is a link");
     assert_eq!((hit.y, hit.x0, hit.x1), (5, 0, 3));
     assert!(

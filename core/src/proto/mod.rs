@@ -488,10 +488,17 @@ pub fn parse(raw: &str) -> Event {
         // that is a Backfill. a frame without it is live, each line a Chat.
         "youtube:chat" => {
             let video = yt_key(&v);
+            let frame_video = Some(line::field(&v, "videoId"))
+                .filter(|i| crate::ytname::video_id(i))
+                .unwrap_or_default();
             let lines = v
                 .get("messages")
                 .and_then(Value::as_array)
-                .map(|arr| arr.iter().filter_map(|m| yt_line(m, &video)).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|m| yt_line(m, &video, &frame_video))
+                        .collect()
+                })
                 .unwrap_or_default();
             if v.get("replay").and_then(Value::as_bool) == Some(true) {
                 Event::Backfill(lines)

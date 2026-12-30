@@ -556,6 +556,17 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
     };
     // the number of a row's channel among its platform's in this tab: `[T2]` (a lone channel wears none)
     let leg_no = |p: Platform, room: &str| ch.leg_no(p, room);
+    // the tab's youtube channel and the video it is on now: where a youtube logo with no video of its own links
+    let yt_chan = ch
+        .subs()
+        .find(|(p, _)| *p == Platform::Youtube)
+        .map_or("", |(_, n)| n);
+    let yt_video = app
+        .refresh
+        .yt_video
+        .get(&yt_chan.to_ascii_lowercase())
+        .map_or("", String::as_str);
+    let yt_tab = (yt_chan, yt_video);
     // a tagged name wears the colour that chatter's own row does (same lookup, same rule); a
     // stranger's tag takes the steady colour made from the name, and the real one once they speak
     let tagged = |p: Platform, name: &str, at: bool| {
@@ -664,6 +675,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                     me: app.names(),
                     tag_platform: ch.merged(),
                     leg: Some(&leg_no),
+                    yt_tab,
                     stamps: app.stamps || ch.kind == TabKind::ModLog,
                     twelve: app.twelve,
                     seconds: app.stamp_seconds,
@@ -708,7 +720,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
             } else {
                 t
             };
-            (p, u, text, crate::emote::logo::link_of(m))
+            (p, u, text, crate::emote::logo::link_of(m, yt_tab))
         })
     };
     // where reading stopped: one red rule under the last line read, when a newer line is on screen.

@@ -360,6 +360,9 @@ pub(crate) struct Look<'a> {
     /// a row's channel (platform, room) → its number among that platform's in the tab, when the tab holds
     /// two or more: the `[T2]` mark. None = no numbers (a lone channel of a platform wears none).
     pub(crate) leg: Option<LegNo<'a>>,
+    /// the tab's youtube channel and the video it is on now (`""` = none): where a youtube logo links when the
+    /// line names neither (`emote::logo::link_of`).
+    pub(crate) yt_tab: (&'a str, &'a str),
     /// `emoji_size=1x`: a line's emoji on the console stay one row tall, not the emotes' height.
     pub(crate) emoji_small: bool,
     /// the whole months the person this line answers has been a heatsync plus member (None = not one, or not
@@ -1326,7 +1329,7 @@ fn layout_rows(
     }
     // the mark before the name (`origin_tag`): wrapped rows hang under the text after it.
     let marks = platform_marks(look, m);
-    let link = crate::emote::logo::link_of(m);
+    let link = crate::emote::logo::link_of(m, look.yt_tab);
     // inside tmux's own sixel the logo and the line's badges are one picture: the cells wait, `badgepics::lay` fills them
     let fold = marklogo::folds(look, &mode, m, &marks, link.as_deref());
     if let Some(p) = fold {
@@ -3766,6 +3769,7 @@ mod big_tests {
             dim: true,
         },
         leg: None,
+        yt_tab: ("", ""),
         me: Names::NONE,
         tag_platform: false,
         stamps: false,

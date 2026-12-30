@@ -29,10 +29,37 @@ pub fn video_id(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// where a youtube logo links: the line's own video, `None` when the id is not a video id's shape. built from nothing
-/// but that id.
+/// where a youtube logo links for a video: `None` when the id is not a video id's shape. built from nothing but that
+/// id.
 pub fn watch_url(id: &str) -> Option<String> {
     video_id(id).then(|| format!("https://www.youtube.com/watch?v={id}"))
+}
+
+/// where a tab's youtube logo links when no video is known: the channel's page, by its `UC` id or its handle
+/// (3 to 30 of `A-Za-z0-9_-.`), or, for a tab named by a video id, that video. built from nothing but the name.
+pub fn page_url(name: &str) -> Option<String> {
+    match kind(name) {
+        Kind::Channel => Some(format!("https://www.youtube.com/channel/{name}")),
+        Kind::Video => watch_url(name),
+        Kind::Handle => {
+            let h = name.strip_prefix('@').unwrap_or(name);
+            ((3..=30).contains(&h.len())
+                && h.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)))
+            .then(|| format!("https://www.youtube.com/@{h}"))
+        }
+    }
+}
+
+/// where a youtube logo links: the first that passes its shape of the line's own video, the tab's live video, the
+/// line's own channel, the tab's channel. a line of another youtube channel than the tab's never takes the tab's
+/// video. `None` = no video and no channel: the letter stays.
+pub fn link(own_video: &str, tab_video: &str, own_chan: &str, tab_chan: &str) -> Option<String> {
+    let same = own_chan.is_empty() || own_chan.eq_ignore_ascii_case(tab_chan);
+    watch_url(own_video)
+        .or_else(|| watch_url(if same { tab_video } else { "" }))
+        .or_else(|| page_url(own_chan))
+        .or_else(|| page_url(tab_chan))
 }
 
 /// a youtube channel id: `UC` + 22. case matters.
@@ -155,6 +182,43 @@ pub fn subscribe(name: &str) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
+    const UC: &str = "UCaaaaaaaaaaaaaaaaaaaaaa";
+
+    // a channel page is youtube content: the logo links the line's video, the tab's, then the channel's page
+    #[test]
+    fn a_logo_links_the_video_then_the_tabs_video_then_the_channel() {
+        let watch = |v: &str| Some(format!("https://www.youtube.com/watch?v={v}"));
+        assert_eq!(
+            link("dQw4w9WgXcQ", "aaaaaaaaaaa", UC, UC),
+            watch("dQw4w9WgXcQ")
+        );
+        assert_eq!(link("", "aaaaaaaaaaa", UC, UC), watch("aaaaaaaaaaa"));
+        assert_eq!(link("", "aaaaaaaaaaa", "", UC), watch("aaaaaaaaaaa"));
+        // another channel's line never takes this tab's video
+        assert_eq!(
+            link("", "aaaaaaaaaaa", "@other.one", UC),
+            Some("https://www.youtube.com/@other.one".into())
+        );
+        assert_eq!(
+            link("", "", UC, ""),
+            Some(format!("https://www.youtube.com/channel/{UC}"))
+        );
+        assert_eq!(
+            link("", "", "", "@theburntpeanut"),
+            Some("https://www.youtube.com/@theburntpeanut".into())
+        );
+        // a tab named by a video is that video
+        assert_eq!(link("", "", "", "dQw4w9WgXcQ"), watch("dQw4w9WgXcQ"));
+        // nothing, or ids of no shape: the letter stays
+        for bad in [
+            ("", "", "", ""),
+            ("x", "short", "not a key!", "@a"),
+            ("", "", "x_7", ""),
+        ] {
+            assert_eq!(link(bad.0, bad.1, bad.2, bad.3), None, "{bad:?}");
+        }
+    }
+
     use super::*;
 
     #[test]

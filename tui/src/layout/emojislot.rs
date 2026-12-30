@@ -262,6 +262,7 @@ mod tests {
             dim: true,
         },
         leg: None,
+        yt_tab: ("", ""),
         me: crate::layout::Names::NONE,
         tag_platform: false,
         stamps: false,

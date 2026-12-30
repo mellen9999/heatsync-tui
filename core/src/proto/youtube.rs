@@ -128,7 +128,7 @@ fn is_milestone(system: &str) -> bool {
 /// twitch/kick shape (`user`/`text`, not `username`/`content`); paid and
 /// membership types become inline notes (`amount` is a display string like
 /// "$5.00", passed through as-is).
-pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
+pub(super) fn yt_line(m: &Value, video: &str, frame_video: &str) -> Option<ChatLine> {
     let mut user = field(m, "user");
     let text = field(m, "text");
     let (content, ticket) = crate::dupe::strip_marks(&text);
@@ -230,9 +230,10 @@ pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
             sid: send_id(m, "_sendId"),
             ticket,
             event: held,
+            // the relay names the video once, on the frame: a line that names none of its own is said in that one
             video: Some(field(m, "videoId"))
                 .filter(|v| crate::ytname::video_id(v))
-                .unwrap_or_default(),
+                .unwrap_or_else(|| frame_video.to_string()),
             ..Extra::default()
         },
         stream: None,

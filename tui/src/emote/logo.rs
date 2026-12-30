@@ -2,9 +2,10 @@
 //! the K of kick's logo and youtube's icon, each as the brand's own file drawn unmodified in its official colours
 //! (`assets/logos/source` holds the files and their sha256; the png beside each is that svg rasterised once). they are
 //! inside the binary: asked for by a made-up address, never fetched. youtube's rules say its icon must link to youtube
-//! content: it is drawn only on a line that knows its video, and a click on it (the mouse, where the terminal reports
-//! clicks) opens that video; with no video the row keeps the letter `[Y]`. a terminal cell has no link of its own
-//! that is safe to write into the grid, so the click is the link.
+//! content, and a channel page is youtube content: a click on it (the mouse, where the terminal reports clicks) opens
+//! the line's own video, else the tab's live video, else the channel's page; only a line with no video and no channel
+//! keeps the letter `[Y]`. a terminal cell has no link of its own that is safe to write into the grid, so the click is
+//! the link.
 //!
 //! a mark is one text row tall (the badge height) and the leftmost badge, at its own width in whole cells (two on a
 //! common 8x16 cell), never stretched; the next badge follows at the badges' own spacing (none): no gap is added.
@@ -37,11 +38,18 @@ pub(crate) fn url(p: Platform) -> &'static str {
     }
 }
 
-/// where a line's youtube logo links: its own video, `None` for any other line or one with no valid video id
-pub(crate) fn link_of(m: &heatsync_core::Message) -> Option<String> {
-    (m.platform == Platform::Youtube)
-        .then(|| heatsync_core::ytname::watch_url(&m.extra.video))
-        .flatten()
+/// where a line's youtube logo links: its own video, else the tab's live video, else its channel's page, else the
+/// tab's (`tab`: the tab's youtube channel and the video it is on now, `""` for none; `heatsync_core::ytname::link`).
+/// a twitch or kick row that wears the youtube mark (a send on several chats) has no youtube fields of its own, so it
+/// takes the tab's. `None` = nothing to link: the letter stays
+pub(crate) fn link_of(m: &heatsync_core::Message, tab: (&str, &str)) -> Option<String> {
+    let own = m.platform == Platform::Youtube;
+    heatsync_core::ytname::link(
+        if own { &m.extra.video } else { "" },
+        tab.1,
+        if own { &m.extra.channel } else { "" },
+        tab.0,
+    )
 }
 
 /// the logo an address names, as the png it is drawn from; `None` for any other address
@@ -156,16 +164,24 @@ mod tests {
         let mut m = crate::sendmark::stand_in(Platform::Youtube, "x_7", "amy", "gg", 1);
         m.extra.video = "dQw4w9WgXcQ".into();
         assert_eq!(
-            link_of(&m).as_deref(),
+            link_of(&m, ("", "")).as_deref(),
             Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
         );
         m.extra.video = "dQw4w9WgXc?".into();
-        assert!(link_of(&m).is_none(), "the wrong shape");
+        assert!(link_of(&m, ("", "")).is_none(), "the wrong shape");
         m.extra.video = "dQw4w9WgXcQ".into();
         m.platform = Platform::Twitch;
         assert!(
-            link_of(&m).is_none(),
+            link_of(&m, ("", "")).is_none(),
             "another platform's line has no video"
+        );
+        // a youtube line with no video links the channel it came from
+        m.platform = Platform::Youtube;
+        m.extra.video.clear();
+        m.extra.channel = "@theburntpeanut".into();
+        assert_eq!(
+            link_of(&m, ("", "")).as_deref(),
+            Some("https://www.youtube.com/@theburntpeanut")
         );
     }
 }

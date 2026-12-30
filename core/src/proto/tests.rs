@@ -181,6 +181,32 @@ fn a_youtube_line_keeps_its_video_only_with_a_real_id() {
     }
 }
 
+// the relay names the video once, on the frame; its lines carry none of their own. a live line and a backlog line take
+// the frame's (a frame video of no shape gives none)
+#[test]
+fn a_youtube_frame_gives_its_video_to_the_lines_that_name_none() {
+    let frame = |video: &str, replay: bool| {
+        let raw = format!(
+            r#"{{"type":"youtube:chat","videoId":"{video}","channelId":"@chan","replay":{replay},"messages":[{{"id":"y1","user":"u","text":"x","timestamp":5}}]}}"#
+        );
+        let line = match parse(&raw) {
+            Event::Batch(es) => match es.into_iter().next() {
+                Some(Event::Chat(l)) => l,
+                _ => panic!("chat"),
+            },
+            Event::Backfill(ls) => ls.into_iter().next().expect("a line"),
+            _ => panic!("no frame"),
+        };
+        (line.extra.video, line.channel)
+    };
+    assert_eq!(
+        frame("dQw4w9WgXcQ", false),
+        ("dQw4w9WgXcQ".into(), "@chan".into())
+    );
+    assert_eq!(frame("dQw4w9WgXcQ", true).0, "dQw4w9WgXcQ");
+    assert_eq!(frame("nope", false).0, "");
+}
+
 #[test]
 fn an_archive_rows_twitch_emotes_are_made_again_from_their_ids() {
     let v = json!({"twitch": {

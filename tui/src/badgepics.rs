@@ -613,7 +613,8 @@ fn lay_lead(
     use crate::emote::logo;
     use crate::layout::marklogo;
     let alone = |b: &mut Rows| {
-        let link = logo::link_of(m);
+        // only twitch and kick fold (youtube's icon is a click target and stays its own picture): no link to ask
+        let link = logo::link_of(m, ("", ""));
         marklogo::lay(b, &mode, &[(p, String::new())], link.as_deref());
         0
     };
