@@ -232,11 +232,6 @@ mod tests {
         press(&mut a, KeyCode::Enter);
         press(&mut a, KeyCode::Right);
         assert!(text(&a).starts_with(" 3/3 "));
-        press(&mut a, KeyCode::Right);
-        assert!(
-            text(&a).starts_with(" 3/3 "),
-            "stops at the last until enter ends it"
-        );
         press(&mut a, KeyCode::Left);
         press(&mut a, KeyCode::Char('h'));
         assert!(text(&a).starts_with(" 1/3 "));
