@@ -1068,6 +1068,27 @@ fn signed_out_the_feed_composer_invites_a_post_and_never_says_read_only() {
     assert!(r.contains(tr("draw.hint_feed")), "{r:?}");
 }
 
+// the open read socket is no way to send: a signed-out kick or youtube room says read-only before a line is typed,
+// as twitch does, and not "type to chat" for an enter that is refused
+#[test]
+fn signed_out_kick_and_youtube_rooms_say_read_only_with_the_read_socket_open() {
+    for platform in [Platform::Kick, Platform::Youtube] {
+        let mut a = signed_out_live();
+        a.channels.clear();
+        a.emotes.clear();
+        a.channels.push(Channel::new("room", platform, 5));
+        a.emotes.push(EmoteSet::new().into());
+        a.focus = 0;
+        a.out = Some(std::sync::mpsc::channel().0);
+        let r = row(&a, 200);
+        assert!(r.contains(tr("draw.readonly")), "{platform:?}: {r:?}");
+        // a way to send turns it back into a box
+        a.special.web_token = true;
+        let r = row(&a, 200);
+        assert!(!r.contains(tr("draw.readonly")), "{platform:?}: {r:?}");
+    }
+}
+
 // whispers are twitch's: they stay closed to someone with no login
 #[test]
 fn signed_out_whispers_stay_read_only() {

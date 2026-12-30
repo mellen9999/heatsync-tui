@@ -40,9 +40,9 @@ pub(crate) fn readonly(app: &App, here: Option<&Channel>) -> bool {
         (_, TabKind::Feed, _) => false,
         // a twitch login on this machine sends whispers on its own (a dm still needs the heatsync one)
         (_, TabKind::Whispers, _) => !hs && !crate::devwhispers::device(app),
-        (_, _, Platform::Twitch) => !hs && app.twitch_tx.is_none(),
-        (_, _, Platform::Kick) => !hs && app.kick_tx.is_none() && app.out.is_none(),
-        (_, _, Platform::Youtube) => !hs && app.out.is_none(),
+        // the same ladder the send climbs (input::can_send): the open read socket is no way to send, only the
+        // HEATSYNC_TOKEN relay on it is, so a signed-out kick or youtube room says read-only like twitch does
+        (_, _, p) => !crate::input::can_send(app, p),
     })
 }
 

@@ -1,7 +1,7 @@
 //! the first-run tour: six cards, one idea each — add a channel, type a message, pick a line, find a line,
 //! settings, and the switches that start off. the same ideas as the site's and the desktop app's tours, said
 //! for a keyboard. it opens once on a fresh install (no settings file yet, no marker), `/tour` brings it
-//! back. enter or → goes on, ← goes back, esc skips; the last card holds three real settings rows, turned
+//! back. enter or → goes on, ← goes back, esc skips; the last card holds real settings rows, turned
 //! with space through the very path the settings screen uses. every key it answers is shown in the footer,
 //! so a stranger can finish it without knowing vim.
 
@@ -22,7 +22,7 @@ const CARDS: [(&str, &[&str]); 6] = [
     ("tour.c3", &[]),
     ("tour.c4", &[]),
     ("tour.c5", &[]),
-    ("tour.c6", &["zebra", "link_previews", "mention_notify"]),
+    ("tour.c6", &["zebra", "mention_notify"]),
 ];
 const LAST: usize = CARDS.len() - 1;
 
@@ -280,7 +280,9 @@ mod tests {
         for _ in 0..5 {
             press(&mut a, KeyCode::Enter);
         }
-        assert!(text(&a).contains("zebra") && text(&a).contains("link_previews"));
+        assert!(text(&a).contains("zebra") && text(&a).contains("mention_notify"));
+        // every row on this card starts off: link previews are on from the start, so they are not a row here
+        assert!(!text(&a).contains("link_previews"));
         assert!(!a.zebra);
         press(&mut a, KeyCode::Char(' '));
         assert!(
@@ -290,10 +292,7 @@ mod tests {
         press(&mut a, KeyCode::Char('j'));
         press(&mut a, KeyCode::Down);
         press(&mut a, KeyCode::Char(' '));
-        assert!(a.alerts.notify, "j and the arrow pick the third row");
-        press(&mut a, KeyCode::Char('k'));
-        press(&mut a, KeyCode::Char(' '));
-        assert!(a.previews.on);
+        assert!(a.alerts.notify, "j and the arrow stop on the last row");
         crate::saver::flush();
         let file = std::fs::read_to_string(d.join("config")).unwrap_or_default();
         assert!(file.contains("zebra=on"), "{file}");
