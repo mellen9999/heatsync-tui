@@ -136,8 +136,6 @@ mod tests {
         }
     }
 
-    use super::*;
-
     #[test]
     fn each_platform_names_its_own_page() {
         assert_eq!(

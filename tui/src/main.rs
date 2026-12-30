@@ -1578,14 +1578,14 @@ fn run(
                 Err(_) => (None, None),
             };
             // the follow pages on this frame, written as links where the terminal knows them
-            if hyperlinks && !zebra::console_now() {
-                let links = match &drew {
-                    Ok(done) => hyperlink::scan(done.buffer),
-                    Err(_) => Vec::new(),
-                };
+            let links = (hyperlinks && !zebra::console_now()).then(|| match &drew {
+                Ok(done) => hyperlink::scan(done.buffer),
+                Err(_) => Vec::new(),
+            });
+            let drew = drew.map(|_| ());
+            if let Some(links) = links {
                 terminal.backend_mut().set_links(links);
             }
-            let drew = drew.map(|_| ());
             // images in the rows the scroll pushes out are overwritten first: a
             // terminal carries a sixel past the region's top, it does not drop it.
             let mut leaving = Vec::new();
