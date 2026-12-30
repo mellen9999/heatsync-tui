@@ -8,10 +8,13 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// the most colours held; the oldest go first.
 const CAP: usize = 1024;
+/// the most names a draw may note between two pumps.
+const NOTE_CAP: usize = 64;
 /// the most logins waiting for a call.
 const WAIT_CAP: usize = 256;
 /// minimum spacing of calls: a trickle, never a burst against twitch.
@@ -30,6 +33,8 @@ pub struct FollowLog {
     order: VecDeque<String>,
     wanted: Vec<String>,
     queued: HashSet<String>,
+    /// names a draw met that no one has coloured, noted from `&self` and taken into `wanted` on the next pump
+    noted: Mutex<Vec<String>>,
     inflight: bool,
     next_at: Option<Instant>,
     tx: Sender<(Vec<String>, Answer)>,
@@ -45,6 +50,7 @@ impl Default for FollowLog {
             order: VecDeque::new(),
             wanted: Vec::new(),
             queued: HashSet::new(),
+            noted: Mutex::new(Vec::new()),
             inflight: false,
             next_at: None,
             tx,
@@ -87,6 +93,23 @@ impl FollowLog {
         self.wanted.push(k);
     }
 
+    /// a name a draw met with no colour known (a tag nobody in the room has spoken as): remembered for the
+    /// next pump, which asks twitch for it. all a draw does is this: no call, no wait.
+    pub fn note(&self, login: &str) {
+        let k = login.to_lowercase();
+        if !crate::http::plain_login(&k)
+            || self.login_color(&k).is_some()
+            || self.chat.contains_key(&k)
+        {
+            return;
+        }
+        if let Ok(mut n) = self.noted.lock() {
+            if n.len() < NOTE_CAP && !n.contains(&k) {
+                n.push(k);
+            }
+        }
+    }
+
     /// take in a finished call and start the next when due, off this thread. true = a colour landed (redraw).
     pub fn pump(&mut self) -> bool {
         self.pump_with(crate::http::twitch_chat_colors)
@@ -94,6 +117,10 @@ impl FollowLog {
 
     fn pump_with(&mut self, fetch: Fetch) -> bool {
         let mut landed = false;
+        let noted = self.noted.get_mut().map(std::mem::take).unwrap_or_default();
+        for k in noted {
+            self.want(&k);
+        }
         while let Ok((logins, got)) = self.rx.try_recv() {
             self.inflight = false;
             match got {
@@ -218,6 +245,36 @@ mod tests {
             Some("#00ff00"),
             "the server's map first"
         );
+    }
+
+    #[test]
+    fn a_name_a_draw_met_is_asked_of_twitch_on_the_next_pump_and_never_twice() {
+        let mut l = FollowLog::default();
+        // a draw only notes: nothing is queued or called from `&self`
+        l.note("Ghost_9");
+        l.note("ghost_9");
+        l.note("bad name");
+        assert!(l.wanted.is_empty() && !l.inflight);
+        l.pump_with(stub);
+        settle(&mut l, stub);
+        assert_eq!(l.login_color("ghost_9"), Some("#b22222"));
+        assert_eq!(l.login_color("bad name"), None);
+        // answered, even with none: a later draw notes nothing
+        l.note("plain_1");
+        l.pump_with(stub);
+        settle(&mut l, stub);
+        l.note("ghost_9");
+        l.note("plain_1");
+        assert!(l.noted.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_draw_cannot_note_more_than_the_cap_between_pumps() {
+        let l = FollowLog::default();
+        for i in 0..(NOTE_CAP + 40) {
+            l.note(&format!("name_{i}"));
+        }
+        assert_eq!(l.noted.lock().unwrap().len(), NOTE_CAP);
     }
 
     #[test]

@@ -178,6 +178,27 @@ fn an_at_name_a_tab_never_heard_wears_the_paint_of_the_chatter_another_open_tab_
 }
 
 #[test]
+fn an_at_name_nobody_has_spoken_as_wears_the_colour_twitch_has_for_them_once_it_is_known() {
+    let mut a = app();
+    said(&mut a, "zed", Some("5"), "hey @ghost_9 hi");
+    let before = colours(&a, "@ghost_9");
+    let steady = crate::layout::name_color(Platform::Twitch, "ghost_9", None, None);
+    assert!(
+        before.iter().all(|c| *c == steady),
+        "the steady colour first: {before:?}"
+    );
+    // twitch's answer lands (the map is what a landed lookup fills): the same tag, redrawn
+    a.special
+        .follow
+        .set_colors(vec![("ghost_9".into(), "#ff00ff".into())]);
+    let after = colours(&a, "@ghost_9");
+    let want = crate::layout::name_color(Platform::Twitch, "ghost_9", Some("#ff00ff"), None);
+    assert!(after.iter().all(|c| *c == want), "{after:?}");
+    assert_ne!(want, steady);
+    crate::layout::pretend_colorterm(false);
+}
+
+#[test]
 fn a_line_you_just_sent_wears_your_paint_before_its_echo_lands() {
     let mut a = app();
     // you spoke here before: the tab knows your id

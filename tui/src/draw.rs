@@ -529,8 +529,13 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
     let tagged = |p: Platform, name: &str, at: bool| {
         let Some(h) = crate::paintoff::heard(app, ch, p, name, at) else {
             return at.then(|| {
+                // twitch's own colour for a tag nobody here has spoken as: asked for after this draw, read when it lands
+                let chat = (p == Platform::Twitch).then(|| {
+                    app.special.follow.note(name);
+                    app.special.follow.login_color(name)
+                });
                 let look = app.paints.look_for(None, name, false);
-                crate::layout::name_color(p, name, None, look.as_deref())
+                crate::layout::name_color(p, name, chat.flatten(), look.as_deref())
             });
         };
         let look = app
