@@ -1119,12 +1119,13 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::SendResult { ok, error, room } => {
                 if !ok {
                     let why = error.unwrap_or_default();
+                    let room_of_answer = room.clone();
                     // an answer that names its send settles that one; one that names none is the oldest waiting
                     let told = room.is_some_and(|(p, chan)| refuse_in(app, p, &chan, &why))
                         || refuse_relayed(app, &why);
                     // a refusal that found its line is a row where the line was; one that did not is said
                     // in the tab on screen
-                    if !told {
+                    if !told && !refused_nowhere(app, room_of_answer.as_ref(), &why) {
                         app.status = Some(format!("send failed: {why}"));
                     }
                 }
@@ -1142,6 +1143,34 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     crate::devlive::tick(app);
     crate::accounttabs::sync(app);
     got
+}
+
+/// the server turned down a relayed send and no stand-in is left to say so: a red ✗ row with the reason, in
+/// the room it names or else the tab on screen. its words are not on that frame, so the row has none.
+/// false = no tab to put it in.
+fn refused_nowhere(app: &mut App, room: Option<&(Platform, String)>, why: &str) -> bool {
+    let at = match room {
+        Some((p, chan)) => app.channels.iter().position(|c| c.matches(*p, chan)),
+        None => Some(app.focus).filter(|&i| {
+            app.channels
+                .get(i)
+                .is_some_and(|c| c.kind == heatsync_core::TabKind::Channel)
+        }),
+    };
+    let Some(i) = at else { return false };
+    let (platform, name) = match room {
+        Some((p, chan)) => (*p, chan.clone()),
+        None => (app.channels[i].platform, app.channels[i].name.clone()),
+    };
+    let who = if platform == Platform::Kick {
+        app.me_kick.first()
+    } else {
+        app.me.first()
+    };
+    let who = who.map_or("you", String::as_str);
+    let row = crate::sendmark::refused_row(platform, &name, who, "", why, crate::clock::now_secs());
+    app.channels[i].system(row);
+    true
 }
 
 /// the server turned down the relayed send to `chan` on `p`: the oldest stand-in waiting for that room says
@@ -2193,6 +2222,47 @@ mod tests {
             .all(|m| m.extra.send.is_none()));
         // the refusal is the row on that tab: nothing is said a second time by the box
         assert_eq!(a.status, None);
+    }
+
+    /// a relayed send the server turned down with no stand-in left to carry it (it timed out first, or the
+    /// answer came late): still a red ✗ row with the reason in the room it names, else the tab on screen, never
+    /// only the status line.
+    #[test]
+    fn a_relayed_refusal_with_no_stand_in_left_is_a_red_row() {
+        let (mut a, tx) = live();
+        a.focus = KICK_TAB;
+        tx.send(ChatEvent::SendResult {
+            ok: false,
+            error: Some("slow mode".into()),
+            room: Some((Platform::Youtube, "vid1".into())),
+        })
+        .unwrap();
+        drain_feed(&mut a);
+        let row = a.channels[YT_TAB]
+            .messages
+            .back()
+            .expect("a row in the named room");
+        assert_eq!(
+            row.extra.send,
+            Some(heatsync_core::SendMark::Refused("slow mode".into()))
+        );
+        assert_eq!(a.status, None);
+        // no room named: the tab on screen
+        tx.send(ChatEvent::SendResult {
+            ok: false,
+            error: Some("too fast".into()),
+            room: None,
+        })
+        .unwrap();
+        drain_feed(&mut a);
+        let row = a.channels[KICK_TAB]
+            .messages
+            .back()
+            .expect("a row on the focused tab");
+        assert_eq!(
+            row.extra.send,
+            Some(heatsync_core::SendMark::Refused("too fast".into()))
+        );
     }
 
     /// a signed-out youtube send comes back as `chat:send_youtube_result` with its `reqId`: it settles the
