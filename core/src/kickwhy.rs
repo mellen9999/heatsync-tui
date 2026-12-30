@@ -58,6 +58,22 @@ impl Why {
     }
 }
 
+impl Why {
+    /// [`Self::text`], with how long the room asks a chatter to have followed (`mins`, kick's followers-only
+    /// minimum) when the reason is followers-only: "followers-only mode: you need to have followed for 6
+    /// minutes". no minimum known (none, or zero), or any other reason, is the plain words.
+    pub fn text_follow(self, mins: Option<u64>) -> String {
+        match (self, mins.filter(|m| *m > 0)) {
+            (Why::Followers, Some(1)) => tr("input.notice_msg_followersonly_for_one").into(),
+            (Why::Followers, Some(m)) => trf(
+                "input.notice_msg_followersonly_for",
+                &[("n", &m.to_string())],
+            ),
+            _ => self.text().into(),
+        }
+    }
+}
+
 /// the longest wait taken from kick's answer: an hour; more is not a wait a person should be counting.
 const MAX_WAIT_MS: u64 = 3_600_000;
 
@@ -324,6 +340,28 @@ mod tests {
         for s in [400, 404, 422] {
             assert_eq!(from_status(s), None, "{s}");
         }
+    }
+
+    #[test]
+    fn followers_only_says_how_long_when_the_minimum_is_known() {
+        assert_eq!(
+            Why::Followers.text_follow(Some(6)),
+            "followers-only mode: you need to have followed for 6 minutes"
+        );
+        assert_eq!(
+            Why::Followers.text_follow(Some(1)),
+            "followers-only mode: you need to have followed for 1 minute"
+        );
+        assert_eq!(
+            Why::Followers.text_follow(Some(1440)),
+            "followers-only mode: you need to have followed for 1440 minutes"
+        );
+        // no minimum known (none, or zero): the plain follow-the-channel words
+        for none in [None, Some(0)] {
+            assert_eq!(Why::Followers.text_follow(none), Why::Followers.text());
+        }
+        // a minimum belongs to followers-only alone
+        assert_eq!(Why::Subs.text_follow(Some(6)), Why::Subs.text());
     }
 
     #[test]

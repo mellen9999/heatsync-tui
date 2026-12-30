@@ -126,7 +126,7 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
                     lock: None,
                 });
             }
-            Err(Fail::Rule(why)) => say(&notes, &slug, why.text()),
+            Err(Fail::Rule(why)) => say(&notes, &slug, &crate::kickroom::words(why, &slug)),
             Err(Fail::Wait(why, ms)) => say(&notes, &slug, &why.text_wait(Some(ms))),
             Err(_) => say(&notes, &slug, tr("input.kick_not_sent")),
         }

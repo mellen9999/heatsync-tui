@@ -13,6 +13,7 @@ use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use heatsync_core::kickwhy::{self, Why};
 use heatsync_core::Platform;
 use serde_json::{json, Map, Value};
 
@@ -1083,7 +1084,7 @@ impl Client {
                 Err(scope_note(&v, "chat")
                     .or_else(|| {
                         (platform == Platform::Kick)
-                            .then(|| kick_turned_down(&v))
+                            .then(|| kick_turned_down(&v, || crate::kickroom::follow_mins(channel)))
                             .flatten()
                     })
                     .unwrap_or_else(|| explain(st, &v, &self.base))),
@@ -1350,19 +1351,21 @@ pub(crate) fn scope_note(v: &Value, what: &str) -> Option<String> {
 /// heatsync passes kick's own refusal of a line along (`rejected`, its body in `error`, often cut): the
 /// room's rule in plain words when kick named one, else the one line every kick send says (never kick's
 /// raw body).
-fn kick_turned_down(v: &Value) -> Option<String> {
+fn kick_turned_down(v: &Value, follow_mins: impl FnOnce() -> Option<u64>) -> Option<String> {
     // the wait kick named (`retry_after_ms`, on a `rejected` and on `rate_limited`)
     let wait = v.get("retry_after_ms").and_then(Value::as_u64);
     match v.get("error_code").and_then(Value::as_str) {
         Some("rejected") => {}
         // too fast: only a number says more than the status line every platform has
         Some("rate_limited") => {
-            return wait.map(|_| heatsync_core::kickwhy::Why::Rate.text_wait(wait));
+            return wait.map(|_| Why::Rate.text_wait(wait));
         }
         _ => return None,
     }
     let said = v.get("error").and_then(Value::as_str).unwrap_or("");
-    Some(match heatsync_core::kickwhy::from_body(said) {
+    Some(match kickwhy::from_body(said) {
+        // followers-only says how long the room asks for, read only now
+        Some(Why::Followers) => Why::Followers.text_follow(follow_mins()),
         Some(why) => why.text_wait(wait),
         None => tr("input.kick_not_sent").into(),
     })
@@ -2138,51 +2141,69 @@ mod tests {
         }
     }
 
+    fn turned(v: &Value) -> Option<String> {
+        kick_turned_down(v, || {
+            panic!("followers-only minimum read for a refusal that is not followers-only")
+        })
+    }
+
+    #[test]
+    fn a_followers_only_refusal_says_how_long_the_room_asks_for() {
+        let said =
+            json!({"error_code": "rejected", "error": r#"{"message":"followers only chat"}"#});
+        assert_eq!(
+            kick_turned_down(&said, || Some(6)).as_deref(),
+            Some("followers-only mode: you need to have followed for 6 minutes")
+        );
+        assert_eq!(
+            kick_turned_down(&said, || Some(1)).as_deref(),
+            Some("followers-only mode: you need to have followed for 1 minute")
+        );
+        // no minimum known: the follow-the-channel words stay
+        for none in [None, Some(0)] {
+            assert_eq!(
+                kick_turned_down(&said, || none).as_deref(),
+                Some(tr("input.notice_msg_followersonly"))
+            );
+        }
+    }
+
     #[test]
     fn a_kick_line_turned_down_says_the_rule_not_kicks_raw_body() {
         let said = |e: &str| json!({"error_code": "rejected", "error": e});
         assert_eq!(
-            kick_turned_down(&said(r#"{"message":"You are banned from this channel"}"#)).as_deref(),
+            turned(&said(r#"{"message":"You are banned from this channel"}"#)).as_deref(),
             Some(tr("input.notice_msg_banned"))
         );
         // cut mid-json by the server's 200 chars: still a lock
         assert_eq!(
-            kick_turned_down(&said(
-                r#"{"data":{},"message":"followers only chat is on and th"#
-            ))
+            kick_turned_down(
+                &said(r#"{"data":{},"message":"followers only chat is on and th"#),
+                || None
+            )
             .as_deref(),
             Some(tr("input.notice_msg_followersonly"))
         );
         // no reason kick gave: the one line, never the body
         assert_eq!(
-            kick_turned_down(&said(r#"{"message":"bad request"}"#)).as_deref(),
+            turned(&said(r#"{"message":"bad request"}"#)).as_deref(),
             Some(tr("input.kick_not_sent"))
         );
         // other codes keep their own words (link, scope, too fast …)
-        assert_eq!(
-            kick_turned_down(&json!({"error_code": "rate_limited"})),
-            None
-        );
-        assert_eq!(kick_turned_down(&json!({"error": "x"})), None);
+        assert_eq!(turned(&json!({"error_code": "rate_limited"})), None);
+        assert_eq!(turned(&json!({"error": "x"})), None);
         // the wait kick named (retry_after_ms) is said in seconds, for slow mode and for too fast
         assert_eq!(
-            kick_turned_down(&json!({"error_code": "rate_limited", "retry_after_ms": 4000}))
-                .as_deref(),
+            turned(&json!({"error_code": "rate_limited", "retry_after_ms": 4000})).as_deref(),
             Some("too fast — wait 4s")
         );
         let mut slow = said(r#"{"message":"slow mode is on"}"#);
         slow["retry_after_ms"] = json!(2500);
-        assert_eq!(
-            kick_turned_down(&slow).as_deref(),
-            Some("slow mode — wait 3s")
-        );
+        assert_eq!(turned(&slow).as_deref(), Some("slow mode — wait 3s"));
         // a rule that is not waited out takes no number
         let mut ban = said(r#"{"message":"you are banned"}"#);
         ban["retry_after_ms"] = json!(2500);
-        assert_eq!(
-            kick_turned_down(&ban).as_deref(),
-            Some(tr("input.notice_msg_banned"))
-        );
+        assert_eq!(turned(&ban).as_deref(), Some(tr("input.notice_msg_banned")));
     }
 
     #[test]

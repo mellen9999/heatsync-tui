@@ -509,6 +509,8 @@ input.notice_msg_duplicate	4cf0a399	692bc20b
 input.notice_msg_emoteonly	814f4098	c435319d
 input.notice_msg_followersonly	5efba75e	b7a0929c
 input.notice_msg_followersonly_followed	45f9de40	2200c870
+input.notice_msg_followersonly_for	598f3fcc	54e98968
+input.notice_msg_followersonly_for_one	6d182a66	3482ee4f
 input.notice_msg_followersonly_zero	33b8f134	34a3ed82
 input.notice_msg_r9k	4b11b078	aa2ce0bf
 input.notice_msg_rejected	8dcde772	1cf65038
