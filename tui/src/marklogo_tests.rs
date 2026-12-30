@@ -29,6 +29,7 @@ fn sent_to(first: Platform, on: &[Platform]) -> Message {
         legs: on.to_vec(),
         copies: Vec::new(),
         told: 0,
+        named: 0,
     });
     m
 }
@@ -242,7 +243,7 @@ fn a_send_to_several_chats_wears_each_chats_logo_side_by_side_and_no_h() {
 }
 
 #[test]
-fn a_send_the_server_only_counts_draws_no_mark() {
+fn a_send_the_server_only_counts_draws_the_one_chat_it_was_seen_in() {
     let (pics, ch) = fixture();
     let mut m = said(Platform::Twitch);
     m.extra.sent = Some(Sent {
@@ -250,8 +251,51 @@ fn a_send_the_server_only_counts_draws_no_mark() {
         legs: vec![Platform::Twitch],
         copies: Vec::new(),
         told: 2,
+        named: 0,
     });
     let r = rows(&m, EmoteMode::Text, false, false, &pics, &ch);
-    assert!(!text(&r).contains('['), "{:?}", text(&r));
-    assert!(r[0].places.is_empty());
+    assert!(
+        text(&r).starts_with("[T] "),
+        "never a guess, never [H]: {:?}",
+        text(&r)
+    );
+}
+
+#[test]
+fn a_send_wears_the_logo_of_each_chat_the_server_names() {
+    use heatsync_core::sendfold::chat_bit;
+    let (pics, ch) = fixture();
+    let sent = |named: u8, told: u32| {
+        let mut m = said(Platform::Twitch);
+        m.extra.sent = Some(Sent {
+            id: "s1".into(),
+            legs: vec![Platform::Twitch],
+            copies: Vec::new(),
+            told,
+            named,
+        });
+        m
+    };
+    // twitch and kick named: both, in order, by letters where no picture draws and by logos where it does
+    let both = sent(chat_bit(Platform::Kick) | chat_bit(Platform::Twitch), 2);
+    let r = rows(&both, EmoteMode::Text, false, false, &pics, &ch);
+    assert!(text(&r).starts_with("[T][K] "), "{:?}", text(&r));
+    let s = store(&[Platform::Twitch, Platform::Kick]);
+    let r = rows(&both, EmoteMode::Term(&s), true, false, &pics, &ch);
+    let places: Vec<_> = r[0].places.iter().map(|x| (x.col, x.w)).collect();
+    assert_eq!(
+        places,
+        [(0, 2), (2, 2)],
+        "a picture for each chat, side by side"
+    );
+    assert_eq!(r[0].places[1].key, mark_key(logo::url(Platform::Kick)));
+    // two twitch channels are legs 2 and chats [twitch]: one logo
+    let twice = sent(chat_bit(Platform::Twitch), 2);
+    let r = rows(&twice, EmoteMode::Text, false, false, &pics, &ch);
+    assert!(text(&r).starts_with("[T] "), "{:?}", text(&r));
+    // a row seen on kick that names twitch and kick wears both, its own among them
+    let mut seen_on_kick = sent(chat_bit(Platform::Twitch) | chat_bit(Platform::Kick), 0);
+    seen_on_kick.platform = Platform::Kick;
+    let r = rows(&seen_on_kick, EmoteMode::Text, false, false, &pics, &ch);
+    assert!(text(&r).starts_with("[T][K] "), "{:?}", text(&r));
 }

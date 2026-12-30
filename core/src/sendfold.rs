@@ -37,25 +37,45 @@ pub struct Sent {
     /// how many chats the server says the send went to (`legs` on its origin frames; 0 = not told). the
     /// most it has said, never fewer.
     pub told: u32,
+    /// the platforms the server names for the send (`chats` on its origin frames), as [`chat_bit`]s: each once,
+    /// whatever the number of channels. empty = not named (an older server).
+    pub named: u8,
+}
+
+/// a platform's bit in a `named` set.
+pub fn chat_bit(p: Platform) -> u8 {
+    match p {
+        Platform::Twitch => 1,
+        Platform::Kick => 2,
+        Platform::Youtube => 4,
+    }
+}
+
+/// the platforms in a `named` set, in twitch, kick, youtube order.
+pub fn chats_in(named: u8) -> Vec<Platform> {
+    [Platform::Twitch, Platform::Kick, Platform::Youtube]
+        .into_iter()
+        .filter(|p| named & chat_bit(*p) != 0)
+        .collect()
 }
 
 /// what a tab has been told about sends: the server's origins, the nonces this device minted,
 /// and the words another device announced.
 #[derive(Clone, Debug, Default)]
 pub struct Book {
-    origins: HashMap<(Platform, String), (String, u32)>,
+    origins: HashMap<(Platform, String), (String, u32, u8)>,
     order: VecDeque<(Platform, String)>,
     nonces: VecDeque<(String, String)>,
     tags: VecDeque<(String, String, u64)>,
 }
 
 impl Book {
-    fn file(&mut self, p: Platform, id: &str, sid: &str, legs: u32) {
+    fn file(&mut self, p: Platform, id: &str, sid: &str, legs: u32, chats: u8) {
         let key = (p, id.to_string());
-        let legs = legs.max(self.origins.get(&key).map_or(0, |(_, n)| *n));
+        let (had, named) = self.origins.get(&key).map_or((0, 0), |(_, n, c)| (*n, *c));
         if self
             .origins
-            .insert(key.clone(), (sid.to_string(), legs))
+            .insert(key.clone(), (sid.to_string(), legs.max(had), chats | named))
             .is_none()
         {
             self.order.push_back(key);
@@ -104,6 +124,7 @@ fn absorb(row: &mut Message, copy: &Message) {
     let own = copy.extra.sent.is_none().then_some(copy.platform);
     let sent = row.extra.sent.get_or_insert_with(Sent::default);
     sent.told = sent.told.max(c.map_or(0, |c| c.told));
+    sent.named |= c.map_or(0, |c| c.named);
     for p in c
         .map(|c| c.legs.clone())
         .unwrap_or_default()
@@ -153,7 +174,12 @@ pub fn legs_of(m: &Message) -> usize {
         .as_ref()
         .map_or((0, 0), |s| (s.legs.len(), s.copies.len()));
     let told = m.extra.sent.as_ref().map_or(0, |s| s.told as usize);
-    held.max(feeds).max(copies).max(told)
+    let named = m
+        .extra
+        .sent
+        .as_ref()
+        .map_or(0, |s| s.named.count_ones() as usize);
+    held.max(feeds).max(copies).max(told).max(named)
 }
 
 /// the row is one message sent to two or more chats: what wears `[H]`.
@@ -174,13 +200,16 @@ fn promote(row: &mut Message, sid: &str) {
         legs: vec![leg],
         copies: copy.into_iter().collect(),
         told: 0,
+        named: 0,
     });
 }
 
-/// the server's count of the chats a send went to, kept on its row at the most it has said.
-fn tell(row: &mut Message, told: u32) {
+/// the server's count of the chats a send went to and the platforms it names, kept on its row: the count at the
+/// most it has said, the names only ever added to.
+fn tell(row: &mut Message, (told, named): (u32, u8)) {
     if let Some(s) = row.extra.sent.as_mut() {
         s.told = s.told.max(told);
+        s.named |= named;
     }
 }
 
@@ -237,14 +266,21 @@ impl Channel {
     /// not say). the most it has ever said holds: a later copy's re-announce raises the count of every
     /// row of the send on screen, and a late lower number never takes it back.
     pub fn filed_legs(&mut self, p: Platform, id: &str, sid: &str, legs: u32) {
-        self.fold.file(p, id, sid, legs);
+        self.filed_chats(p, id, sid, legs, 0);
+    }
+
+    /// as [`filed_legs`](Self::filed_legs), with the platforms the server names for the send (`chats`, as
+    /// [`chat_bit`]s, 0 = it named none). the names are only ever added to, on every row of the send on screen.
+    pub fn filed_chats(&mut self, p: Platform, id: &str, sid: &str, legs: u32, chats: u8) {
+        self.fold.file(p, id, sid, legs, chats);
         if let Some(at) = self.messages.iter().position(|m| holds(m, p, id)) {
             self.file_row(at, sid);
         }
-        if legs >= 2 {
+        if legs >= 2 || chats != 0 {
             for m in &mut self.messages {
                 if let Some(s) = m.extra.sent.as_mut().filter(|s| s.id == sid) {
                     s.told = s.told.max(legs);
+                    s.named |= chats;
                 }
             }
         }
@@ -317,11 +353,11 @@ impl Channel {
         Some(msg)
     }
 
-    /// the chats the server said this copy's send went to (0 = nothing said).
-    fn told_of(&self, m: &Message) -> u32 {
+    /// the chats the server said this copy's send went to (0 = nothing said), and the platforms it named.
+    fn told_of(&self, m: &Message) -> (u32, u8) {
         m.id.as_deref()
             .and_then(|i| self.fold.origins.get(&(m.platform, i.to_string())))
-            .map_or(0, |(_, n)| *n)
+            .map_or((0, 0), |(_, n, c)| (*n, *c))
     }
 
     /// the send a copy belongs to, as far as anything says: the id it carries, the nonce this
@@ -342,7 +378,7 @@ impl Channel {
         if let Some(sid) =
             m.id.as_deref()
                 .and_then(|i| self.fold.origins.get(&(m.platform, i.to_string())))
-                .map(|(sid, _)| sid)
+                .map(|(sid, ..)| sid)
         {
             return Some(sid.clone());
         }

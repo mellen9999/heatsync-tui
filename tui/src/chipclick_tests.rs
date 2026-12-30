@@ -167,3 +167,41 @@ fn a_click_that_is_not_on_a_chip_still_needs_no_modifier_for_the_other_targets()
     crate::mouse::click_with(&mut a, 0, 0, KeyModifiers::CONTROL);
     assert_eq!(goes_to(&a), before);
 }
+
+/// a store that holds twitch's and kick's logos, built
+fn logo_store() -> crate::emote::render::EmoteStore {
+    use crate::emote::{logo, render::mark_key};
+    let mut s = crate::emote::render::EmoteStore::test_store(8, 16);
+    for p in [T, K] {
+        s.test_ready(&mark_key(logo::url(p)), logo::cells(p, 8, 16), &[100]);
+    }
+    s
+}
+
+#[test]
+fn the_twitch_and_kick_chips_are_their_logos_where_pictures_draw_and_youtube_keeps_its_letter() {
+    let mut a = tab();
+    a.store = Some(logo_store());
+    let rows = drawn(&a);
+    assert!(
+        !rows.iter().any(|r| r.contains("[T]") || r.contains("[K]")),
+        "the logos stand where the letters did: {rows:?}"
+    );
+    assert!(
+        rows.iter().any(|r| r.contains("[Y]")),
+        "youtube's icon links to a video and a chip is no link: {rows:?}"
+    );
+    // the click map follows the logos' own width: two cells each, youtube's three letters
+    let h = a.hits.borrow();
+    let width = |i: usize| {
+        h.iter()
+            .find(|h| h.what == What::Chip(i))
+            .map(|h| h.x1 - h.x0)
+    };
+    assert_eq!((width(0), width(1), width(2)), (Some(2), Some(2), Some(3)));
+    drop(h);
+    // pictures off (letters): the chips are what they were
+    a.badges.set_on(false);
+    let rows = drawn(&a);
+    assert!(rows.iter().any(|r| r.contains("[T] [K] [Y]")), "{rows:?}");
+}

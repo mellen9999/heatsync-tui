@@ -2,6 +2,7 @@
 //! (reverse, bold: the box's own tag look) when the line goes there and dim when it does not; one this
 //! account cannot send on is struck through. the keys that flip them are `input::send` (alt+shift+1..6).
 
+use crate::boxpics::BoxPic;
 use crate::palette;
 use heatsync_core::{Channel, SendChip};
 use ratatui::style::Modifier;
@@ -19,23 +20,94 @@ fn look(c: &SendChip, struck: bool) -> ratatui::style::Style {
     }
 }
 
-/// the row's spans: `[T]` `[K]` ..., one blank between. `from` = where the line being answered came from.
-pub(crate) fn spans(
+/// the chip row: its spans, the logos in them to place, and where each chip stands.
+pub(crate) struct Row {
+    /// `[T]` `[K]` ..., a blank before each. a chip drawn as its logo is held cells (`boxpics::held`)
+    pub(crate) spans: Vec<Span<'static>>,
+    /// the logos that are built, in the order their held cells stand in `spans`
+    pub(crate) pics: Vec<BoxPic>,
+    /// each chip's place among the tab's chips and the columns it covers, from the row's first span
+    pub(crate) at: Vec<(usize, std::ops::Range<u16>)>,
+}
+
+/// twitch's and kick's chips are their logo where the terminal draws pictures (youtube's icon is drawn only where
+/// it links to a video, and a chip is no link: its letter stays). `Some((key, cells))` = this chip is a logo now.
+fn logo_of(app: &crate::app::App, p: heatsync_core::Platform) -> Option<(String, u16)> {
+    use crate::emote::{logo, render::mark_key};
+    if !app.badges.on() || p == heatsync_core::Platform::Youtube {
+        return None;
+    }
+    let crate::layout::EmoteMode::Term(store) = crate::draw::emote_mode(app) else {
+        return None;
+    };
+    let (cw, ch) = store.cell_px();
+    if store.picture_cap().is_some() || !logo::fits(ch) {
+        return None;
+    }
+    let key = mark_key(logo::url(p));
+    let w = store.cells(&key).unwrap_or_else(|| logo::cells(p, cw, ch));
+    Some((key, w))
+}
+
+/// the row's chips: a blank and a chip for each. `from` = where the line being answered came from.
+pub(crate) fn row(
     app: &crate::app::App,
     ch: &Channel,
     from: Option<(heatsync_core::Platform, &str)>,
-) -> Vec<Span<'static>> {
+) -> Row {
+    use unicode_width::UnicodeWidthStr;
     let skip = crate::input::sits_out(app);
-    let mut out = Vec::new();
-    for c in ch.send_chips(&skip, &|p, n| app.streams.is_live(p, n), from) {
+    let mut out = Row {
+        spans: Vec::new(),
+        pics: Vec::new(),
+        at: Vec::new(),
+    };
+    let mut at = 0usize;
+    for (i, c) in ch
+        .send_chips(&skip, &|p, n| app.streams.is_live(p, n), from)
+        .into_iter()
+        .enumerate()
+    {
         // read from the feed's last word (not live, ended), never from a key
         let off_air =
             c.platform == heatsync_core::Platform::Youtube && app.live_tabs.is_off_air(&c.name);
-        out.push(Span::raw(" "));
-        out.push(Span::styled(
-            format!("[{}]", c.tag),
-            look(&c, c.unlinked || off_air),
-        ));
+        let style = look(&c, c.unlinked || off_air);
+        out.spans.push(Span::raw(" "));
+        at += 1;
+        let from = at;
+        match logo_of(app, c.platform) {
+            Some((key, w)) => {
+                // the logo, then the channel's number when the tab reads several of the platform (`[T2]`)
+                let ready = crate::draw::emote_mode(app).cells(&key).is_some();
+                if ready {
+                    out.spans.push(crate::boxpics::held(w, style));
+                    out.pics.push(BoxPic {
+                        lo: usize::MAX,
+                        hi: usize::MAX,
+                        key,
+                        w,
+                    });
+                } else {
+                    // until it lands: the letter in the first cell, the rest blank, so the chip never changes size
+                    crate::draw::emote_mode(app).want(&key);
+                    let letter = c.platform.letter().to_string();
+                    out.spans.push(Span::styled(letter, style));
+                    out.spans
+                        .push(Span::styled(" ".repeat(usize::from(w) - 1), style));
+                }
+                let num: String = c.tag.chars().skip(1).collect();
+                at += usize::from(w) + num.width();
+                if !num.is_empty() {
+                    out.spans.push(Span::styled(num, style));
+                }
+            }
+            None => {
+                let text = format!("[{}]", c.tag);
+                at += text.width();
+                out.spans.push(Span::styled(text, style));
+            }
+        }
+        out.at.push((i, from as u16..at as u16));
     }
     out
 }
@@ -47,15 +119,9 @@ pub(crate) fn cells(
     ch: &Channel,
     lead: usize,
 ) -> Vec<(usize, std::ops::Range<u16>)> {
-    use unicode_width::UnicodeWidthStr;
-    let mut at = lead;
-    let mut out = Vec::new();
-    // `spans` is a blank and a chip for each chip
-    for (i, pair) in spans(app, ch, None).chunks(2).enumerate() {
-        at += pair[0].content.width();
-        let w = pair[1].content.width();
-        out.push((i, at as u16..(at + w) as u16));
-        at += w;
-    }
-    out
+    row(app, ch, None)
+        .at
+        .into_iter()
+        .map(|(i, r)| (i, r.start + lead as u16..r.end + lead as u16))
+        .collect()
 }

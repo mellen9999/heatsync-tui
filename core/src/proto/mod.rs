@@ -344,6 +344,8 @@ pub enum Event {
         sid: String,
         /// the chats the send went to, as the server says (0 = it did not).
         legs: u32,
+        /// the platforms it names, as [`crate::sendfold::chat_bit`]s (0 = it named none).
+        chats: u8,
     },
     /// `chat:origin_broadcast`: another device of this account sent `text` as send `sid`.
     Announce {

@@ -1088,13 +1088,15 @@ fn unreply<'a>(text: &'a str, to: &str) -> &'a str {
 }
 
 /// the chats a row that is one send to two or more is known to be in: its own, the feeds that answered it, the
-/// copies folded into it and the legs this app fanned it to, in the one fixed order [T][K][Y]. the server only counts
-/// a send's legs and never names them, so a row it counts alone, whose legs were not seen, is known in fewer than two
+/// copies folded into it, the legs this app fanned it to and the platforms the server names (`chats`), in the one
+/// fixed order [T][K][Y]. a send the server only counts, whose legs were not seen, is known in the one chat the row
+/// was seen in: never a guess
 fn known_legs(m: &Message) -> Vec<Platform> {
     let mut on = vec![m.platform];
     if let Some(s) = m.extra.sent.as_ref() {
         on.extend(s.legs.iter().copied());
         on.extend(s.copies.iter().map(|(p, _)| *p));
+        on.extend(heatsync_core::sendfold::chats_in(s.named));
     }
     on.extend(m.extra.send_legs.iter().map(|l| l.platform));
     [Platform::Twitch, Platform::Kick, Platform::Youtube]
@@ -1106,26 +1108,18 @@ fn known_legs(m: &Message) -> Vec<Platform> {
 /// the platform marks a row wears before its name, each with its leg number (`""` = none): one for the chat it is
 /// in (merged tab, numbered when the tab holds two rooms of it), one per chat for a send to several chats the row
 /// knows by name (a fan-out of yours, a row folded from its legs: on any tab), one per platform that told a go-live.
-/// no `[H]` any more: a send whose chats are not all known, and a line this app says about itself, wear none.
+/// no `[H]` any more: a send names each chat it is in, a bare count draws the one chat the row was seen in, and a line
+/// this app says about itself wears none.
 /// signed in or not, and sent through heatsync or not, never changes them.
 fn platform_marks(look: &Look, m: &Message) -> Vec<(Platform, String)> {
     if m.extra.local {
         return Vec::new();
     }
     if heatsync_core::sendfold::multi(m) {
-        let on = known_legs(m);
-        // two copies seen on one platform (a send to two rooms of it) is still that platform's line; the server's bare
-        // count of legs, with none seen, names no chat at all
-        let seen = m
-            .extra
-            .sent
-            .as_ref()
-            .map_or(0, |s| s.legs.len().max(s.copies.len()));
-        let seen = seen.max(m.extra.send_legs.len());
-        let shows = on.len() >= 2 || (on.len() == 1 && seen >= 2);
-        if !look.marks.platform || !shows {
+        if !look.marks.platform {
             return Vec::new();
         }
+        let on = known_legs(m);
         return on.into_iter().map(|p| (p, String::new())).collect();
     }
     if !m.extra.also.is_empty() {

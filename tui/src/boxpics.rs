@@ -106,6 +106,12 @@ pub(crate) fn emote_words(app: &App, at: usize) -> Option<std::ops::Range<usize>
         .find(|r| r.contains(&at))
 }
 
+/// `w` held cells in `style`: a picture that stands in the line without being one of the draft's (a send chip's
+/// logo). placed by [`place`] with the draft's own, the chips' first
+pub(crate) fn held(w: u16, style: ratatui::style::Style) -> Span<'static> {
+    Span::styled(HELD.to_string().repeat(usize::from(w)), style)
+}
+
 /// the cells of the picture the cursor is on, held like any picture's but told apart for `place`.
 pub(crate) fn lit_cells(p: &BoxPic) -> Span<'static> {
     Span::raw(HELD_LIT.to_string().repeat(usize::from(p.w)))

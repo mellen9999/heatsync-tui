@@ -906,7 +906,7 @@ pub fn newest(channel: &str, platform: Platform, want: usize) -> Option<ArchiveP
 
 /// which of a room's lines went out through heatsync, each with its send id (`/api/chat/origins`):
 /// what folds a tab's history into one row per send. a room that cannot be asked has none.
-pub fn origins(platform: Platform, channel: &str) -> Vec<(String, String, u32)> {
+pub fn origins(platform: Platform, channel: &str) -> Vec<(String, String, u32, u8)> {
     let got: Option<serde_json::Value> = agent()
         .get(&format!("{BASE}/api/chat/origins"))
         .query("platform", platform_q(platform))

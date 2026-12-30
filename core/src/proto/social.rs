@@ -14,11 +14,29 @@ fn legs_told(v: &Value) -> u32 {
         .map_or(0, |n| n.min(64) as u32)
 }
 
+/// the platforms the server names for a send (`chats`: `["twitch","kick"]`, each once), as [`chat_bit`]s. a
+/// name that is not a platform we know is left out, so nothing a hostile frame says draws a logo.
+///
+/// [`chat_bit`]: crate::sendfold::chat_bit
+fn chats_named(v: &Value) -> u8 {
+    v.get("chats").and_then(Value::as_array).map_or(0, |a| {
+        a.iter()
+            .filter_map(Value::as_str)
+            .filter_map(|p| match p {
+                "twitch" => Some(Platform::Twitch),
+                "kick" => Some(Platform::Kick),
+                "youtube" => Some(Platform::Youtube),
+                _ => None,
+            })
+            .fold(0, |bits, p| bits | crate::sendfold::chat_bit(p))
+    })
+}
+
 /// the server's answer to `GET /api/chat/origins`: which platform messages went out through
 /// heatsync, each with the send it belongs to and the chats that send went to (0 = not said). a row
 /// naming no send says nothing a fold can use and is left out; the list is bounded so a hostile
 /// answer cannot flood the book.
-pub fn origins_from(v: &Value) -> Vec<(String, String, u32)> {
+pub fn origins_from(v: &Value) -> Vec<(String, String, u32, u8)> {
     v.get("origins")
         .and_then(Value::as_array)
         .map(|a| {
@@ -27,7 +45,8 @@ pub fn origins_from(v: &Value) -> Vec<(String, String, u32)> {
                 .filter_map(|o| {
                     let id = field(o, "message_id");
                     let sid = send_id(o, "send_id");
-                    (!id.is_empty() && !sid.is_empty()).then(|| (id, sid, legs_told(o)))
+                    (!id.is_empty() && !sid.is_empty())
+                        .then(|| (id, sid, legs_told(o), chats_named(o)))
                 })
                 .take(500)
                 .collect()
@@ -53,6 +72,7 @@ pub(super) fn origin_event(v: &Value) -> Event {
             id,
             sid,
             legs: legs_told(v),
+            chats: chats_named(v),
         },
         _ => Event::Ignore,
     }

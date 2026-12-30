@@ -152,6 +152,7 @@ fn a_local_note_wears_no_tag_even_when_it_stands_for_two_legs() {
         legs: vec![Platform::Twitch, Platform::Kick],
         copies: Vec::new(),
         told: 0,
+        named: 0,
     });
     assert!(!first_row(&m, true).0.starts_with('['));
 }
@@ -162,13 +163,32 @@ fn told(ch: &mut Channel, id: &str, sid: &str, legs: u32) {
 }
 
 #[test]
-fn the_server_counting_two_legs_names_no_chat() {
+fn the_server_counting_two_legs_names_no_chat_so_the_row_wears_the_one_it_was_seen_in() {
     let mut ch = Channel::new("ex_p5", Platform::Kick, 100);
     ch.system(plain(Platform::Kick, "k1"));
     told(&mut ch, "k1", "s-1", 2);
-    // the server counts two chats and never names them: no mark rather than a wrong one, in any tab
-    assert!(!first_row(&ch.messages[0], false).0.starts_with('['));
-    assert!(!first_row(&ch.messages[0], true).0.starts_with('['));
+    // the server counts two chats and never names them: the one chat the row was seen in, never a wrong one, in any tab
+    assert!(first_row(&ch.messages[0], false).0.starts_with("[K] "));
+    assert!(first_row(&ch.messages[0], true).0.starts_with("[K] "));
+}
+
+#[test]
+fn the_platforms_the_server_names_are_the_marks_of_the_row_in_any_tab() {
+    use heatsync_core::sendfold::chat_bit;
+    let mut ch = Channel::new("ex_p5", Platform::Kick, 100);
+    ch.system(plain(Platform::Kick, "k1"));
+    ch.filed_chats(
+        Platform::Kick,
+        "k1",
+        "s-1",
+        3,
+        chat_bit(Platform::Youtube) | chat_bit(Platform::Twitch) | chat_bit(Platform::Kick),
+    );
+    assert_eq!(tag(&ch.messages[0], false), "[T][K][Y]");
+    assert_eq!(tag(&ch.messages[0], true), "[T][K][Y]");
+    // a later copy's word never takes a named chat back
+    ch.filed_chats(Platform::Kick, "k1", "s-1", 1, 0);
+    assert_eq!(tag(&ch.messages[0], true), "[T][K][Y]");
 }
 
 #[test]
@@ -189,17 +209,21 @@ fn a_re_announce_names_no_chat_either() {
     told(&mut ch, "k1", "s-1", 1);
     assert_eq!(tag(&ch.messages[0], true), "[K]");
     told(&mut ch, "k1", "s-1", 2);
-    assert!(!first_row(&ch.messages[0], true).0.starts_with('['));
+    assert_eq!(
+        tag(&ch.messages[0], true),
+        "[K]",
+        "a count names no second chat"
+    );
     told(&mut ch, "k1", "s-1", 1);
-    assert!(!first_row(&ch.messages[0], true).0.starts_with('['));
+    assert_eq!(tag(&ch.messages[0], true), "[K]");
 }
 
 #[test]
-fn a_line_born_after_the_server_counted_two_legs_names_no_chat() {
+fn a_line_born_after_the_server_counted_two_legs_wears_the_one_chat_it_was_seen_in() {
     let mut ch = Channel::new("ex_p5", Platform::Kick, 100);
     told(&mut ch, "k1", "s-1", 2);
     let row = ch
         .meet(plain(Platform::Kick, "k1"))
         .expect("a row of its own");
-    assert!(!first_row(&row, true).0.starts_with('['));
+    assert_eq!(tag(&row, true), "[K]");
 }

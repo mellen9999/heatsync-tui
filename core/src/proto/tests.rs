@@ -38,7 +38,8 @@ fn the_servers_word_about_a_send_parses() {
             platform: Platform::Kick,
             id: "m1".into(),
             sid: "s-1".into(),
-            legs: 0
+            legs: 0,
+            chats: 0
         }
     );
     assert_eq!(
@@ -70,7 +71,7 @@ fn the_origins_answer_keeps_heatsync_rows_that_name_a_send() {
         {"message_id":"c","origin":"heatsync"},{"origin":"heatsync","send_id":"s"}]}"#,
     )
     .unwrap();
-    assert_eq!(origins_from(&v), [("a".to_string(), "s".to_string(), 0)]);
+    assert_eq!(origins_from(&v), [("a".to_string(), "s".to_string(), 0, 0)]);
     assert!(origins_from(&Value::Null).is_empty());
 }
 
@@ -3628,8 +3629,45 @@ fn the_servers_legs_count_is_read_bounded_and_missing_means_not_said() {
     .unwrap();
     assert_eq!(
         origins_from(&v),
-        [("a".into(), "s".into(), 3), ("b".into(), "s".into(), 0)]
+        [
+            ("a".into(), "s".into(), 3, 0),
+            ("b".into(), "s".into(), 0, 0)
+        ]
     );
+}
+
+#[test]
+fn the_platforms_a_send_names_are_read_and_nothing_else() {
+    let frame = |extra: &str| {
+        parse(&format!(
+            r#"{{"type":"chat:origin","origin":"heatsync","platform":"kick","channel":"c","messageId":"m1","sendId":"s-1"{extra}}}"#
+        ))
+    };
+    let chats = |e: Event| match e {
+        Event::Origin { chats, .. } => chats,
+        other => panic!("{other:?}"),
+    };
+    use crate::sendfold::chats_in;
+    assert_eq!(
+        chats_in(chats(frame(r#","legs":2,"chats":["twitch","kick"]"#))),
+        [Platform::Twitch, Platform::Kick]
+    );
+    assert_eq!(
+        chats_in(chats(frame(r#","chats":["youtube","twitch","twitch"]"#))),
+        [Platform::Twitch, Platform::Youtube]
+    );
+    assert_eq!(chats(frame("")), 0, "an older server names none");
+    assert_eq!(chats(frame(r#","chats":"twitch""#)), 0, "not a list");
+    assert_eq!(
+        chats(frame(r#","chats":["tiktok",3,null,"heatsync"]"#)),
+        0,
+        "unknown names draw nothing"
+    );
+    let v: Value = serde_json::from_str(
+        r#"{"origins":[{"message_id":"a","origin":"heatsync","send_id":"s","legs":2,"chats":["kick","youtube"]}]}"#,
+    )
+    .unwrap();
+    assert_eq!(origins_from(&v), [("a".into(), "s".into(), 2, 6)]);
 }
 
 #[test]

@@ -63,7 +63,7 @@ pub(crate) struct Hist {
     /// the archive could not be asked: the tab says so instead of opening silently empty.
     pub(crate) failed: bool,
     /// the room's heatsync sends: (platform message id, send id).
-    pub(crate) origins: Vec<(String, String, u32)>,
+    pub(crate) origins: Vec<(String, String, u32, u8)>,
     /// (lowercase login, twitch id) of history senders the archive gave no id for, asked of heatsync: the id the
     /// paint, plus mark and badges are looked up by.
     pub(crate) ids: Vec<(String, String)>,
@@ -298,8 +298,8 @@ pub(crate) fn drain_history(app: &mut App) {
             }
             // then what the server says went out through heatsync folds them
             for c in channels.iter_mut().filter(|c| c.matches(platform, &name)) {
-                for (id, sid, legs) in &origins {
-                    c.filed_legs(platform, id, sid, *legs);
+                for (id, sid, legs, chats) in &origins {
+                    c.filed_chats(platform, id, sid, *legs, *chats);
                 }
             }
             if let Some((start, game)) = live {
@@ -981,6 +981,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 id,
                 sid,
                 legs,
+                chats,
             } => {
                 // an id names one message anywhere: every tab that reads the platform hears it
                 for c in app
@@ -988,7 +989,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                     .iter_mut()
                     .filter(|c| c.subs().any(|(p, _)| p == platform))
                 {
-                    c.filed_legs(platform, &id, &sid, legs);
+                    c.filed_chats(platform, &id, &sid, legs, chats);
                 }
             }
             ChatEvent::Announce { sid, text, at_ms } => {
@@ -3225,8 +3226,8 @@ mod tests {
                     live: None,
                     failed: false,
                     origins: vec![
-                        ("t1".into(), "s-1".into(), 0),
-                        ("k1".into(), "s-1".into(), 0),
+                        ("t1".into(), "s-1".into(), 0, 0),
+                        ("k1".into(), "s-1".into(), 0, 0),
                     ],
                     ids: Vec::new(),
                 })

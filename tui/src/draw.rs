@@ -1668,7 +1668,7 @@ pub(crate) fn draw_footer(
         }
         // the picture box (or the console's emoji row): one row of the draft, as the text box draws it
         let readonly = crate::composer::readonly(app, here);
-        let mut spans = crate::composer::lead(app, here);
+        let (mut spans, chip_pics) = crate::composer::lead(app, here);
         crate::composer::chip_hits(app, here, area);
         let body_from = spans.len();
         let mut cursor_at = None;
@@ -1778,7 +1778,9 @@ pub(crate) fn draw_footer(
         }
         // the draft's pictures where their words stand; on the console an emoji is its picture too
         let mode = emote_mode(app);
-        let (spans, mut places, lit) = crate::boxpics::place(spans, pics, area.width);
+        // the chips' logos come first in the row, so first among its pictures
+        let all: Vec<_> = chip_pics.iter().chain(pics).cloned().collect();
+        let (spans, mut places, lit) = crate::boxpics::place(spans, &all, area.width);
         let spans = if let EmoteMode::Fb(fb) = mode {
             let (spans, emoji) = crate::boxemoji::lay(spans, fb, palette::SEL, area.width);
             places.extend(emoji);

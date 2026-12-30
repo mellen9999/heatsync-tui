@@ -100,9 +100,14 @@ pub(crate) fn tail(app: &App, here: Option<&Channel>) -> Option<Tail> {
 }
 
 /// what stands before the draft: vi's mode while it is not typing (dim, as the desktop's gutter), a
-/// merged tab's chips (lit where the line goes: a reply goes where its line came from), and the reply.
-pub(crate) fn lead(app: &App, here: Option<&Channel>) -> Vec<Span<'static>> {
+/// merged tab's chips (lit where the line goes: a reply goes where its line came from), and the reply. the chips
+/// that are logos are held cells in the spans, and their built pictures come with them, in order.
+pub(crate) fn lead(
+    app: &App,
+    here: Option<&Channel>,
+) -> (Vec<Span<'static>>, Vec<crate::boxpics::BoxPic>) {
     let mut spans = Vec::new();
+    let mut pics = Vec::new();
     if app.line.mode() == edit::Mode::Normal {
         spans.push(Span::styled(
             format!("{} ", tr("draw.normal")),
@@ -114,9 +119,10 @@ pub(crate) fn lead(app: &App, here: Option<&Channel>) -> Vec<Span<'static>> {
             .reply
             .as_ref()
             .and_then(|(id, _)| crate::input::answered_from(ch, id));
-        let chips = crate::sendchips::spans(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())));
-        if !chips.is_empty() {
-            spans.extend(chips);
+        let row = crate::sendchips::row(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())));
+        if !row.spans.is_empty() {
+            spans.extend(row.spans);
+            pics = row.pics;
             spans.push(Span::raw(" "));
         }
     }
@@ -124,7 +130,7 @@ pub(crate) fn lead(app: &App, here: Option<&Channel>) -> Vec<Span<'static>> {
     if let Some((_, user)) = &app.reply {
         spans.push(Span::styled(format!("↪@{user} "), palette::DIM_TAG));
     }
-    spans
+    (spans, pics)
 }
 
 /// the box's chips as click targets (the mouse only): each on the box's first row, where `lead` draws it.
@@ -235,6 +241,8 @@ pub(crate) fn cell_of(
 /// the box laid out for a width: what is drawn, and so how tall.
 struct Plan {
     lead: Vec<Span<'static>>,
+    /// the chips' logos that are built, for the first row
+    chip_pics: Vec<crate::boxpics::BoxPic>,
     chars: Vec<char>,
     rows: Vec<Range<usize>>,
     tail: Option<Tail>,
@@ -246,7 +254,7 @@ fn plan(app: &App, width: u16) -> Plan {
     let here = app.channels.get(app.focus);
     let readonly = readonly(app, here) && app.line.text().is_empty();
     let chars: Vec<char> = app.line.text().chars().collect();
-    let lead = lead(app, here);
+    let (lead, chip_pics) = lead(app, here);
     let tail = (!readonly).then(|| tail(app, here)).flatten();
     let counter = counter(app, here);
     // the draft never runs under the counter, and leaves a message after it its first words
@@ -258,6 +266,7 @@ fn plan(app: &App, width: u16) -> Plan {
     let rows = wrap(&chars, cells(&lead), room);
     Plan {
         lead,
+        chip_pics,
         chars,
         rows,
         tail,
@@ -381,10 +390,14 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
                 spans.extend(right);
             }
         }
-        f.render_widget(
-            Paragraph::new(Line::from(spans)),
-            Rect::new(area.x, area.y + (r - first) as u16, area.width, 1),
-        );
+        let row = Rect::new(area.x, area.y + (r - first) as u16, area.width, 1);
+        if r == 0 && !p.chip_pics.is_empty() {
+            // the chips' logos stand over their held cells; the rest of the row is text as ever
+            let (spans, places, _) = crate::boxpics::place(spans, &p.chip_pics, area.width);
+            crate::draw::draw_planned(f, mode, row, row.y, Line::from(spans), &places, 1);
+        } else {
+            f.render_widget(Paragraph::new(Line::from(spans)), row);
+        }
     }
     if bar && !p.readonly && (first..last).contains(&crow) {
         let x = (ccol as u16).min(area.width.saturating_sub(1));
