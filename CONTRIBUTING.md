@@ -40,7 +40,7 @@ the push gate is linux only, so **a release needs more than a green push**: rust
 3. `git tag vX.Y.Z && git push origin main vX.Y.Z`: the release workflow builds the linux, arm64 and windows binaries, packs the linux ones into a `.deb`, `.rpm` and `.apk` (`packaging/pkg.sh`, nfpm pinned by checksum), and publishes the github release with its `SHA256SUMS`. the tag has to match `tui/Cargo.toml`. once it is out, `sh packaging/sign.sh` signs that `SHA256SUMS` with the release key and adds `SHA256SUMS.sig` to the release: `heatsync-tui update` installs nothing from a release without it
 4. `sh packaging/aur.sh`, read and commit its diff, then `sh packaging/aur.sh push`
 5. `sh packaging/taps.sh`, read the homebrew and scoop diffs, then `sh packaging/taps.sh push`. each tap's CI installs what was pushed: `gh run list -R mellen9999/homebrew-heatsync` (and `scoop-heatsync`) should go green
-6. `sh packaging/winget.sh`, read and commit its diff, then `sh packaging/winget.sh pr`. it closes your older winget pull request still waiting, so a moderator never ships an old exe
+6. `sh packaging/winget.sh`, read and commit its diff, then `sh packaging/winget.sh pr`. it never closes another pull request (an older one may already be accepted)
 
 ## licence
 

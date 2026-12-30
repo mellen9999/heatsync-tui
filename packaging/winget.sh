@@ -4,9 +4,12 @@
 #                                    latest. downloads the exe, checks it against the release's own SHA256SUMS,
 #                                    writes the version, date and hash. publishes nothing
 #   sh packaging/winget.sh pr        open the pull request on microsoft/winget-pkgs with what is committed in
-#                                    packaging/winget, from your fork of it (made if missing), and close your older
-#                                    ones for the package that still wait. the only step that leaves this machine.
-#                                    the first one waits on the microsoft CLA: one comment on it
+#                                    packaging/winget, from your fork of it (made if missing). it never closes or
+#                                    touches any other pull request: an older one still waiting (maybe already accepted)
+#                                    is left for a moderator. the only step that leaves this machine
+#   sh packaging/winget.sh render vX.Y.Z YYYY-MM-DD SHA256 DIR
+#                                    offline: write the three manifests for those values into DIR, no network. the
+#                                    packaging test diffs this against a copy of the manifests winget accepted
 # after a release is on github:  sh packaging/winget.sh, look at the diff and commit it, then sh packaging/winget.sh pr
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -28,24 +31,14 @@ head_line() {
   printf '# yaml-language-server: $schema=https://aka.ms/winget-manifest.%s.%s.schema.json\n\n' "$1" "$schema"
 }
 
-refresh() {
-  tag=${1:-$(gh release view --repo "$repo" --json tagName --jq .tagName)}
+# the three manifests, from a tag, its release day and the exe's sha256, into $1. no network, nothing else touched
+write_manifests() {
+  out=$1 tag=$2 day=$3
+  sum=$(printf %s "$4" | tr '[:lower:]' '[:upper:]')
   ver=${tag#v}
-  case "$tag" in v[0-9]*) ;; *) fail "that isn't a release tag: $tag" ;; esac
-  case "$ver" in *[!0-9.]* | *..* | *.) fail "that isn't a release tag: $tag" ;; esac
-  day=$(gh release view "$tag" --repo "$repo" --json publishedAt --jq '.publishedAt[:10]') || fail "no release $tag on github"
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
   base="https://github.com/$repo/releases/download/$tag"
-  curl -fsSL "$base/SHA256SUMS" -o "$tmp/SHA256SUMS" || fail "can't fetch $tag's SHA256SUMS: is $tag out?"
-  want=$(awk -v f="$asset" '$2 == f { print $1 }' "$tmp/SHA256SUMS")
-  [ -n "$want" ] || fail "$tag has no $asset"
-  curl -fsSL "$base/$asset" -o "$tmp/$asset" || fail "can't download $asset"
-  got=$(sha256sum "$tmp/$asset" | cut -d' ' -f1)
-  [ "$got" = "$want" ] || fail "$asset doesn't match the release's SHA256SUMS: not touching anything"
-  sum=$(printf %s "$got" | tr '[:lower:]' '[:upper:]')
-  mkdir -p "$dir"
-  rm -f "$dir"/*.yaml
+  mkdir -p "$out"
+  rm -f "$out"/*.yaml
   {
     head_line version
     cat <<EOF
@@ -55,13 +48,13 @@ DefaultLocale: en-US
 ManifestType: version
 ManifestVersion: $schema
 EOF
-  } > "$dir/$id.yaml"
+  } > "$out/$id.yaml"
   {
     head_line installer
     cat <<EOF
 PackageIdentifier: $id
 PackageVersion: $ver
-MinimumOSVersion: 10.0.0.0
+MinimumOSVersion: 10.0.10240.0
 InstallerType: portable
 Commands:
 - heatsync-tui
@@ -73,7 +66,7 @@ Installers:
 ManifestType: installer
 ManifestVersion: $schema
 EOF
-  } > "$dir/$id.installer.yaml"
+  } > "$out/$id.installer.yaml"
   {
     head_line defaultLocale
     cat <<EOF
@@ -83,13 +76,14 @@ PackageLocale: en-US
 Publisher: heatsync
 PublisherUrl: https://heatsync.org/
 PublisherSupportUrl: https://github.com/$repo/issues
+PrivacyUrl: https://heatsync.org/legal/privacy
 PackageName: heatsync-tui
 PackageUrl: https://github.com/$repo
 License: MIT
 LicenseUrl: https://github.com/$repo/blob/HEAD/LICENSE
 ShortDescription: Twitch, Kick and YouTube live chat in the terminal, with real emotes and vim keys.
 Description: |-
-  Live chat from Twitch, Kick and YouTube in tabs in one terminal. It reads without an account; sign in with Twitch or Kick alone to send, no heatsync account needed (YouTube sends with a heatsync login).
+  Live chat from Twitch, Kick and YouTube in tabs in one terminal. It reads without an account; sign in with Twitch or Kick alone to send, no heatsync account needed (YouTube is read-only).
   7TV, BetterTTV, FrankerFaceZ and heatsync emotes are drawn as images where the terminal can show them (sixel or kitty graphics). Vim keys throughout.
 Moniker: heatsync-tui
 Tags:
@@ -107,9 +101,40 @@ ReleaseNotesUrl: https://github.com/$repo/releases/tag/$tag
 ManifestType: defaultLocale
 ManifestVersion: $schema
 EOF
-  } > "$dir/$id.locale.en-US.yaml"
+  } > "$out/$id.locale.en-US.yaml"
+}
+
+# a tag that is a plain version: the one check refresh and render both make
+check_tag() {
+  ver=${1#v}
+  case "$1" in v[0-9]*) ;; *) fail "that isn't a release tag: $1" ;; esac
+  case "$ver" in *[!0-9.]* | *..* | *.) fail "that isn't a release tag: $1" ;; esac
+}
+
+refresh() {
+  tag=${1:-$(gh release view --repo "$repo" --json tagName --jq .tagName)}
+  check_tag "$tag"
+  day=$(gh release view "$tag" --repo "$repo" --json publishedAt --jq '.publishedAt[:10]') || fail "no release $tag on github"
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  base="https://github.com/$repo/releases/download/$tag"
+  curl -fsSL "$base/SHA256SUMS" -o "$tmp/SHA256SUMS" || fail "can't fetch $tag's SHA256SUMS: is $tag out?"
+  want=$(awk -v f="$asset" '$2 == f { print $1 }' "$tmp/SHA256SUMS")
+  [ -n "$want" ] || fail "$tag has no $asset"
+  curl -fsSL "$base/$asset" -o "$tmp/$asset" || fail "can't download $asset"
+  got=$(sha256sum "$tmp/$asset" | cut -d' ' -f1)
+  [ "$got" = "$want" ] || fail "$asset doesn't match the release's SHA256SUMS: not touching anything"
+  write_manifests "$dir" "$tag" "$day" "$got"
   git --no-pager diff --stat -- "$dir"
   echo "done: $dir is ready for $tag. read the diff, commit it, then: sh packaging/winget.sh pr"
+}
+
+render() {
+  check_tag "$1"
+  case "$2" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) fail "that isn't a day (YYYY-MM-DD): $2" ;; esac
+  case "$3" in *[!0-9A-Fa-f]* | "") fail "that isn't a sha256: $3" ;; esac
+  [ "${#3}" -eq 64 ] || fail "that isn't a sha256: $3"
+  write_manifests "$4" "$1" "$2" "$3"
 }
 
 pr() {
@@ -159,16 +184,12 @@ $title: the portable windows exe from https://github.com/$repo/releases/tag/v$ve
 - [x] Checked that there aren't other open pull requests for the same manifest update/change
 - [x] This PR only modifies one (1) manifest") || fail "couldn't open the pull request (the branch $branch is on $fork)"
   echo "$url"
-  # an older version still waiting would ship the old exe if a moderator took it: it is closed, pointing here
-  gh pr list --repo "$up" --state open --author "$me" --search "$id version in:title" --json number,title \
-    --jq ".[] | select(.title | endswith(\" $ver\") | not) | .number" | while read -r old; do
-    gh pr close "$old" --repo "$up" --comment "superseded by $url (the same package at $ver)" >/dev/null \
-      && echo "closed #$old: superseded" || echo "couldn't close #$old: close it by hand, pointing at $url" >&2
-  done
+  # a pull request is never closed here: an older one still waiting may already be accepted
 }
 
 case "${1:-}" in
-  pr) [ "$#" -eq 1 ] || fail "usage: sh packaging/winget.sh [vX.Y.Z | pr]"; pr ;;
-  "" | v*) [ "$#" -le 1 ] || fail "usage: sh packaging/winget.sh [vX.Y.Z | pr]"; refresh "${1:-}" ;;
-  *) fail "usage: sh packaging/winget.sh [vX.Y.Z | pr]" ;;
+  pr) [ "$#" -eq 1 ] || fail "usage: sh packaging/winget.sh [vX.Y.Z | pr | render vX.Y.Z YYYY-MM-DD SHA256 DIR]"; pr ;;
+  render) [ "$#" -eq 5 ] || fail "usage: sh packaging/winget.sh render vX.Y.Z YYYY-MM-DD SHA256 DIR"; render "$2" "$3" "$4" "$5" ;;
+  "" | v*) [ "$#" -le 1 ] || fail "usage: sh packaging/winget.sh [vX.Y.Z | pr | render vX.Y.Z YYYY-MM-DD SHA256 DIR]"; refresh "${1:-}" ;;
+  *) fail "usage: sh packaging/winget.sh [vX.Y.Z | pr | render vX.Y.Z YYYY-MM-DD SHA256 DIR]" ;;
 esac
