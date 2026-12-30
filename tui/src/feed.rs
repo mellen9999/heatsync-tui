@@ -922,6 +922,19 @@ fn release(app: &mut App, l: ChatLine, now: u64) {
     follow_out(app, &[l], now);
 }
 
+/// what the youtube pacer still holds, drawn now: a test that is not about pacing reads the room as the
+/// frames left it
+#[cfg(test)]
+pub(crate) fn settle_paced(app: &mut App) {
+    let now = match &app.feed {
+        Feed::Live { start, .. } => start.elapsed().as_millis() as u64,
+        _ => 0,
+    };
+    for l in app.yt_pace.flush() {
+        take_line(app, l, now);
+    }
+}
+
 /// drain the live feed into the channel buffers. runs on every event-loop wake,
 /// so a chat line shows on the very next frame instead of the next data tick.
 pub(crate) fn drain_feed(app: &mut App) -> bool {
@@ -938,10 +951,26 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     while let Ok(ev) = rx.try_recv() {
         evs.push(ev);
     }
+    // the youtube lines whose turn has come
+    for l in app.yt_pace.due(now as i64) {
+        take_line(app, l, now);
+        got = true;
+    }
     for ev in evs {
         got = true;
         match ev {
-            ChatEvent::Line(l) => take_line(app, l, now),
+            ChatEvent::Line(l) => {
+                // youtube lines come a poll at a time: let them out a line at a time, in order
+                if l.platform == Platform::Youtube && l.note.is_none() && l.stream.is_none() {
+                    let ts = i64::try_from(l.extra.said_ms).unwrap_or(0);
+                    let key = l.channel.to_ascii_lowercase();
+                    for l in app.yt_pace.push(&key, ts, l, now as i64) {
+                        take_line(app, l, now);
+                    }
+                } else {
+                    take_line(app, l, now)
+                }
+            }
             ChatEvent::Replay(l) => {
                 for l in route(app, l, now) {
                     deliver_replayed(app, l, now);
@@ -1001,6 +1030,10 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 }
             }
             ChatEvent::Delete(d) => {
+                // a delete sees every line first, those waiting for their turn too
+                for l in app.yt_pace.flush() {
+                    take_line(app, l, now);
+                }
                 crate::modtab::record(app, &d);
                 crate::lock::told(app, &d);
                 for c in app.channels.iter_mut() {
@@ -1502,6 +1535,7 @@ mod tests {
     fn frame(a: &mut App, tx: &Sender<ChatEvent>, raw: &str) {
         assert!(forward(proto::parse(raw), tx));
         drain_feed(a);
+        settle_paced(a);
     }
 
     fn texts(a: &App, tab: usize) -> Vec<&str> {
@@ -1871,6 +1905,49 @@ mod tests {
             .map(|s| s.content.as_ref())
             .collect();
         assert!(row.starts_with("[Y] "), "{row}");
+    }
+
+    // a youtube poll is a batch: it drips out a line at a time, in order, and never lands as one block
+    #[test]
+    fn a_youtube_batch_drips_in_order_and_never_as_one_block() {
+        let (mut a, tx) = live();
+        let mut tab = heatsync_core::Channel::new("nl_demo1", Platform::Twitch, 50);
+        tab.extra = vec![(Platform::Youtube, "@examplename".into())];
+        a.channels.push(tab);
+        a.emotes.push(EmoteSet::new().into());
+        let i = a.channels.len() - 1;
+        let msgs: Vec<String> = (0..4)
+            .map(|n| {
+                format!(
+                    r#"{{"id":"y{n}","user":"zed","authorChannelId":"UCzed","text":"line {n}","timestamp":{}}}"#,
+                    1_700_000_000_000u64 + n * 100
+                )
+            })
+            .collect();
+        let raw = format!(
+            r#"{{"type":"youtube:chat","videoId":"W4c5CM1el64","channelId":"@examplename","messages":[{}]}}"#,
+            msgs.join(",")
+        );
+        assert!(forward(proto::parse(&raw), &tx));
+        drain_feed(&mut a);
+        let n = |a: &App| a.channels[i].messages.len();
+        assert_eq!(n(&a), 1, "the first at once, the rest wait their turn");
+        let mut seen = n(&a);
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            drain_feed(&mut a);
+            assert!(n(&a) <= seen + 1, "a block of lines landed at once");
+            seen = n(&a);
+            if seen == 4 {
+                break;
+            }
+        }
+        let said: Vec<&str> = a.channels[i]
+            .messages
+            .iter()
+            .map(|m| m.text.as_str())
+            .collect();
+        assert_eq!(said, ["line 0", "line 1", "line 2", "line 3"]);
     }
 
     #[test]
@@ -2284,8 +2361,8 @@ mod tests {
         };
         assert_eq!(
             ids(&a),
-            ["kn-old", "kn-kicks", "kn-live", "l1"],
-            "by time; the one seen live is not drawn again; a type it does not read is skipped"
+            ["kn-old", "kn-kicks", "l1", "kn-live"],
+            "the day's older notices by time; the one seen live stays where it landed (at the bottom, under l1, whatever it was stamped) and is not drawn again; a type it does not read is skipped"
         );
         let old = &a.channels[KICK_TAB].messages[0];
         assert_eq!(

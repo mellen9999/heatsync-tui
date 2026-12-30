@@ -594,6 +594,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             globals: EmoteSet::new(),
             focus: 0,
             paused: false,
+            yt_pace: Default::default(),
             feed: Feed::Mock(mock::Driver::new()),
             store: None,
             fb: None,
@@ -1022,6 +1023,7 @@ fn build_live(
         globals: EmoteSet::new(),
         focus: 0,
         paused: false,
+        yt_pace: Default::default(),
         feed: Feed::Live {
             rx,
             start: Instant::now(),

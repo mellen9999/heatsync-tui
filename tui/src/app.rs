@@ -86,6 +86,8 @@ pub(crate) struct App {
     pub(crate) focus: usize,
     pub(crate) paused: bool,
     pub(crate) feed: Feed,
+    /// youtube's polled batches, let out a line at a time (`heatsync_core::pace`)
+    pub(crate) yt_pace: heatsync_core::pace::Pacer<heatsync_core::proto::ChatLine>,
     pub(crate) store: Option<EmoteStore>, // terminal graphics tier (sixel/kitty/…)
     pub(crate) fb: Option<FbEmotes>,      // bare-console framebuffer tier (TERM=linux)
     pub(crate) mode: InputMode,

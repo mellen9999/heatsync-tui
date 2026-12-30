@@ -34,6 +34,7 @@ fn merged(cap: usize) -> (App, Sender<ChatEvent>) {
 fn frame(a: &mut App, tx: &Sender<ChatEvent>, raw: &str) {
     assert!(forward(proto::parse(raw), tx));
     crate::feed::drain_feed(a);
+    crate::feed::settle_paced(a);
 }
 
 /// one line said at `ms` (unix ms) by one platform: its id doubles as its text.
