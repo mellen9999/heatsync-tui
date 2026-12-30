@@ -475,23 +475,27 @@ fn picture_rows(a: &App, s: &EmoteStore) -> (usize, Vec<usize>) {
     (pics, at)
 }
 
-/// the 16 pictures tmux keeps are all emotes: a still has no slot, the link stays a link, and the newest
-/// line, which is the one a still would have been given first, takes no rows and no emote loses its picture.
+/// the 16 pictures tmux keeps are all emotes: the newest link still gets one of them, from the OLDEST line on the
+/// screen (it shows its emote as a word); every other emote line keeps its picture. a link in a lively room
+/// used to stay a bare link for good, the frame never having a picture to spare.
 #[test]
-fn a_frame_full_of_emotes_gives_a_still_no_slot_and_no_rows() {
+fn a_frame_full_of_emotes_gives_the_newest_still_one_slot_from_the_oldest_line() {
     let store = store_with_stills(true, &[VIDEO_A]);
     let a = says(TMUX, &[VIDEO_A]);
     let (pics, links) = picture_rows(&a, &store);
     assert_eq!(
         pics,
-        TMUX * 2,
-        "every emote line keeps its picture (two rows each)"
+        (TMUX - 1) * 2 + 8,
+        "fifteen emote lines keep their picture (two rows each), and the still's eight rows"
     );
-    assert_eq!(
-        links,
-        vec![59],
-        "the link is the last row: no rows held under it"
+    assert_eq!(links, vec![51], "the link, then the picture's eight rows");
+    let rows = chat(&a, EmoteMode::Term(&store), 60);
+    assert!(
+        rows.iter().any(|r| r.contains("Kappa 0")),
+        "the oldest line says its emote's word"
     );
+    // the cap holds: never more pictures than tmux keeps
+    assert!(pics / 2 <= TMUX + 4);
 }
 
 /// with room to spare the newest line gets its still, and the emotes keep every picture they had.

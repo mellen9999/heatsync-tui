@@ -1478,9 +1478,10 @@ fn run(
         dirty |= statusrow::settle(&mut app);
         let (loaded, changed) = tabwarm::wake(&mut app);
         dirty |= tabwarm::redraw(changed, loaded);
-        // motion (an emote's flip, a name paint's step) is for a window in front and nobody typing: a key's
-        // echo never queues behind a frame of it, and a window nobody looks at is written nothing
-        let moving_ok = sched::moving_ok(paintclock::away(), gate.typing(Instant::now()));
+        // motion (an emote's flip, a name paint's step) waits while a key is being typed: a key's echo never
+        // queues behind a frame of it
+        paintclock::follow_tier(emote_mode(&app).keeps_pictures());
+        let moving_ok = sched::moving_ok(gate.typing(Instant::now()));
         let emote_flip = if moving_ok {
             emote_mode(&app).next_flip_in()
         } else {
@@ -1628,8 +1629,8 @@ fn run(
         // text-only or all-static view never wakes up early at all.
         let tick_left = tick.saturating_sub(last.elapsed());
         // the soonest the emotes or the paints want a frame: a moving paint is asked for 8 times a second
-        // while one is on screen and the window is in front, never otherwise
-        let ok_now = sched::moving_ok(paintclock::away(), gate.typing(Instant::now()));
+        // while one is on screen, never otherwise
+        let ok_now = sched::moving_ok(gate.typing(Instant::now()));
         let flip = [
             ok_now.then(|| emote_mode(&app).next_flip_in()).flatten(),
             paintclock::next_in(),
@@ -1731,7 +1732,6 @@ fn run(
                 }
                 Event::FocusGained => {
                     app.alerts.focus(true);
-                    paintclock::set_away(false);
                     tmuxenv::nudge();
                     conpal::refresh();
                     if let Some(fb) = &app.fb {
@@ -1740,7 +1740,6 @@ fn run(
                 }
                 Event::FocusLost => {
                     app.alerts.focus(false);
-                    paintclock::set_away(true);
                     if let Some(fb) = &app.fb {
                         fb.ask();
                     }

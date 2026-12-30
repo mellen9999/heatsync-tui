@@ -5,10 +5,11 @@
 //! (one cell each, no blank kept for a picture that is not coming); one that cannot have even those shows its emotes as words,
 //! and so does every older line.
 //!
-//! a video's still (still.rs) is one picture too, and the last in line: it never takes a slot an emote or a
-//! badge could have had, on any line of the frame. the frame is laid out once without stills; what that
-//! leaves over is all the stills may have ([`Stills`]), the newest line's first. a line that is not given
-//! one shows just its link, no rows, nothing moves.
+//! a video's still (still.rs) is one picture too, and the last in line: the frame is laid out once without
+//! stills; what that leaves over is all the stills may have ([`Stills`]), the newest line's first. a frame
+//! with nothing left over (a lively room) gives the newest still one picture, taken from the oldest lines on the
+//! screen, which wear letters or words a line sooner. a line that is not given one shows just its link, no rows,
+//! nothing moves.
 
 /// pictures one frame may hold inside tmux 3.8 (and any tmux that has no way to say otherwise), the composer
 /// preview and the `:` list first, then the chat: under tmux's 20, with room for a picture in another pane.

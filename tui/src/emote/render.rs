@@ -1060,6 +1060,12 @@ impl EmoteStore {
         out.flush()
     }
 
+    /// tmux keeps the pictures itself: a row any frame writes is drawn again from tmux's grid at the end of the
+    /// frame, and every picture on it loses its pixels (see `cells_written`).
+    pub fn keeps_pictures(&self) -> bool {
+        self.tmux && self.native
+    }
+
     /// can an animation frame be written alone, without drawing the screen again? where every
     /// picture is a sixel or iterm2 image put after the text (see blit.rs), once a frame is drawn.
     /// kitty's pictures are cells and halfblocks a widget: only a full draw advances those.

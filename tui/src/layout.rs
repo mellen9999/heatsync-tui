@@ -42,6 +42,12 @@ impl EmoteMode<'_> {
         matches!(self, EmoteMode::Term(s) if s.picture_cap().is_some())
     }
 
+    /// does a cell written on a row with a picture wipe the picture (tmux keeping the sixel itself)? a name that
+    /// changes colour there redraws every emote and badge beside it, so the paints hold still (paintclock.rs).
+    pub(crate) fn keeps_pictures(&self) -> bool {
+        matches!(self, EmoteMode::Term(s) if s.keeps_pictures())
+    }
+
     /// did this picture fail to load (it stays what it was: a letter, or its own pictures)?
     pub(crate) fn failed(&self, key: &str) -> bool {
         match self {

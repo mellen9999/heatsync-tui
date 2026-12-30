@@ -227,13 +227,12 @@ fn a_moving_paint_on_screen_asks_for_the_next_step_and_the_one_scrolled_away_doe
 }
 
 #[test]
-fn an_unfocused_window_is_asked_for_nothing() {
+fn a_window_beside_the_one_in_front_still_asks_for_its_frames() {
+    // a terminal cannot tell a window that is visible from one that is hidden: focus gates nothing. a frame
+    // is asked for as long as a moving paint is on screen, the window in front or not
     let a = app_with(&sliding_paint());
     frame(&a, T0, "mellen");
-    crate::paintclock::set_away(true);
-    assert_eq!(crate::paintclock::next_in(), None);
-    assert!(!crate::paintclock::due());
-    crate::paintclock::set_away(false);
+    assert!(crate::paintclock::next_in().is_some());
     end(a);
 }
 
@@ -416,8 +415,7 @@ fn a_key_while_forty_names_move_costs_what_it_does_with_forty_still_ones() {
 }
 
 #[test]
-fn input_waiting_always_goes_before_an_animation_frame_and_typing_or_a_window_away_hold_all_motion()
-{
+fn input_waiting_always_goes_before_an_animation_frame_and_typing_holds_all_motion() {
     use crate::sched::{animation_frame, moving_ok};
     assert!(animation_frame(true, false));
     assert!(
@@ -428,13 +426,186 @@ fn input_waiting_always_goes_before_an_animation_frame_and_typing_or_a_window_aw
         !animation_frame(false, false),
         "nothing wanted, nothing drawn"
     );
-    assert!(moving_ok(false, false));
-    assert!(!moving_ok(true, false), "a window nobody looks at");
-    assert!(!moving_ok(false, true), "someone is typing");
+    assert!(
+        moving_ok(false),
+        "a window beside the one in front moves too"
+    );
+    assert!(!moving_ok(true), "someone is typing");
+}
+
+#[test]
+fn animation_resumes_by_itself_after_typing_and_never_stands_still_for_minutes_in_a_window_nobody_focuses(
+) {
+    // the stuck state the laptop showed: motion held for minutes. nothing but a key's own hold stops a frame,
+    // and that hold ends by the clock: five minutes of steps, a key now and then, a window never in focus
+    let mut gate = crate::sched::ChatGate::default();
+    let t0 = Instant::now();
+    let a = app_with(&sliding_paint());
+    let mut stuck = 0;
+    for k in 0..2400u64 {
+        let now = t0 + Duration::from_millis(k * STEP);
+        if k % 400 == 0 {
+            gate.note_key(now); // a key
+        }
+        let ok = crate::sched::moving_ok(gate.typing(now));
+        if k % 400 == 0 || k % 400 < (crate::sched::TYPING_HOLD.as_millis() as u64 / STEP) {
+            assert!(!ok, "step {k}: typing holds motion");
+        } else {
+            assert!(ok, "step {k}: the hold is over, motion is let go");
+        }
+        frame(&a, T0 + k * STEP, "mellen");
+        if crate::paintclock::next_in().is_none() {
+            stuck += 1;
+        }
+    }
+    assert_eq!(
+        stuck, 0,
+        "a moving paint on screen asks for its next frame at every step"
+    );
+    end(a);
 }
 
 /// cpu seconds this process has used, user and system.
 #[cfg(unix)]
+/// a chat line from the painted name with a picture on it, and the terminal that draws it: a sixel store, inside
+/// tmux that keeps the sixel itself (`tmux`), or bare.
+fn pictured(hs: &Value, tmux: bool) -> App {
+    let mut a = app_with(hs);
+    let kappa = heatsync_core::emote::Emote {
+        name: "Kappa".into(),
+        url: "u/Kappa".into(),
+        provider: "7tv".into(),
+        id: "Kappa".into(),
+        animated: false,
+        zero_width: false,
+        global: false,
+        kind: Default::default(),
+        season: None,
+        pop: 0,
+        real: None,
+    };
+    a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([kappa]).into();
+    let mut m =
+        crate::sendmark::stand_in(Platform::Twitch, "x_7", "mellen", "hello Kappa Kappa", 2);
+    m.extra.send = None;
+    m.extra.mine = false;
+    m.uid = Some(ID.into());
+    a.channels[0].record(m, 2);
+    let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
+    if tmux {
+        store = store.test_in_tmux();
+    } else {
+        store = store.test_flattening();
+    }
+    store.test_ready_sixel("u/Kappa", &[60]);
+    a.store = Some(store);
+    a
+}
+
+/// one frame of the main loop's picture path at the paint instant `ms`, the way it runs: the tier says whether the
+/// paints may move, the real draw is held, the cells it writes are told to the store, then the pictures go out
+/// after the text. returns the bytes of picture written, and the cells the frame wrote.
+fn picture_frame(
+    a: &App,
+    t: &mut ratatui::Terminal<crate::held::HeldBackend<Vec<u8>>>,
+    ms: u64,
+    follows_tier: bool,
+) -> (usize, usize) {
+    let store = a.store.as_ref().unwrap();
+    // the loop sets this before every frame; a draw that did not would be the one before this fix
+    crate::paintclock::follow_tier(follows_tier && crate::draw::emote_mode(a).keeps_pictures());
+    store.begin_frame();
+    crate::paintclock::begin_frame_at(ms);
+    let drew = t.draw(|f| crate::draw::ui(f, a)).unwrap();
+    let area = drew.area;
+    crate::paintclock::end_frame();
+    let cells = t.backend().held_cells();
+    store.cells_written(&cells);
+    t.backend_mut().release().unwrap();
+    let mut sent = Vec::new();
+    store.blit(area, &mut sent).unwrap();
+    (sent.len(), cells.len())
+}
+
+fn pictured_terminal() -> ratatui::Terminal<crate::held::HeldBackend<Vec<u8>>> {
+    ratatui::Terminal::with_options(
+        crate::held::HeldBackend::new(Vec::new()),
+        ratatui::TerminalOptions {
+            viewport: ratatui::Viewport::Fixed(ratatui::layout::Rect::new(0, 0, COLS, 24)),
+        },
+    )
+    .unwrap()
+}
+
+/// the pictures written by `steps` paint frames after the first (which writes them), and the cells those frames wrote.
+fn pictures_over_paint_frames(
+    tmux: bool,
+    follows_tier: bool,
+    hs: &Value,
+    steps: u64,
+) -> (usize, usize, usize) {
+    let a = pictured(hs, tmux);
+    let mut t = pictured_terminal();
+    let (first, _) = picture_frame(&a, &mut t, T0, follows_tier);
+    let (mut bytes, mut cells) = (0, 0);
+    for k in 1..=steps {
+        let (b, c) = picture_frame(&a, &mut t, T0 + k * STEP, follows_tier);
+        bytes += b;
+        cells += c;
+    }
+    end(a);
+    (first, bytes, cells)
+}
+
+#[test]
+fn a_paint_frame_writes_no_picture_in_a_bare_terminal_and_only_name_cells() {
+    let (first, bytes, cells) = pictures_over_paint_frames(false, true, &scene_paint(), 12);
+    assert!(first > 0, "the first frame writes the picture");
+    assert!(cells > 0, "the name's cells did change: the paint moved");
+    assert_eq!(
+        bytes, 0,
+        "no picture byte in 12 paint frames ({cells} cells written)"
+    );
+}
+
+#[test]
+fn a_paint_frame_writes_no_picture_in_tmux_that_keeps_the_sixel_either() {
+    // tmux ends a frame by drawing every row it touched again from its own grid, and the pixels of every
+    // picture on a row it touched go with it: a picture written per name cell changed is the flicker
+    let (first, bytes, _) = pictures_over_paint_frames(true, true, &scene_paint(), 12);
+    assert!(first > 0, "the first frame writes the picture");
+    assert_eq!(bytes, 0, "no picture byte in 12 paint frames");
+}
+
+#[test]
+fn the_flicker_was_tmux_drawing_the_rows_the_paint_wrote_again_and_every_picture_on_them_with_it() {
+    // what a paint frame did before the tier held it: the same frames, the tier ignored
+    let (first, bytes, cells) = pictures_over_paint_frames(true, false, &scene_paint(), 12);
+    println!("tmux, paints let move: first {first} B, then {bytes} B of picture over 12 frames ({cells} cells)");
+    assert!(
+        bytes >= 12 * first / 2,
+        "a picture written again per paint frame: {bytes} B over 12 frames"
+    );
+    // and the same frames in a bare terminal never touched a picture: the cells are the name's own
+    let (_, bare, _) = pictures_over_paint_frames(false, false, &scene_paint(), 12);
+    assert_eq!(bare, 0);
+}
+
+#[test]
+fn the_paints_hold_still_where_tmux_keeps_the_pictures_and_move_where_it_does_not() {
+    let moving = |tmux| {
+        let a = pictured(&sliding_paint(), tmux);
+        let mut t = pictured_terminal();
+        picture_frame(&a, &mut t, T0, true);
+        picture_frame(&a, &mut t, T0 + STEP, true);
+        let asked = crate::paintclock::next_in().is_some();
+        end(a);
+        asked
+    };
+    assert!(moving(false), "a bare terminal asks for the paints' frames");
+    assert!(!moving(true), "tmux keeping the sixel asks for none");
+}
+
 fn cpu_secs() -> f64 {
     let mut ts = libc::timespec {
         tv_sec: 0,

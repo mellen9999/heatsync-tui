@@ -38,12 +38,12 @@ pub fn wait_for(flip: Option<Duration>, draw_cost: Duration, tick_left: Duration
     }
 }
 
-/// may anything on the screen move right now? only in a window that is in front (a terminal that sends no
-/// focus reports is taken to be in front) and while nobody is typing: an emote or a name paint is for looking
-/// at, and a key's echo must not queue behind a frame of either. a held emote keeps the frame it shows, a held
-/// paint the step it has.
-pub fn moving_ok(away: bool, typing: bool) -> bool {
-    !away && !typing
+/// may anything on the screen move right now? while nobody is typing: a key's echo must not queue behind a frame
+/// of an emote or a name paint. a held emote keeps the frame it shows, a held paint the step it has. focus is no
+/// part of it: a terminal cannot tell a window that is visible beside the one in front from one that is hidden,
+/// and a chat on a second screen is for looking at.
+pub fn moving_ok(typing: bool) -> bool {
+    !typing
 }
 
 /// does an animation frame (an emote's flip or a paint's step, nothing else changed) get drawn now? only when

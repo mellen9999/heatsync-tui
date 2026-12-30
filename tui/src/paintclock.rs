@@ -40,14 +40,14 @@ struct Frame {
     seen: bool,
     /// the last finished frame held a moving paint.
     moving: bool,
-    /// the terminal window is known to be unfocused: nothing moves for nobody.
-    away: bool,
     /// when the last key was pressed (unix milliseconds), 0 = never.
     key: u64,
+    /// the terminal draws pictures that a written cell wipes (see [`follow_tier`]).
+    pics: bool,
 }
 
 thread_local! {
-    static FRAME: Cell<Frame> = const { Cell::new(Frame { at: 0, seen: false, moving: false, away: false, key: 0 }) };
+    static FRAME: Cell<Frame> = const { Cell::new(Frame { at: 0, seen: false, moving: false, key: 0, pics: false }) };
 }
 
 /// the person turned paint motion off (`animate_paints=off`).
@@ -65,19 +65,25 @@ pub(crate) fn set_off(on: bool) {
     OFF.with(|s| s.set(on));
 }
 
-/// paints stand still: their own switch is off, or the emotes are held still too.
+/// paints stand still: their own switch is off, the emotes are held still too, or the terminal cannot move a
+/// name without redrawing the pictures beside it (see [`follow_tier`]).
 pub(crate) fn still() -> bool {
-    off() || crate::emote::switch::still()
+    off() || crate::emote::switch::still() || FRAME.with(|f| f.get().pics)
 }
 
-/// the terminal window is known to be unfocused.
-pub(crate) fn away() -> bool {
-    FRAME.with(|f| f.get().away)
-}
-
-/// the terminal window gained or lost focus.
-pub(crate) fn set_away(away: bool) {
-    FRAME.with(|f| f.set(Frame { away, ..f.get() }));
+/// what the terminal drawing now does with a written cell, said before every frame (the client tmux shows can
+/// change between two). where tmux keeps the sixel itself, it ends a frame by drawing every row the frame wrote
+/// again from its own grid, and the outer terminal loses the pixels of every picture on those rows: a name that
+/// changes colour 8 times a second makes each emote and badge on its row flash 8 times a second. there the
+/// names stay at their rest colours. everywhere else a paint frame writes the name's own cells and nothing
+/// else (the pictures are written once, until their own cells change).
+pub(crate) fn follow_tier(pictures_wiped_by_a_written_row: bool) {
+    FRAME.with(|f| {
+        f.set(Frame {
+            pics: pictures_wiped_by_a_written_row,
+            ..f.get()
+        })
+    });
 }
 
 /// a key was pressed.
@@ -149,7 +155,7 @@ pub(crate) fn touch() {
 /// has the paints' step moved on since the last frame, with a moving paint on screen to show it.
 pub(crate) fn due() -> bool {
     let f = FRAME.with(Cell::get);
-    if !f.moving || f.away || still() {
+    if !f.moving || still() {
         return false;
     }
     let now = crate::clock::now_ms().max(0) as u64;
@@ -157,10 +163,10 @@ pub(crate) fn due() -> bool {
 }
 
 /// how long until the next frame the paints want, or `None` when none is wanted: nothing on screen moves,
-/// the paints are held still, or the window is not the one in front.
+/// or the paints are held still.
 pub(crate) fn next_in() -> Option<Duration> {
     let f = FRAME.with(Cell::get);
-    if !f.moving || f.away || still() {
+    if !f.moving || still() {
         return None;
     }
     let now = crate::clock::now_ms().max(0) as u64;
@@ -207,13 +213,10 @@ mod tests {
     }
 
     #[test]
-    fn an_unfocused_window_or_held_still_paints_ask_for_nothing_and_draw_the_rest_frame() {
+    fn held_still_paints_ask_for_nothing_and_draw_the_rest_frame() {
         begin_frame_at(5_000_000);
         touch();
         end_frame();
-        set_away(true);
-        assert_eq!(next_in(), None);
-        set_away(false);
         assert!(next_in().is_some());
         set_off(true);
         assert_eq!(next_in(), None);

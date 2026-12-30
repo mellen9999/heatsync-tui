@@ -60,7 +60,7 @@ pub(crate) fn budget(mode: EmoteMode) -> Budget {
 /// badges as letters when it has room for those; else as words. `lay` lays the line out at a size of
 /// pictures, with its video's still (the second argument) or without; `video` = the line links one.
 /// the still comes last: only a line that has all its emotes and badges can have it, and only from the
-/// pictures the frame has to spare (`stills`), so it never takes a slot from any of them.
+/// pictures the frame has to spare (`stills`), or the one slot a full frame gives the newest (see `ui`).
 fn pictured(
     budget: &mut Budget,
     stills: &mut Stills,
@@ -766,9 +766,10 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
         }
         (plan, whos, used, partial, budget)
     };
-    // a video's still takes a picture that no emote or badge may lose: where the frame's pictures are
-    // counted (tmux's own sixel) the chat is laid out once with no stills to see what it leaves, and
-    // again with that for them. every other tier has no cap: one look, every still that can be drawn.
+    // a video's still comes after every emote and badge: where the frame's pictures are counted (tmux's
+    // own sixel) the chat is laid out once with no stills to see what it leaves, and again with that for
+    // them (a full frame gives up one picture for the newest still). every other tier has no cap: one
+    // look, every still that can be drawn.
     let capped = budget.left().is_some();
     let mut stills = if stills_on && !capped {
         Stills::unlimited()
@@ -777,9 +778,20 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
     };
     let mut laid = lay_frame(budget.clone(), &mut stills);
     if stills_on && capped && stills.turned_away() > 0 {
-        if let Some(spare) = laid.4.left().filter(|&n| n > 0) {
-            laid = lay_frame(budget, &mut Stills::of(Some(spare)));
-        }
+        laid = match laid.4.left().filter(|&n| n > 0) {
+            Some(spare) => lay_frame(budget, &mut Stills::of(Some(spare))),
+            // a busy chat holds every picture the cap allows: the newest still takes ONE of them, from the
+            // oldest lines on the screen (they wear letters or words a line sooner). left to what a full
+            // frame has spare, a link in a lively room never had its still.
+            None => {
+                let mut room = budget;
+                if room.claim(1) {
+                    lay_frame(room, &mut Stills::of(Some(1)))
+                } else {
+                    laid
+                }
+            }
+        };
     }
     let (plan, whos, used, partial, _) = laid;
     // whole messages only: a page step must never skip the hidden head of the partial one
