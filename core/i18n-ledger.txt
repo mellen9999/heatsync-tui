@@ -58,6 +58,8 @@ card.ago_now	a715ef0f	1d33f616
 card.ago_y	54a644cf	886265af
 card.ago_y_mo	6c87dad1	0680a1e9
 card.follow	78aa4f34	b21d0735
+card.follow_kick	13647379	bdb47c53
+card.follow_twitch	84a54688	77390d08
 card.follow_you	3795eb75	6826067f
 card.looking_up	33081d1b	944e427b
 card.mutual	7252f187	df40cbf6
@@ -84,6 +86,7 @@ card.row_you	50b8d09c	2cec5063
 card.seen	ac9894f7	1c1eeb66
 card.seen_over	33c15a16	b6a3ecf0
 card.sub_to_you	4321665f	2c31f138
+card.subscribe_youtube	65e3240d	d82bca4a
 card.title	fb2932a4	7f9782f3
 card.type_admin	34c83614	d0302d73
 card.type_affiliate	a5b29714	73370b01
