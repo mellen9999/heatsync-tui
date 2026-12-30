@@ -198,6 +198,51 @@ fn an_at_name_nobody_has_spoken_as_wears_the_colour_twitch_has_for_them_once_it_
     crate::layout::pretend_colorterm(false);
 }
 
+fn replied(a: &mut App, to: &str) {
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "zed", "right", 1);
+    m.extra.send = None;
+    m.extra.mine = false;
+    m.uid = Some("5".into());
+    m.reply_to = Some(to.into());
+    a.channels[0].record(m, 1);
+}
+
+#[test]
+fn the_reply_row_of_a_plus_members_line_carries_their_h_after_the_name_and_a_plain_chatters_does_not(
+) {
+    let mut a = app();
+    said(&mut a, "mellen", Some(ID), "first");
+    replied(&mut a, "mellen");
+    a.paints.insert_for_test(ID, painted());
+    let months = painted().plus_months().unwrap();
+    let c = colours(&a, "↪ @mellen H");
+    assert_eq!(
+        c.last().copied(),
+        crate::palette::plus_mark(months).fg,
+        "{c:?}"
+    );
+    // someone with no plus has no mark after the name
+    let mut b = app();
+    said(&mut b, "mellen", Some(ID), "first");
+    replied(&mut b, "mellen");
+    let mut plain = painted();
+    plain.plus = None;
+    b.paints.insert_for_test(ID, plain);
+    let rows: Vec<String> = {
+        let buf = screen(&b);
+        (0..24)
+            .map(|y| {
+                (0..COLS)
+                    .map(|x| buf[(x, y)].symbol().to_string())
+                    .collect()
+            })
+            .collect()
+    };
+    let at = rows.iter().find(|r| r.contains("↪ @mellen")).unwrap();
+    assert!(!at.contains("↪ @mellen H"), "{at:?}");
+    crate::layout::pretend_colorterm(false);
+}
+
 #[test]
 fn a_line_you_just_sent_wears_your_paint_before_its_echo_lands() {
     let mut a = app();

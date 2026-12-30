@@ -357,6 +357,9 @@ pub(crate) struct Look<'a> {
     pub(crate) leg: Option<LegNo<'a>>,
     /// `emoji_size=1x`: a line's emoji on the console stay one row tall, not the emotes' height.
     pub(crate) emoji_small: bool,
+    /// the whole months the person this line answers has been a heatsync plus member (None = not one, or not
+    /// heard here): their `H` stands after the name on the reply row, as the other apps draw it.
+    pub(crate) reply_plus: Option<u32>,
 }
 
 /// (platform of the line, the room it was said in) → the channel's number among that platform's in the tab.
@@ -1569,14 +1572,33 @@ fn layout_rows(
     // a reply shows what it answers on a dim row above, cut to the pane.
     if let Some(r) = &m.reply_to {
         // the arrow stands in a cell of its own: a terminal font that draws `↪` wider than its cell drew it over the `@`
-        let ctx = if m.extra.reply_text.is_empty() {
-            format!("↪ @{r}")
+        let head = format!("↪ @{r}");
+        let tail = if m.extra.reply_text.is_empty() {
+            String::new()
         } else {
-            format!("↪ @{r}: {}", m.extra.reply_text)
+            format!(": {}", m.extra.reply_text)
         };
+        // a plus member's `H` stands after the name (a pane too narrow to hold it draws the row without)
+        let with_h = look
+            .reply_plus
+            .map(|months| (months, format!("{head} H")))
+            .and_then(|(months, lead)| {
+                fit(format!("{lead}{tail}"), maxw)
+                    .strip_prefix(&lead)
+                    .map(|rest| (months, rest.to_string()))
+            });
         // on a fill the words are white, and the name keeps its colour and paint on a black cutout (the red for-you
         // row and an event), as the other apps draw it
-        let spans = reply_spans(fit(ctx, maxw), m.platform, look, cut);
+        let spans = match with_h {
+            Some((months, rest)) => {
+                let mut v = reply_spans(head, m.platform, look, cut);
+                v.push(Span::styled(" ", palette::DIM_TAG));
+                v.push(crate::plusmark::text(months));
+                v.extend(reply_spans(rest, m.platform, look, cut));
+                v
+            }
+            None => reply_spans(fit(format!("{head}{tail}"), maxw), m.platform, look, cut),
+        };
         // the console draws an emoji of it as a picture, as the line's own body does
         let plan = match mode {
             EmoteMode::Fb(fb) if spans.iter().any(|s| heatsync_core::emoji::any(&s.content)) => {
@@ -3718,6 +3740,7 @@ mod big_tests {
         tagged: None,
         tag_paint: None,
         emoji_small: false,
+        reply_plus: None,
     };
 
     fn plan(m: &Message, s: &EmoteStore, maxw: u16, look: &Look) -> Vec<RowPlan> {

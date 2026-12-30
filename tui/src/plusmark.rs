@@ -24,7 +24,7 @@ pub(crate) fn url(months: u32) -> String {
 }
 
 /// the text mark: an `H` (heatsync's own letter) in the step's colour.
-fn text(months: u32) -> Span<'static> {
+pub(crate) fn text(months: u32) -> Span<'static> {
     Span::styled("H", crate::palette::plus_mark(months))
 }
 
