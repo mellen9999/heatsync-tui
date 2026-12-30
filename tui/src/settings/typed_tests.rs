@@ -38,7 +38,10 @@ fn a_typed_set_changes_the_setting_says_so_and_saves_it() {
     assert!(a.zebra);
     let said = trf(
         "input.status_switch",
-        &[("what", "zebra"), ("state", tr("input.state_on"))],
+        &[
+            ("what", tr("settings.l_zebra")),
+            ("state", tr("input.state_on")),
+        ],
     );
     assert_eq!(a.status.as_deref(), Some(said.as_str()));
     assert!(a.line.text().is_empty(), "the command left the box");

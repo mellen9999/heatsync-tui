@@ -147,7 +147,7 @@ fn a_toggle_flips_the_running_app_and_writes_the_file() {
     assert!(a.zebra, "applied at once");
     assert_eq!(
         a.status.as_deref(),
-        Some("zebra: on"),
+        Some("zebra striping: on"),
         "the footer says what happened"
     );
     assert!(file_in(&dir).contains("zebra=on\n"), "{}", file_in(&dir));
@@ -364,10 +364,10 @@ fn a_bad_value_in_the_file_shows_the_default_and_says_so() {
         ]
     );
     press(&mut a, KeyCode::Char('s'));
-    let rows_on_screen = screen(&a, 100, 60);
+    let rows_on_screen = screen(&a, 100, 200);
     let zebra = rows_on_screen
         .iter()
-        .find(|l| l.contains("zebra"))
+        .find(|l| l.contains("zebra striping"))
         .expect("the row draws");
     assert!(zebra.contains("off"), "the default shows: {zebra}");
     assert!(zebra.contains('!'), "and the row is marked: {zebra}");
@@ -380,7 +380,7 @@ fn a_bad_value_in_the_file_shows_the_default_and_says_so() {
     // the good line is not marked
     let bots = rows_on_screen
         .iter()
-        .find(|l| l.contains("hide_bots"))
+        .find(|l| l.contains("hide bots"))
         .unwrap();
     assert!(!bots.contains('!'), "{bots}");
     // fixing it by hand clears the mark
@@ -718,7 +718,7 @@ fn the_longest_clock_word_keeps_every_description_in_line() {
     let mut a = app();
     rows::apply(&mut a, "clock", "12h+seconds");
     press(&mut a, KeyCode::Char('s'));
-    let all = screen(&a, 120, 90);
+    let all = screen(&a, 200, 90);
     let at = |name: &str, desc: &str| {
         let l = all.iter().find(|l| l.contains(name)).expect(name);
         l.find(tr(desc)).unwrap_or_else(|| panic!("{name}: {l}"))
@@ -726,7 +726,7 @@ fn the_longest_clock_word_keeps_every_description_in_line() {
     assert!(all.iter().any(|l| l.contains("12h+seconds")));
     assert_eq!(
         at("timestamps", "settings.d_clock"),
-        at("zebra", "settings.d_zebra")
+        at("zebra striping", "settings.d_zebra")
     );
 }
 
@@ -842,9 +842,57 @@ fn every_row_has_words_a_description_and_a_known_section() {
     // rows of one section sit together, sections in order
     let order: Vec<usize> = rows::ROWS.iter().map(|r| r.section).collect();
     assert!(order.windows(2).all(|w| w[0] <= w[1]));
-    for s in rows::SECTIONS {
-        assert!(!tr(s).is_empty());
+    for (page, name) in rows::SECTIONS {
+        assert!(!tr(page).is_empty() && !tr(name).is_empty());
     }
+}
+
+#[test]
+fn every_row_is_named_in_the_words_the_other_apps_use() {
+    let said = |key: &str| tr(rows::ROWS.iter().find(|r| r.key == key).unwrap().label);
+    assert_eq!(said("show_nsfw"), "show nsfw");
+    assert_eq!(said("hide_cmds"), "hide !commands");
+    assert_eq!(said("mention_title"), "flash when away");
+    assert_eq!(said("mention_notify"), "desktop notifications");
+    assert_eq!(said("tab_pos"), "tab position");
+    assert_eq!(said("clock"), "timestamps");
+    assert_eq!(said("event_sub"), "gift subs");
+    assert_eq!(said("event_redeem"), "channel point redeems");
+    assert_eq!(said("readable"), "fix dim usernames");
+    assert_eq!(said("lang"), "language");
+    // no two rows share a name, and none is empty
+    let mut seen = std::collections::HashSet::new();
+    for r in rows::ROWS {
+        assert!(!tr(r.label).is_empty(), "{} has no name", r.key);
+        assert!(
+            seen.insert(tr(r.label)),
+            "{} is named like another row",
+            r.key
+        );
+    }
+}
+
+#[test]
+fn the_screen_groups_rows_under_page_and_section_like_the_desktop_app() {
+    let mut a = app();
+    press(&mut a, KeyCode::Char('s'));
+    let text = screen(&a, 120, 60).join("\n");
+    assert!(text.contains("display \u{b7} theme"));
+    assert!(text.contains("display \u{b7} chat messages"));
+    // a row shows its name, not its config word
+    assert!(text.contains("timestamps"));
+    assert!(text.contains("first-message glow"));
+    assert!(!text.contains("big_emote_lines"));
+}
+
+#[test]
+fn the_filter_finds_a_row_by_the_name_it_shows_and_by_its_config_word() {
+    assert_eq!(visible("nsfw").len(), 1);
+    assert_eq!(visible("nsfw")[0].key, "show_nsfw");
+    assert_eq!(visible("flash when away")[0].key, "mention_title");
+    assert_eq!(visible("mention_title")[0].key, "mention_title");
+    assert_eq!(visible("gift subs")[0].key, "event_sub");
+    assert!(visible("event_sub").iter().any(|r| r.key == "event_sub"));
 }
 
 #[test]
@@ -864,7 +912,7 @@ fn slash_filters_by_name_enter_keeps_it_and_esc_clears_it() {
     assert!(!a.settings.typing);
     assert_eq!(on(&a), "hide_bots");
     press(&mut a, KeyCode::Char('j'));
-    assert_eq!(on(&a), "hide_cmds");
+    assert_eq!(on(&a), "hide_anon_posts");
     // esc clears the filter first, a second esc closes
     press(&mut a, KeyCode::Esc);
     assert_eq!(a.mode, InputMode::Settings);
@@ -889,9 +937,9 @@ fn a_synced_value_is_marked_and_a_local_change_is_marked_local() {
     assert!(a.zebra);
     press(&mut a, KeyCode::Char('s'));
     let line = |a: &App| {
-        screen(a, 100, 30)
+        screen(a, 100, 200)
             .into_iter()
-            .find(|l| l.contains("zebra"))
+            .find(|l| l.contains("zebra striping"))
             .unwrap()
     };
     assert!(line(&a).contains("(synced)"), "{}", line(&a));
@@ -909,9 +957,9 @@ fn a_synced_value_is_marked_and_a_local_change_is_marked_local() {
     press(&mut a, KeyCode::Enter);
     assert!(line(&a).contains("(synced)"));
     // a key the account does not carry never wears a mark
-    let stamps = screen(&a, 100, 30)
+    let stamps = screen(&a, 100, 200)
         .into_iter()
-        .find(|l| l.contains("emote_search"))
+        .find(|l| l.contains(tr("settings.l_emote_search")))
         .unwrap();
     assert!(!stamps.contains('('), "{stamps}");
 }
@@ -959,12 +1007,12 @@ fn it_draws_at_80x24_with_every_row_reachable_and_the_selection_in_view() {
     for r in rows::ROWS {
         go_to(&mut a, r.key);
         let s = screen(&a, 80, 24);
-        let name = rows::shown_name(r.key);
+        let name = tr(r.label);
         assert!(s.iter().any(|l| l.contains(name)), "{name} off screen");
     }
     assert!(screen(&a, 80, 24)
         .iter()
-        .any(|l| l.contains("update_check")));
+        .any(|l| l.contains(tr("settings.l_update_check"))));
     // the selected row is the one in reverse video
     let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
     t.draw(|f| crate::draw::ui(f, &a)).unwrap();
@@ -979,7 +1027,7 @@ fn it_draws_at_80x24_with_every_row_reachable_and_the_selection_in_view() {
         .collect();
     assert_eq!(reversed.len(), 1, "one reversed row: {reversed:?}");
     let row: String = (0..80).map(|x| b[(x, reversed[0])].symbol()).collect();
-    assert!(row.contains("update_check"), "{row}");
+    assert!(row.contains(tr("settings.l_update_check")), "{row}");
 }
 
 #[test]
@@ -1006,7 +1054,10 @@ fn it_draws_at_every_size_and_scrolls_back_up_without_jumping() {
     go_to(&mut a, "mouse");
     for (w, h) in [(80, 24), (80, 10), (60, 8), (80, 24)] {
         let s = screen(&a, w, h);
-        assert!(s.iter().any(|l| l.contains("mouse")), "{w}x{h}: {s:?}");
+        assert!(
+            s.iter().any(|l| l.contains(tr("settings.l_mouse"))),
+            "{w}x{h}: {s:?}"
+        );
     }
     // moving up from the bottom of a long list does not move the list until the cursor reaches its top
     press(&mut a, KeyCode::Char('G'));
@@ -1387,12 +1438,12 @@ fn signed_out_a_toggle_stays_local_and_says_only_what_it_set() {
     go_to(&mut a, "zebra");
     press(&mut a, KeyCode::Enter);
     assert!(a.zebra);
-    assert_eq!(a.status.as_deref(), Some("zebra: on"));
+    assert_eq!(a.status.as_deref(), Some("zebra striping: on"));
     std::thread::sleep(std::time::Duration::from_millis(50));
     crate::mutesync::drain(&mut a);
     assert_eq!(
         a.status.as_deref(),
-        Some("zebra: on"),
+        Some("zebra striping: on"),
         "no error, no account word"
     );
     assert!(file_in(&dir).contains("zebra=on\n"));

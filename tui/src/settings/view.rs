@@ -73,12 +73,14 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
     let reset = super::reset_rows(&st.filter);
     let cursor = st.cursor.min((vis.len() + reset).saturating_sub(1));
     let reset_name = tr("draw.h_reset");
+    // the longest name, but never more than half the screen: a long translation is cut, not the value after it
     let name_w = rows::ROWS
         .iter()
-        .map(|r| rows::shown_name(r.key).width())
+        .map(|r| tr(r.label).width())
         .chain([reset_name.width()])
         .max()
-        .unwrap_or(0);
+        .unwrap_or(0)
+        .min((w / 2).max(12));
     // wide enough for the longest word any row holds (`12h+seconds`), so the descriptions line up
     let value_w = rows::ROWS
         .iter()
@@ -111,8 +113,9 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
         let first = r.section != section;
         if first {
             section = r.section;
+            let (page, name) = SECTIONS[section];
             body.push(Line::from(Span::styled(
-                format!(" {}", tr(SECTIONS[section])),
+                format!(" {} \u{b7} {}", tr(page), tr(name)),
                 palette::HEAD,
             )));
         }
@@ -127,7 +130,7 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
             Mark::None if st.bad.iter().any(|(k, _)| *k == r.key) => "!",
             Mark::None => "",
         };
-        let name = pad(rows::shown_name(r.key), name_w);
+        let name = pad(&crate::picker::clip(tr(r.label), name_w), name_w);
         let value = pad(shown(&word), value_w);
         let desc = crate::picker::clip(tr(r.desc), w.saturating_sub(desc_at));
         if i == cursor {

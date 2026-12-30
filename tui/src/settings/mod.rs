@@ -40,12 +40,18 @@ pub(crate) struct State {
     reset_ask: bool,
 }
 
-/// the rows whose name holds `filter` (case-insensitive), in screen order.
+/// the rows whose name holds `filter` (case-insensitive), in screen order. a row answers to the words the
+/// screen shows, to its config key and to the word `/set` takes.
 fn visible(filter: &str) -> Vec<&'static Row> {
     let q = filter.trim().to_lowercase();
     rows::ROWS
         .iter()
-        .filter(|r| q.is_empty() || r.key.contains(&q) || rows::shown_name(r.key).contains(&q))
+        .filter(|r| {
+            q.is_empty()
+                || r.key.contains(&q)
+                || rows::shown_name(r.key).contains(&q)
+                || tr(r.label).to_lowercase().contains(&q)
+        })
         .collect()
 }
 
@@ -171,7 +177,7 @@ fn put(app: &mut App, row: &'static Row, next: &'static str) {
     };
     app.status = Some(trf(
         "input.status_switch",
-        &[("what", rows::shown_name(row.key)), ("state", state)],
+        &[("what", tr(row.label)), ("state", state)],
     ));
     if row.key == "mention_notify" && next == "on" && app.alerts.tmux_hint_due() {
         app.status = Some(tr("input.status_notify_tmux").into());
