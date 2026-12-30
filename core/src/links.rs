@@ -344,7 +344,7 @@ fn tweet(t: &str, i: usize) -> Hit {
 // BARE_HOST_RE: `heatsync.org` with no path, tld on the curated list. emails, run-on prose and files stay text
 fn bare(t: &str, i: usize) -> Hit {
     let b = t.as_bytes();
-    if !before(b, i, b".@/-") || !b[i].is_ascii_alphanumeric() {
+    if !before(b, i, b".@/#-") || !b[i].is_ascii_alphanumeric() {
         return None;
     }
     let mut dots = Vec::new();
@@ -401,7 +401,7 @@ fn sep(b: &[u8], p: usize) -> Option<usize> {
 // look like a tld, else the run is eaten but not linked ("3 dot 5")
 fn defang(t: &str, i: usize) -> Hit {
     let b = t.as_bytes();
-    if !before(b, i, b".-") {
+    if !before(b, i, b".#-") {
         return None;
     }
     let mut p = i;
@@ -716,5 +716,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    // a `#fragment` is part of the address: a link ending in one, a `/#/` route, a dash or a dot after the
+    // tag's word, all stay one whole link; a tag with a host-shaped tail is a tag, not a link that eats its hash
+    #[test]
+    fn a_fragment_stays_inside_its_link_and_a_tag_with_a_host_tail_is_no_link() {
+        for u in [
+            "https://metr.org/blog/2026-12-01-some-post/#executive-summary",
+            "https://app.example.org/#/room/ab-cd.ef",
+            "https://example.org/a#sec-two.three",
+            "metr.org/blog/x#executive-summary",
+        ] {
+            let body = format!("read {u} and #real ok");
+            let got = find(&body);
+            assert_eq!(got.len(), 1, "{u}");
+            assert_eq!(&body[got[0].range.clone()], u);
+        }
+        assert!(find("#rust.dev").is_empty());
+        assert!(find("see #rust (dot) com").is_empty());
+        assert_eq!(find("see rust.dev").len(), 1);
     }
 }

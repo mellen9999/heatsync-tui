@@ -3548,6 +3548,90 @@ mod wrap_tests {
         assert_ne!(of("ranked").fg, Some(Color::Magenta));
     }
 
+    // the metr.org shape cut on the phone site: a link ending in a #fragment whose first word is followed by a dash
+    // (or a `/#/` route, or a dot) is one whole link; a real #tag beside it is still magenta
+    const FRAGMENT_LINKS: [&str; 3] = [
+        "https://metr.org/blog/2026-12-01-some-post/#executive-summary",
+        "https://app.example.org/#/room/ab-cd.ef",
+        "https://example.org/a#sec-two.three",
+    ];
+
+    fn whole_link_and_tags(rows: &[RowPlan], url: &str) {
+        let sp: Vec<&Span> = rows.iter().flat_map(|r| r.line.spans.iter()).collect();
+        let link: String = sp
+            .iter()
+            .filter(|s| s.style.add_modifier.contains(Modifier::UNDERLINED))
+            .map(|s| s.content.as_ref())
+            .collect();
+        assert_eq!(link, url);
+        let magenta: Vec<&str> = sp
+            .iter()
+            .filter(|s| s.style.fg == Some(Color::Magenta))
+            .map(|s| s.content.trim())
+            .collect();
+        assert_eq!(magenta, ["#real"], "{url}");
+    }
+
+    #[test]
+    fn a_link_with_a_fragment_is_one_whole_link_in_a_line_a_title_and_a_whisper() {
+        use heatsync_core::{Note, NoteKind, Tag, TagKind};
+        let set = EmoteSet::new();
+        for url in FRAGMENT_LINKS {
+            let rows = layout_message(
+                &msg(&format!("read {url} and #real ok")),
+                &set,
+                EmoteMode::Text,
+                200,
+                &Look::default(),
+            );
+            whole_link_and_tags(&rows, url);
+            // a go-live title
+            let mut m = msg("");
+            m.user = "c_7".into();
+            m.text = format!("new post {url} #real");
+            m.note = Some(Note {
+                kind: NoteKind::Live,
+                what: "went live — Doom".into(),
+            });
+            whole_link_and_tags(
+                &layout_message(&m, &set, EmoteMode::Text, 200, &Look::default()),
+                url,
+            );
+            // a whisper
+            let mut m = msg(&format!("psst {url} #real"));
+            m.tags.push(Tag {
+                text: "[whisper \u{25BA} bob]".into(),
+                kind: TagKind::Whisper,
+            });
+            whole_link_and_tags(
+                &layout_message(&m, &set, EmoteMode::Text, 200, &Look::default()),
+                url,
+            );
+        }
+    }
+
+    #[test]
+    fn a_tag_ends_at_the_sites_word_edge_and_a_host_shaped_tail_is_no_link() {
+        let set = EmoteSet::new();
+        let rows = layout_message(
+            &msg("#executive-summary #rust.dev"),
+            &set,
+            EmoteMode::Text,
+            200,
+            &Look::default(),
+        );
+        let sp = &rows[0].line.spans;
+        let magenta: Vec<&str> = sp
+            .iter()
+            .filter(|s| s.style.fg == Some(Color::Magenta))
+            .map(|s| s.content.trim())
+            .collect();
+        assert_eq!(magenta, ["#executive", "#rust"]);
+        assert!(sp
+            .iter()
+            .all(|s| !s.style.add_modifier.contains(Modifier::UNDERLINED)));
+    }
+
     #[test]
     fn a_chat_is_exploding_row_leads_with_a_plain_yellow_volcano_and_a_console_keeps_its_plain_mark(
     ) {
