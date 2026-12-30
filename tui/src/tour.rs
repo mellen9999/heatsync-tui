@@ -411,8 +411,9 @@ mod tests {
             for k in ["tour.c1", "tour.c2", "tour.c3"] {
                 assert!(by.contains_key(k), "{code}: {k}");
             }
-            for k in ["tour.c4", "tour.c5", "tour.c6"] {
-                assert!(!by.contains_key(k), "{code}: {k} is retired");
+            for n in 4..=6 {
+                let k = format!("tour.c{n}");
+                assert!(!by.contains_key(k.as_str()), "{code}: {k} is retired");
             }
         }
     }

@@ -368,6 +368,7 @@ feedview.import_none	4f4dc1b2	022cc265
 feedview.mentioned_none	cb184f57	08695f19
 feedview.mine_none	a30f492f	712d43c2
 feedview.no_follows	24866884	f9d032d9
+feedview.no_follows_out	6a2f9e45	3ffaeaa1
 feedview.no_profile	f2184170	181ec89d
 feedview.search_failed	9ad0c064	75faf487
 feedview.search_none	7367109b	6670eb07
@@ -1510,12 +1511,9 @@ tags.unfollowed	0d46a01f	16a65168
 tags.unknown	7c5d648e	a184f186
 tmux.focus_hint	be9274ea	5d533857
 tmux.palette_hint	44544b01	ac8cafd2
-tour.c1	bf1f5d57	f1a0bd35
-tour.c2	fec36cb7	1a281c97
-tour.c3	77f84cbc	33fa5aac
-tour.c4	3ec0ab1e	8cebaed1
-tour.c5	35889c72	036ef506
-tour.c6	0e8a1739	3d15cb7f
+tour.c1	9f9359de	c46dc349
+tour.c2	2f2a4242	50c44fba
+tour.c3	c48838a4	6deedd36
 tour.hint	2ee22821	d21be212
 tour.hint_last	66b6af28	9475deee
 tour.title	27e17df3	9f4b5140
