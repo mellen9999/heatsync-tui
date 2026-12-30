@@ -164,6 +164,9 @@ fn composite_fetched(fetched: Vec<(Layer, Vec<u8>)>) -> Option<Vec<(RgbaImage, u
     let mut layers: Vec<decode::Decoded> = Vec::new();
     for (spec, bytes) in fetched {
         let mut layer = decode::decode(&bytes).ok()?;
+        for f in &mut layer.frames {
+            super::plate::behind(&spec.url, &mut f.img);
+        }
         // each layer carries its own effects — applied BEFORE compositing, so
         // `Kappa RainTime ffzX` flips the overlay and leaves the base alone.
         // geometry on an overlay is undone by the resize onto the base canvas.
@@ -265,21 +268,7 @@ fn compose_run(
     wrap: SixelWrap,
 ) -> Option<Built> {
     let (cw, ch) = picker.font_size();
-    let slot = width_cells_in(1.0, cw, ch, BADGE_H);
-    let mut tiles = Vec::with_capacity(fetched.len());
-    for (spec, bytes) in &fetched {
-        let img = decode::decode(bytes).ok()?.frames.into_iter().next()?.img;
-        let cells = if super::logo::bytes(&spec.url).is_some() {
-            let (w, h) = img.dimensions();
-            if w == 0 || h == 0 {
-                return None;
-            }
-            super::logo::cells_for(w as f32 / h as f32, cw, ch)
-        } else {
-            slot
-        };
-        tiles.push((img, cells));
-    }
+    let tiles = run_tiles(&fetched, cw, ch)?;
     let cell_w = u32::from(cw.max(1));
     let strip = side_by_side(&tiles, cell_w, u32::from(ch.max(1)), cut);
     let w_cells = tiles
@@ -293,6 +282,28 @@ fn compose_run(
         cut,
         wrap,
     )
+}
+
+/// a run's pictures, each decoded to its first frame (a channel's own mod and vip art on its tile, see `plate`) with
+/// the cells its slot takes: a logo its own width, a badge a square slot. a picture that does not decode fails the run.
+fn run_tiles(fetched: &[(Layer, Vec<u8>)], cw: u16, ch: u16) -> Option<Vec<(RgbaImage, u16)>> {
+    let slot = width_cells_in(1.0, cw, ch, BADGE_H);
+    let mut tiles = Vec::with_capacity(fetched.len());
+    for (spec, bytes) in fetched {
+        let mut img = decode::decode(bytes).ok()?.frames.into_iter().next()?.img;
+        let cells = if super::logo::bytes(&spec.url).is_some() {
+            let (w, h) = img.dimensions();
+            if w == 0 || h == 0 {
+                return None;
+            }
+            super::logo::cells_for(w as f32 / h as f32, cw, ch)
+        } else {
+            super::plate::behind(&spec.url, &mut img);
+            slot
+        };
+        tiles.push((img, cells));
+    }
+    Some(tiles)
 }
 
 /// a video's still (see `stillkey`): its picture fitted into exactly the `cols` x `rows` cells the layout
@@ -504,6 +515,65 @@ mod tests {
         bad[1].1 = b"not a picture".to_vec();
         let picker = super::super::render::test_picker();
         assert!(compose_run(&picker, bad, true, SixelWrap::Bare).is_none());
+    }
+
+    const FFZ_MOD: &str = "https://cdn.frankerfacez.com/room-badge/mod/id/62300805/v/34d671b9/2";
+
+    /// a glyph on transparency, as ffz serves a channel's mod art: one white dot, the rest clear.
+    fn glyph() -> Vec<u8> {
+        let mut img = RgbaImage::from_pixel(36, 36, Rgba([0, 0, 0, 0]));
+        img.put_pixel(18, 18, Rgba([255, 255, 255, 255]));
+        png(&img)
+    }
+
+    /// a channel's own mod badge sits on twitch's mod green wherever its art is clear: alone (kitty, sixel, the
+    /// framebuffer all build from this), and as a tile of a tmux run.
+    #[test]
+    fn a_channels_mod_badge_is_drawn_on_the_mod_green_square() {
+        let green = Rgba([0x00, 0xad, 0x03, 255]);
+        let layers = heatsync_core::emote::split_key(FFZ_MOD);
+        let frames =
+            composite_fetched(layers.into_iter().zip([glyph()]).collect()).expect("a badge");
+        let img = &frames[0].0;
+        assert_eq!(img.dimensions(), (36, 36), "the badge's own size");
+        for (x, y) in [(0, 0), (35, 0), (0, 35), (35, 35), (5, 20)] {
+            assert_eq!(
+                *img.get_pixel(x, y),
+                green,
+                "clear at {x},{y} shows the green"
+            );
+        }
+        assert_eq!(
+            *img.get_pixel(18, 18),
+            Rgba([255, 255, 255, 255]),
+            "the art on top"
+        );
+
+        let run = vec![
+            (
+                heatsync_core::emote::split_key("u/other").remove(0),
+                glyph(),
+            ),
+            (heatsync_core::emote::split_key(FFZ_MOD).remove(0), glyph()),
+        ];
+        let tiles = run_tiles(&run, 8, 16).expect("a run");
+        let strip = side_by_side(&tiles, 8, 16, true);
+        let slot = u32::from(tiles[0].1) * 8;
+        assert_eq!(
+            *strip.get_pixel(1, 1),
+            Rgba([0, 0, 0, 0]),
+            "another badge stays clear"
+        );
+        assert_eq!(
+            *strip.get_pixel(slot + 1, 1),
+            green,
+            "the mod badge's slot is the green square"
+        );
+        assert_eq!(
+            *strip.get_pixel(slot + slot - 2, 14),
+            green,
+            "to its far corner"
+        );
     }
 
     /// a platform's logo at the front of a run keeps its own width, not a badge's square: the run is the logo's

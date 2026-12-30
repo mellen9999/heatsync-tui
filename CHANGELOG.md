@@ -21,6 +21,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - the line you just sent wears your paint at once; a tag or an `@name` someone spoke as wears their colour and paint; a plus member's `H` stands after their name on the reply row
 - a reply's context row reads `↪ @name`; the time on a striped row is the lighter gray; a go-live title's `#tags` sit on the black cutout; chat is exploding is a plain yellow volcano line
 - a streamer's own ffz mod and vip badge art stands in for twitch's; a line from another room wears its own room's badge pictures
+- a streamer's own mod badge sits on the mod green square, and their vip badge on black, as on twitch and in the extension, in every picture tier and inside tmux
 - tab on a channel emote draws the picture, not a square: the open room's emotes are built at idle with the globals
 - a file that flips every 20ms is drawn every 20ms
 - a went-live title draws its emotes at chat size: the streamer's own room and the globals, never the open tab's

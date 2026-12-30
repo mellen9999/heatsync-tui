@@ -93,7 +93,7 @@ struct Role {
 /// the only hosts a badge picture is fetched from: twitch's own, and ours.
 const TWITCH_CDN: &str = "https://static-cdn.jtvnw.net/";
 /// a streamer's own mod and vip art (ffz), the one other place a room badge may come from.
-const FFZ_ROOM_CDN: &str = "https://cdn.frankerfacez.com/room-badge/";
+pub(crate) const FFZ_ROOM_CDN: &str = "https://cdn.frankerfacez.com/room-badge/";
 
 /// one room's badge pictures, by what picks them.
 #[derive(Default, Debug, PartialEq)]

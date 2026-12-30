@@ -41,6 +41,7 @@ pub mod hsmark;
 pub mod kittycells;
 pub(crate) mod logo;
 mod pixels;
+mod plate;
 pub mod render;
 pub mod retry;
 pub(crate) mod stillkey;
