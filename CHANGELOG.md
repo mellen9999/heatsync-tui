@@ -2,6 +2,43 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.28 - 2026-12-30
+
+### logins and settings
+
+- nothing about a login changes: a login made before this keeps working and is never signed out, and no saved file is rewritten or moved. a settings file from before reads the same; the one retired row, `inline_dm`, is ignored where it stands (a whisper or dm is always a row now)
+- the settings screen runs page by page like the extension, language under system, gift subs and channel point redeems named as everywhere else
+- `animate_paints` switches name paint motion off, as in the extension
+
+### chat
+
+- twitch, kick and youtube draw as their own logos in place of `[T]` `[K]` `[Y]` where the terminal draws pictures, a send to several chats wears each chat's logo, and `[H]` is gone. youtube's icon shows only on a line with a valid video, and a click on it opens the video
+- a click on a send chip sends to that channel alone; ctrl or shift + click adds or takes one out (mouse on)
+- heatsync name paints move and sit on their scene (gradient slide, hue, breath, glint, sparkle, ripple, flicker, neon, type, glitch, the backdrop's twinkling weather), 8 frames a second only while a moving paint is on screen and the window is in front, keys always first
+- a live line lands at the bottom in arrival order whatever time its platform stamped it, in a merged twitch and kick tab too. a youtube poll comes out a line at a time at the gaps youtube stamped
+- a `/me` line has no colon after the name, live, as you send it and from the scrollback
+- the line you just sent wears your paint at once; a tag or an `@name` someone spoke as wears their colour and paint; a plus member's `H` stands after their name on the reply row
+- a reply's context row reads `↪ @name`; the time on a striped row is the lighter gray; a go-live title's `#tags` sit on the black cutout; chat is exploding is a plain yellow volcano line
+- a streamer's own ffz mod and vip badge art stands in for twitch's; a line from another room wears its own room's badge pictures
+- tab on a channel emote draws the picture, not a square: the open room's emotes are built at idle with the globals
+- a file that flips every 20ms is drawn every 20ms
+- under tmux's sixel cap emotes take the pictures first and badge pictures go to the newest four lines; a youtube link in a lively room or a history line still gets its still
+- a room with no emotes is an answer, not "can't reach heatsync, retrying"; a signed-out kick or youtube room says read-only
+- the type-a-message card of the tour says how to start sending (`q`, then `heatsync-tui login twitch`, no account), in all 34 languages
+
+### follows and rows
+
+- paste a `/kickfollows` line to add those kick channels to the follow list kept on this machine: never sent to a room, never removes a follow
+- a channel you follow by name only (twitch or kick, no heatsync account) gets went-live and switched-to rows in every mode, and `/follow` on a name heatsync does not know keeps it by name; `/unfollow` takes it off. the list starts empty, is kept on this machine and a login never takes it off
+- a twitch login reads twitch's live list every 30s, not 90s, and a category set before a channel goes live comes as a switched-to row, ahead of the go-live
+- one stream start is one row: a go-live another platform tells inside ten minutes adds its mark to the row already drawn
+- a switch to the game a channel was already on is no row; two go-lives of one read come in the order the streams started
+- a followed streamer's row wears twitch's own chat colour and badges
+
+### kick
+
+- a followers-only refusal says how long to have followed (`followers-only mode: you need to have followed for 6 minutes`); no minimum known keeps the follow-the-channel words
+
 ## 0.20.27 - 2026-12-29
 
 ### login
