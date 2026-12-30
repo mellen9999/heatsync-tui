@@ -722,6 +722,10 @@ keys.user_log	370d9616	69ba41ff
 keys.visual	2053696a	bac9a06e
 keys.watch	c0ae1a3d	e7c94529
 keys.whispersread	4a52f7a8	f1ac7887
+kickfollows.done	f8baa0db	c414dedc
+kickfollows.done_missed	03c98191	1edbb361
+kickfollows.looking	6e84e864	a04f473a
+kickfollows.none	da067fc7	c81daeff
 lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74
@@ -1249,6 +1253,7 @@ slash.d_hidedupes	c2fc8845	92e47ab5
 slash.d_holiday	fc3cb648	d4247c67
 slash.d_importsettings	403fa36a	1311f9a9
 slash.d_join	9d0165de	6724ec63
+slash.d_kickfollows	95c17c57	2f392e44
 slash.d_layout	e7ca9703	2e9e30da
 slash.d_lclear	d52eea83	2b1e2674
 slash.d_me	9a7a946f	ac752e5b

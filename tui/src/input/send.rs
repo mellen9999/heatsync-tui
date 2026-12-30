@@ -99,6 +99,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::follow::by_name(app, &who, true);
             return Flow::Continue;
         }
+        slash::Cmd::KickFollows(names) => {
+            // the names stay out of the saved history
+            app.line.accept_private();
+            crate::kickfollows::run(app, names);
+            return Flow::Continue;
+        }
         slash::Cmd::Unfollow(who) => {
             app.line.accept();
             crate::follow::by_name(app, &who, false);

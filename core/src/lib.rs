@@ -46,6 +46,7 @@ pub mod intern;
 pub mod iso;
 pub mod joinrow;
 pub mod key;
+pub mod kickfollows;
 pub mod kickleg;
 pub mod kickwhy;
 pub mod law;

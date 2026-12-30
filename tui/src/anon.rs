@@ -59,6 +59,20 @@ impl Anon {
         }
     }
 
+    /// who a kick channel is on heatsync, for a follow kept on this machine: `GET /api/profile/<name>?platform=kick`
+    /// (public, the read a card makes). Ok(Some) = the `kick_<digits>` id the live read takes for a kick name;
+    /// Ok(None) = no profile, or one under an id that is not a kick channel's. Err = no answer, or slow down.
+    pub(crate) fn kick_id(&self, slug: &str) -> Result<Option<String>, String> {
+        if !heatsync_core::livedots::askable(heatsync_core::Platform::Kick, slug) {
+            return Ok(None);
+        }
+        match self.call("GET", &format!("/api/profile/{slug}?platform=kick"), None)? {
+            (200, v) => Ok(heatsync_core::kickfollows::kick_id(&v["profile"]["id"])),
+            (404, _) => Ok(None),
+            (st, v) => Err(self.words(st, &v)),
+        }
+    }
+
     /// one post by its id from the public message route (the saved list of a reader with no account keeps ids).
     pub(crate) fn message(&self, id: &str) -> Read {
         if !heatsync_core::posttickets::plain_id(id) {

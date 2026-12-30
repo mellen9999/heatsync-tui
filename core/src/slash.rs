@@ -96,6 +96,9 @@ pub enum Cmd {
     Follow(String),
     /// `/unfollow <user>` — stop.
     Unfollow(String),
+    /// `/kickfollows <names>` — the kick channels the extension copied, added to your follows. the names are
+    /// already checked (see `kickfollows::names`); none good = empty.
+    KickFollows(Vec<String>),
     /// `/report <post> <reason> [details]` — report a feed post.
     Report {
         id: String,
@@ -651,6 +654,7 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Unfollow(who.into()),
             }
         }
+        "kickfollows" => Cmd::KickFollows(crate::kickfollows::names(arg.unwrap_or_default())),
         "report" => {
             let mut w = arg.unwrap_or_default().splitn(3, char::is_whitespace);
             let id = w.next().unwrap_or_default();
@@ -1187,6 +1191,24 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    // the extension's copied line: a command of ours, never a chat line, whatever it holds
+    #[test]
+    fn kickfollows_is_ours_and_never_a_chat_line() {
+        assert_eq!(
+            parse("/kickfollows Asmongold sukasblood bad/name asmongold"),
+            Cmd::KickFollows(vec!["asmongold".into(), "sukasblood".into()])
+        );
+        assert_eq!(parse("/kickfollows"), Cmd::KickFollows(vec![]));
+        assert_eq!(parse("/kickfollows ../x"), Cmd::KickFollows(vec![]));
+        assert_eq!(parse("/KickFollows a"), Cmd::KickFollows(vec!["a".into()]));
+        // only the double slash makes it chat, on purpose
+        assert_eq!(parse("//kickfollows a"), Cmd::Send("/kickfollows a".into()));
+        // a near word is no command: refused, never sent
+        assert_eq!(parse("/kickfollow a"), Cmd::Unknown("/kickfollow".into()));
+        let long = format!("/kickfollows {}", "ab ".repeat(900));
+        assert!(matches!(parse(&long), Cmd::KickFollows(n) if n.len() == 1));
     }
 
     #[test]

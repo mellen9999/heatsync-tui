@@ -138,6 +138,7 @@ mod keyhelp;
 mod kick;
 #[cfg(test)]
 mod kick_cross_tests;
+mod kickfollows;
 mod kickroom;
 mod lang;
 #[cfg(test)]

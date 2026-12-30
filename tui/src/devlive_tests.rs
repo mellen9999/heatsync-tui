@@ -482,6 +482,54 @@ fn follows_kept_here_with_no_login_say_went_live_for_twitch_and_kick_but_never_s
     assert_eq!(words(&a).len(), 2, "no game, so nothing says switched to");
 }
 
+// a kick channel put on the list by the pasted /kickfollows line is a follow kept here like any other: the rows ask
+// live-status about its name, and its go-live is told (the rows asmongold and sukasblood were missing)
+#[test]
+fn kick_channels_from_the_pasted_line_are_asked_about_and_say_went_live() {
+    let answers: Calls = Default::default();
+    let asked: Calls = Default::default();
+    {
+        let mut v = answers.lock().unwrap();
+        v.push((vec![], vec![]));
+        v.push((vec![], vec!["sukasblood".into()]));
+        v.push((vec![], vec!["sukasblood".into()]));
+    }
+    let (ans, log) = (answers.clone(), asked.clone());
+    let status: Ask = Arc::new(move |t, k| {
+        log.lock().unwrap().push((t.to_vec(), k.to_vec()));
+        let (live, kick_live) = ans.lock().unwrap().remove(0);
+        Some(http::LiveStatus {
+            live,
+            kick_live,
+            ..Default::default()
+        })
+    });
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    crate::kickfollows::landed(
+        &mut a,
+        Box::new(crate::kickfollows::Got {
+            found: vec![
+                ("kick_11".into(), "asmongold".into()),
+                ("kick_12".into(), "sukasblood".into()),
+            ],
+            ..Default::default()
+        }),
+    );
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty(), "the first answer is the baseline");
+    let first = asked.lock().unwrap()[0].clone();
+    assert!(
+        first.1.contains(&"asmongold".to_string()) && first.1.contains(&"sukasblood".to_string()),
+        "both kick names are asked about: {first:?}"
+    );
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["sukasblood went live"]);
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a).len(), 1, "told once");
+}
+
 #[test]
 fn a_server_that_names_the_game_puts_it_on_the_went_live_row_and_a_change_of_it_says_switched_to() {
     let answered: Arc<Mutex<Vec<http::LiveStatus>>> = Default::default();

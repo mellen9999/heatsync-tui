@@ -494,12 +494,7 @@ pub(crate) fn drain(app: &mut App) {
             }
             Msg::Whispered(who, told) => crate::devwhispers::sent(app, who, told),
             Msg::Followed { name, id, say } => {
-                // on the account now: it has no business on the device list too
-                crate::localfollow::forget(app, &id);
-                let key = name.to_lowercase();
-                app.special.followed.retain(|f| f.1 != id && f.0 != key);
-                app.special.follow_ids.insert(id.clone());
-                app.special.followed.push((key, id));
+                crate::follow::on_account(app, &name, &id);
                 app.status = Some(say);
             }
             Msg::Unfollowed { id, say } => {
@@ -536,6 +531,7 @@ pub(crate) fn drain(app: &mut App) {
             Msg::FollowsRead(got) => crate::feedimport::landed(app, got),
             Msg::ImportSay(t) => crate::feedimport::said(app, t),
             Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
+            Msg::KickFollows(got) => crate::kickfollows::landed(app, got),
             Msg::DeviceMoved { tags, saved } => crate::devlists::moved(app, tags, saved),
             Msg::SavedGone(ids) => crate::devlists::gone(app, ids),
             Msg::HiddenMoved(gone) => crate::eventhide::moved(app, gone),

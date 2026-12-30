@@ -104,6 +104,15 @@ pub(crate) fn line(app: &mut App, m: &Message) {
     );
 }
 
+/// a follow the account took: it has no business on the device list too, and the live feed knows it now.
+pub(crate) fn on_account(app: &mut App, name: &str, id: &str) {
+    localfollow::forget(app, id);
+    let key = name.to_lowercase();
+    app.special.followed.retain(|f| f.1 != id && f.0 != key);
+    app.special.follow_ids.insert(id.to_string());
+    app.special.followed.push((key, id.to_string()));
+}
+
 fn run(app: &mut App, who: Who, on: bool) {
     let Some(c) = talk::client(app) else {
         return signed_out(app, who, on);
