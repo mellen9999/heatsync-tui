@@ -78,6 +78,7 @@ pub mod only;
 pub mod ownname;
 pub mod pace;
 pub mod paint;
+pub mod paintfilm;
 pub mod paintfx;
 pub mod people;
 pub mod personal;

@@ -6,8 +6,10 @@
 //! effects, glow and shadows are dropped. an image paint carries no colour in
 //! its data, so it parses to nothing here; [`Paint::stv_image`] names the
 //! picture and [`Paint::from_strip`] turns the colours sampled across it
-//! (off the draw path, once per picture) into the same gradient model.
+//! (off the draw path, once per picture) into the same gradient model. a picture that moves (an animated
+//! webp) is [`Paint::from_film`]: the colours across each of its frames, played at the instant asked.
 
+use crate::paintfilm::Film;
 use crate::paintfx::{self, Cell, Move, Scene};
 use serde_json::Value;
 use std::hash::{Hash, Hasher};
@@ -50,6 +52,8 @@ pub struct Paint {
     pub moves: Vec<Move>,
     /// the backdrop and weather behind the name.
     pub scene: Option<Scene>,
+    /// a picture paint that moves: its frames. the stops above are its first.
+    pub film: Option<Film>,
 }
 
 impl Paint {
@@ -88,6 +92,7 @@ impl Paint {
             key: h.finish(),
             moves: Vec::new(),
             scene: None,
+            film: None,
         })
     }
 
@@ -241,6 +246,27 @@ impl Paint {
         Paint::new(Kind::Linear(90.0), stops, false, 1.0)
     }
 
+    /// a picture paint that moves, from the colours across each frame of its picture (how long it shows, its
+    /// columns left to right with how opaque each is). `None` for a picture of fewer than two frames: that
+    /// is [`Paint::from_strip`]'s. the first frame is the paint at rest (paints held still, a cut made at 0).
+    pub fn from_film(frames: &[(u32, Vec<crate::paintfilm::Col>)]) -> Option<Paint> {
+        let film = Film::new(frames)?;
+        let rest: Vec<[u8; 3]> = frames
+            .iter()
+            .find(|f| !f.1.is_empty())?
+            .1
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let mut p = Paint::from_strip(&rest)?;
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        p.key.hash(&mut h);
+        film.hash_into(&mut h);
+        p.key = h.finish();
+        p.film = Some(film);
+        Some(p)
+    }
+
     /// the color at `t` along the gradient (0..1 across one period when
     /// repeating; clamped otherwise).
     pub fn sample(&self, t: f32) -> [u8; 3] {
@@ -276,7 +302,9 @@ impl Paint {
 
     /// does anything about this paint change with time (a move, or weather over the plate).
     pub fn animated(&self) -> bool {
-        !self.moves.is_empty() || self.scene.as_ref().is_some_and(|s| s.weather.is_some())
+        !self.moves.is_empty()
+            || self.film.is_some()
+            || self.scene.as_ref().is_some_and(|s| s.weather.is_some())
     }
 
     /// does it wear a scene behind the name (a plate or weather), still or not.
@@ -289,6 +317,20 @@ impl Paint {
     /// moves applied; the cell behind it is the scene's, kept only where the letter reads on it. a paint
     /// with no moves and no scene gives [`Paint::colors`] with no background.
     pub fn cells_at(&self, n: usize, ms: u64) -> Vec<Cell> {
+        self.cells_over(n, ms, [255, 255, 255])
+    }
+
+    /// [`Paint::cells_at`] for a name that wears `under` beneath a picture paint (the chatter's own colour,
+    /// where the picture is clear). every other paint ignores it.
+    pub fn cells_over(&self, n: usize, ms: u64, under: [u8; 3]) -> Vec<Cell> {
+        if let Some(film) = &self.film {
+            return (0..n)
+                .map(|i| Cell {
+                    fg: film.rgb(self.t_at(i, n), ms, under),
+                    bg: None,
+                })
+                .collect();
+        }
         // a dimming move fades toward what is behind the letter
         let under = self
             .scene
@@ -599,5 +641,42 @@ mod tests {
         .unwrap();
         assert_eq!(p.colors(1).len(), 1);
         assert!(p.colors(0).is_empty());
+    }
+
+    #[test]
+    fn a_picture_that_moves_is_a_film_paint_and_one_that_does_not_is_not() {
+        let bar = |at: usize| -> Vec<[u8; 4]> {
+            (0..8)
+                .map(|i| {
+                    if i == at {
+                        [255, 255, 255, 255]
+                    } else {
+                        [9, 9, 9, 0]
+                    }
+                })
+                .collect()
+        };
+        let p = Paint::from_film(&[(100, bar(1)), (100, bar(6))]).unwrap();
+        assert!(p.animated() && p.film.is_some());
+        let own = [200, 0, 0];
+        let at = |ms| {
+            p.cells_over(8, ms, own)
+                .iter()
+                .map(|c| c.fg)
+                .collect::<Vec<_>>()
+        };
+        // the bar is where the frame puts it (a cell between two columns is part way there), the rest of the
+        // name keeps its own colour
+        assert!(at(0)[1][1] > 100, "{:?}", at(0)[1]);
+        assert_eq!(at(0)[6], own);
+        assert!(at(100)[6][1] > 100, "{:?}", at(100)[6]);
+        assert_eq!(at(100)[1], own);
+        assert!(p.cells_over(8, 0, own).iter().all(|c| c.bg.is_none()));
+        // a still picture, or none, is not one
+        assert!(Paint::from_film(&[(100, bar(1))]).is_none());
+        // the look is in the key: two films, two cuts
+        let q = Paint::from_film(&[(100, bar(2)), (100, bar(6))]).unwrap();
+        assert_ne!(p.key, q.key);
+        assert!(!Paint::from_strip(&[[1, 2, 3]]).unwrap().animated());
     }
 }
