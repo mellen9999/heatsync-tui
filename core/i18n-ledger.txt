@@ -1411,7 +1411,7 @@ tags.unknown	7c5d648e	a184f186
 tmux.focus_hint	be9274ea	5d533857
 tmux.palette_hint	44544b01	ac8cafd2
 tour.c1	bf1f5d57	f1a0bd35
-tour.c2	46fbf103	9cce6f51
+tour.c2	fec36cb7	1a281c97
 tour.c3	77f84cbc	33fa5aac
 tour.c4	3ec0ab1e	8cebaed1
 tour.c5	35889c72	036ef506
