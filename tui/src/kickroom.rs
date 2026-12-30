@@ -16,7 +16,8 @@ const KEEP: Duration = Duration::from_secs(600);
 /// rooms remembered; a bound, not a tuning.
 const MAX_ROOMS: usize = 64;
 
-static SEEN: Mutex<Option<HashMap<String, (Instant, u64)>>> = Mutex::new(None);
+type Seen = HashMap<String, (Instant, u64)>;
+static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
 
 /// the minutes a room's followers-only mode asks for, from kick's chatroom record
 /// (`followers_mode: {enabled, min_duration}`, minutes). off, zero or unreadable is none.
