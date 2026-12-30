@@ -1548,4 +1548,5 @@ kickfollows.none=δεν βρέθηκαν ονόματα kick · επικόλλη
 kickfollows.looking=προσθήκη {n} kick follows…
 kickfollows.done=προστέθηκαν {n} kick follows ({m} υπήρχαν ήδη)
 kickfollows.done_missed=προστέθηκαν {n} kick follows ({m} υπήρχαν ήδη, {k} δεν προστέθηκαν)
+kickfollows.watched=άλλα {w} κρατήθηκαν με το όνομα για γραμμές ζωντανής μετάδοσης
 slash.d_kickfollows=πρόσθεσε στα follows σου τα κανάλια kick που αντέγραψε η επέκταση

@@ -1548,4 +1548,5 @@ kickfollows.none=không tìm thấy tên kick nào · dán dòng mà tiện ích
 kickfollows.looking=đang thêm {n} kênh kick…
 kickfollows.done=đã thêm {n} kênh kick ({m} kênh đã có sẵn)
 kickfollows.done_missed=đã thêm {n} kênh kick ({m} kênh đã có sẵn, {k} kênh chưa thêm được)
+kickfollows.watched=thêm {w} được lưu theo tên cho dòng phát trực tiếp
 slash.d_kickfollows=thêm các kênh kick mà tiện ích đã sao chép vào danh sách theo dõi

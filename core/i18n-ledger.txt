@@ -728,6 +728,7 @@ kickfollows.done	f8baa0db	c414dedc
 kickfollows.done_missed	03c98191	1edbb361
 kickfollows.looking	6e84e864	a04f473a
 kickfollows.none	da067fc7	c81daeff
+kickfollows.watched	6871ac0f	f114071e
 lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74

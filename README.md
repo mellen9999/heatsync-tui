@@ -290,7 +290,7 @@ two logins. have one, both or neither. neither = read-only.
 - twitch whispers read and send straight at twitch, with no heatsync account
 - twitch keeps no whisper history, so the tab shows what arrives while it is open, and nothing is written to disk. sending needs a verified phone on your twitch account. dms are heatsync's own and need `heatsync-tui login`
 - `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. a login made now already holds the follows permission; an older one is asked once, with the others, only when you press it. a no leaves everything as it was. kick has no way to read who you follow
-- kick follows: the heatsync extension's "copy my kick follows" button copies them as one line; paste it here and press enter (`/kickfollows`) to add them to your follow list. nothing is removed, the line is never sent to a chat
+- kick follows: the heatsync extension's "copy my kick follows" button copies them as one line; paste it here and press enter (`/kickfollows`) to add them to your follow list. nothing is removed, the line is never sent to a chat; a channel with no heatsync account is kept by name for its live lines
 - went-live and switched-to rows for your follows need no heatsync account: after `import follows` they come from twitch itself (the game too); with only follows kept here, from heatsync's public live status (went live only, twitch and kick). about every 90s, nothing kept
 - `/follow name` on a twitch or kick channel heatsync has no account for keeps just the name in `~/.config/heatsync/watch` and reads it for went-live and switched-to rows through the public live status, with or without a login; nothing is sent to follow it. `/unfollow name` removes it
 

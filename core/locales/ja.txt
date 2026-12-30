@@ -1548,4 +1548,5 @@ kickfollows.none=kickの名前が見つかりません · 拡張機能がコピ�
 kickfollows.looking=kickのフォロー{n}件を追加中…
 kickfollows.done=kickのフォロー{n}件を追加しました（{m}件は追加済み）
 kickfollows.done_missed=kickのフォロー{n}件を追加しました（{m}件は追加済み、{k}件は未追加）
+kickfollows.watched=さらに {w} 件を名前だけで保存（ライブ通知用）
 slash.d_kickfollows=拡張機能がコピーしたkickのチャンネルをフォローに追加

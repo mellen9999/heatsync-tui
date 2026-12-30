@@ -1548,4 +1548,5 @@ kickfollows.none=aucun nom kick trouvé · colle la ligne copiée par l'extensio
 kickfollows.looking=ajout de {n} abonnements kick…
 kickfollows.done={n} abonnements kick ajoutés ({m} déjà là)
 kickfollows.done_missed={n} abonnements kick ajoutés ({m} déjà là, {k} non ajoutés)
+kickfollows.watched={w} de plus gardés par nom pour les lignes de direct
 slash.d_kickfollows=ajoute à tes abonnements les chaînes kick copiées par l'extension

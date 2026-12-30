@@ -1548,4 +1548,5 @@ kickfollows.none=kick-nimiä ei löytynyt · liitä laajennuksen kopioima rivi
 kickfollows.looking=lisätään {n} kick-seurattua…
 kickfollows.done=lisätty {n} kick-seurattua ({m} oli jo)
 kickfollows.done_missed=lisätty {n} kick-seurattua ({m} oli jo, {k} jäi lisäämättä)
+kickfollows.watched={w} lisää tallennettu nimellä live-riveille
 slash.d_kickfollows=lisää laajennuksen kopioimat kick-kanavat seurattuihisi

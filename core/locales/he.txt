@@ -1548,4 +1548,5 @@ kickfollows.none=לא נמצאו שמות kick · הדבק את השורה שה�
 kickfollows.looking=מוסיף {n} מעקבי kick…
 kickfollows.done=נוספו {n} מעקבי kick ({m} כבר היו)
 kickfollows.done_missed=נוספו {n} מעקבי kick ({m} כבר היו, {k} לא נוספו)
+kickfollows.watched=עוד {w} נשמרו לפי שם לשורות שידור חי
 slash.d_kickfollows=הוסף את ערוצי kick שהתוסף העתיק למעקבים שלך

@@ -1548,4 +1548,5 @@ kickfollows.none=nessun nome kick trovato · incolla la riga copiata dall'estens
 kickfollows.looking=aggiungo {n} seguiti su kick…
 kickfollows.done={n} seguiti su kick aggiunti ({m} già presenti)
 kickfollows.done_missed={n} seguiti su kick aggiunti ({m} già presenti, {k} non aggiunti)
+kickfollows.watched=altri {w} salvati per nome per le righe di live
 slash.d_kickfollows=aggiungi ai tuoi seguiti i canali kick copiati dall'estensione

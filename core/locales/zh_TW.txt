@@ -1548,4 +1548,5 @@ kickfollows.none=找不到 kick 名稱 · 請貼上擴充功能複製的那一�
 kickfollows.looking=正在加入 {n} 個 kick 追蹤…
 kickfollows.done=已加入 {n} 個 kick 追蹤（{m} 個已有）
 kickfollows.done_missed=已加入 {n} 個 kick 追蹤（{m} 個已有，{k} 個未加入）
+kickfollows.watched=另有 {w} 個僅依名稱保存（用於直播提示）
 slash.d_kickfollows=把擴充功能複製的 kick 頻道加入你的追蹤

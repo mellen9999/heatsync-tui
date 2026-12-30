@@ -1548,4 +1548,5 @@ kickfollows.none=tidak ada nama kick · tempel baris yang disalin ekstensi
 kickfollows.looking=menambahkan {n} ikutan kick…
 kickfollows.done={n} ikutan kick ditambahkan ({m} sudah ada)
 kickfollows.done_missed={n} ikutan kick ditambahkan ({m} sudah ada, {k} tidak ditambahkan)
+kickfollows.watched={w} lagi disimpan menurut nama untuk baris siaran langsung
 slash.d_kickfollows=tambahkan kanal kick yang disalin ekstensi ke ikutanmu

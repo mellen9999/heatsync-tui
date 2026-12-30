@@ -1548,4 +1548,5 @@ kickfollows.none=tiada nama kick ditemui · tampal baris yang disalin sambungan
 kickfollows.looking=menambah {n} ikutan kick…
 kickfollows.done={n} ikutan kick ditambah ({m} sudah ada)
 kickfollows.done_missed={n} ikutan kick ditambah ({m} sudah ada, {k} tidak ditambah)
+kickfollows.watched={w} lagi disimpan mengikut nama untuk baris siaran langsung
 slash.d_kickfollows=tambah saluran kick yang disalin sambungan ke ikutan anda

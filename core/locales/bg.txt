@@ -1548,4 +1548,5 @@ kickfollows.none=няма имена от kick · постави реда, ко�
 kickfollows.looking=добавяне на {n} следвания в kick…
 kickfollows.done=добавени {n} следвания в kick ({m} вече са налични)
 kickfollows.done_missed=добавени {n} следвания в kick ({m} вече са налични, {k} не са добавени)
+kickfollows.watched=още {w} запазени по име за редове за ефир
 slash.d_kickfollows=добави каналите от kick, копирани от разширението, към следванията си

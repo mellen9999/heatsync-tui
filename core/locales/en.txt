@@ -1548,4 +1548,5 @@ kickfollows.none=no kick names found · paste the line the extension copied
 kickfollows.looking=adding {n} kick follows…
 kickfollows.done=added {n} kick follows ({m} already there)
 kickfollows.done_missed=added {n} kick follows ({m} already there, {k} not added)
+kickfollows.watched={w} more kept by name for live lines
 slash.d_kickfollows=add the kick channels the extension copied to your follows

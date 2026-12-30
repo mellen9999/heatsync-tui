@@ -1548,4 +1548,5 @@ kickfollows.none=nu am găsit nume kick · lipește linia copiată de extensie
 kickfollows.looking=se adaugă {n} urmăriri kick…
 kickfollows.done={n} urmăriri kick adăugate ({m} erau deja)
 kickfollows.done_missed={n} urmăriri kick adăugate ({m} erau deja, {k} neadăugate)
+kickfollows.watched=încă {w} păstrate după nume pentru rândurile live
 slash.d_kickfollows=adaugă la urmăriri canalele kick copiate de extensie

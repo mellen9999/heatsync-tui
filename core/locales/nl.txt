@@ -1548,4 +1548,5 @@ kickfollows.none=geen kick-namen gevonden · plak de regel die de extensie kopie
 kickfollows.looking={n} kick-volgingen toevoegen…
 kickfollows.done={n} kick-volgingen toegevoegd ({m} stonden er al)
 kickfollows.done_missed={n} kick-volgingen toegevoegd ({m} stonden er al, {k} niet toegevoegd)
+kickfollows.watched=nog {w} op naam bewaard voor live-regels
 slash.d_kickfollows=voeg de kick-kanalen die de extensie kopieerde toe aan je volgingen

@@ -1548,4 +1548,5 @@ kickfollows.none=ingen kick-navne fundet · indsæt linjen udvidelsen kopierede
 kickfollows.looking=tilføjer {n} kick-følgninger…
 kickfollows.done=tilføjede {n} kick-følgninger ({m} var der allerede)
 kickfollows.done_missed=tilføjede {n} kick-følgninger ({m} var der allerede, {k} ikke tilføjet)
+kickfollows.watched={w} mere gemt på navn til live-linjer
 slash.d_kickfollows=føj de kick-kanaler udvidelsen kopierede til dine følgninger

@@ -1548,4 +1548,5 @@ kickfollows.none=nenhum nome do kick encontrado · cola a linha que a extensão 
 kickfollows.looking=a adicionar {n} seguidos do kick…
 kickfollows.done={n} seguidos do kick adicionados ({m} já lá estavam)
 kickfollows.done_missed={n} seguidos do kick adicionados ({m} já lá estavam, {k} não adicionados)
+kickfollows.watched=mais {w} guardados pelo nome para linhas de direto
 slash.d_kickfollows=adiciona aos teus seguidos os canais do kick que a extensão copiou

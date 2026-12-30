@@ -1548,4 +1548,5 @@ kickfollows.none=kick 이름을 찾지 못했어요 · 확장 프로그램이 �
 kickfollows.looking=kick 팔로우 {n}개 추가 중…
 kickfollows.done=kick 팔로우 {n}개 추가됨 ({m}개는 이미 있음)
 kickfollows.done_missed=kick 팔로우 {n}개 추가됨 ({m}개는 이미 있음, {k}개는 추가 안 됨)
+kickfollows.watched={w}개 더 이름만으로 저장됨 (라이브 알림용)
 slash.d_kickfollows=확장 프로그램이 복사한 kick 채널을 팔로우에 추가

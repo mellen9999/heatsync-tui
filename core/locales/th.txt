@@ -1548,4 +1548,5 @@ kickfollows.none=ไม่พบชื่อ kick · วางบรรทัด
 kickfollows.looking=กำลังเพิ่มที่ติดตามบน kick {n} รายการ…
 kickfollows.done=เพิ่มที่ติดตามบน kick แล้ว {n} รายการ (มีอยู่แล้ว {m})
 kickfollows.done_missed=เพิ่มที่ติดตามบน kick แล้ว {n} รายการ (มีอยู่แล้ว {m}, เพิ่มไม่ได้ {k})
+kickfollows.watched=อีก {w} รายการเก็บตามชื่อสำหรับบรรทัดไลฟ์
 slash.d_kickfollows=เพิ่มช่อง kick ที่ส่วนขยายคัดลอกไว้ลงในรายการติดตามของคุณ

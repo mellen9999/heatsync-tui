@@ -1548,4 +1548,5 @@ kickfollows.none=inga kick-namn hittades · klistra in raden som tillägget kopi
 kickfollows.looking=lägger till {n} kick-följningar…
 kickfollows.done=lade till {n} kick-följningar ({m} fanns redan)
 kickfollows.done_missed=lade till {n} kick-följningar ({m} fanns redan, {k} lades inte till)
+kickfollows.watched={w} till sparade på namn för live-rader
 slash.d_kickfollows=lägg till kick-kanalerna som tillägget kopierade bland dina följningar

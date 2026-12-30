@@ -1548,4 +1548,5 @@ kickfollows.none=kick adı bulunamadı · eklentinin kopyaladığı satırı yap
 kickfollows.looking={n} kick takibi ekleniyor…
 kickfollows.done={n} kick takibi eklendi ({m} zaten vardı)
 kickfollows.done_missed={n} kick takibi eklendi ({m} zaten vardı, {k} eklenmedi)
+kickfollows.watched={w} kanal daha yayın satırları için adıyla saklandı
 slash.d_kickfollows=eklentinin kopyaladığı kick kanallarını takiplerine ekle

@@ -1548,4 +1548,5 @@ kickfollows.none=fant ingen kick-navn · lim inn linjen utvidelsen kopierte
 kickfollows.looking=legger til {n} kick-følginger…
 kickfollows.done=la til {n} kick-følginger ({m} fantes fra før)
 kickfollows.done_missed=la til {n} kick-følginger ({m} fantes fra før, {k} ikke lagt til)
+kickfollows.watched={w} til lagret på navn for live-linjer
 slash.d_kickfollows=legg til kick-kanalene utvidelsen kopierte i følgingene dine

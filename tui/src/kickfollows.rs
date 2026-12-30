@@ -14,6 +14,8 @@ use crate::social::{Followed, Msg};
 use crate::talk;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::localfollows::{Added, Follows, CAP};
+use heatsync_core::localwatch::{Added as WAdded, Watch};
+use heatsync_core::Platform;
 use std::time::Duration;
 
 /// names asked of heatsync in one line: twice what the list holds, so a line of names heatsync does not know
@@ -33,7 +35,9 @@ pub(crate) struct Got {
     pub(crate) followed: Vec<(String, String)>,
     /// names that were followed already.
     pub(crate) had: usize,
-    /// names that could not be added: nobody on heatsync, a failed ask, no room.
+    /// names heatsync has no kick account for: kept on this machine by name, for their live lines.
+    pub(crate) watch: Vec<String>,
+    /// names that could not be added: a failed ask, no room.
     pub(crate) missed: usize,
 }
 
@@ -47,13 +51,16 @@ struct Plan {
     room: usize,
 }
 
-fn plan(list: &Follows, names: Vec<String>, signed: bool) -> Plan {
+fn plan(list: &Follows, watch: &Watch, names: Vec<String>, signed: bool) -> Plan {
     let kept = |n: &str| {
         list.list()
             .iter()
             .any(|e| e.id.starts_with("kick_") && e.name.eq_ignore_ascii_case(n))
     };
-    let (had, mut fresh): (Vec<_>, Vec<_>) = names.into_iter().partition(|n| !signed && kept(n));
+    // a name already kept by name is counted too, signed in or out: that list is this machine's alone
+    let (had, mut fresh): (Vec<_>, Vec<_>) = names
+        .into_iter()
+        .partition(|n| (!signed && kept(n)) || watch.has(Platform::Kick, n));
     let over = fresh.len().saturating_sub(ASK_MAX);
     fresh.truncate(ASK_MAX);
     Plan {
@@ -75,7 +82,12 @@ pub(crate) fn run(app: &mut App, names: Vec<String>) {
         return;
     }
     let client = talk::client(app);
-    let p = plan(&app.special.local_follows, names, client.is_some());
+    let p = plan(
+        &app.special.local_follows,
+        &app.special.local_watch,
+        names,
+        client.is_some(),
+    );
     if p.fresh.is_empty() || (client.is_none() && p.room == 0) {
         let missed = p.fresh.len() + p.over;
         let full = client.is_none() && p.room == 0 && missed > 0;
@@ -85,6 +97,7 @@ pub(crate) fn run(app: &mut App, names: Vec<String>) {
                 missed,
                 ..Got::default()
             },
+            0,
             0,
             full,
         ));
@@ -138,8 +151,9 @@ fn gather(p: &Plan, anon: &Anon, client: Option<&Client>, pause: impl Fn(Duratio
             got.missed += p.fresh.len() - i;
             break;
         };
+        // nobody on heatsync for this channel: it is kept by name, for its live lines
         let Some(id) = looked else {
-            got.missed += 1;
+            got.watch.push(name.clone());
             continue;
         };
         match client {
@@ -158,8 +172,8 @@ fn gather(p: &Plan, anon: &Anon, client: Option<&Client>, pause: impl Fn(Duratio
 }
 
 /// the one line a run ends with.
-fn told(got: &Got, added: usize, full: bool) -> String {
-    let say = trf(
+fn told(got: &Got, added: usize, watched: usize, full: bool) -> String {
+    let mut say = trf(
         if got.missed > 0 {
             "kickfollows.done_missed"
         } else {
@@ -171,6 +185,12 @@ fn told(got: &Got, added: usize, full: bool) -> String {
             ("k", &got.missed.to_string()),
         ],
     );
+    if watched > 0 {
+        say = format!(
+            "{say} · {}",
+            trf("kickfollows.watched", &[("w", &watched.to_string())])
+        );
+    }
     if full {
         format!("{say} · {}", tr("input.follow_full"))
     } else {
@@ -197,10 +217,21 @@ pub(crate) fn landed(app: &mut App, mut got: Box<Got>) {
     if !got.found.is_empty() {
         localfollow::save(app);
     }
+    let mut watched = 0;
+    for name in &got.watch {
+        match app.special.local_watch.add(Platform::Kick, name) {
+            WAdded::New => watched += 1,
+            WAdded::Have => got.had += 1,
+            WAdded::Full | WAdded::Bad => got.missed += 1,
+        }
+    }
+    if watched > 0 {
+        crate::localwatch::save(app);
+    }
     for (id, name) in &got.followed {
         crate::follow::on_account(app, name, id);
     }
-    app.status = Some(told(&got, added, full));
+    app.status = Some(told(&got, added, watched, full));
 }
 
 #[cfg(test)]
@@ -249,14 +280,14 @@ mod tests {
         let names: Vec<String> = ["kim", "asmongold", "sukasblood"]
             .map(String::from)
             .to_vec();
-        let p = plan(&list, names.clone(), false);
+        let p = plan(&list, &Watch::default(), names.clone(), false);
         assert_eq!(p.had, 1);
         assert_eq!(p.fresh, ["asmongold", "sukasblood"]);
         assert_eq!(p.room, CAP - 3);
         // logged in the account answers "already following": nothing is dropped here
-        assert_eq!(plan(&list, names, true).fresh.len(), 3);
+        assert_eq!(plan(&list, &Watch::default(), names, true).fresh.len(), 3);
         let many: Vec<String> = (0..ASK_MAX + 7).map(|i| format!("n{i}")).collect();
-        let p = plan(&Follows::default(), many, false);
+        let p = plan(&Follows::default(), &Watch::default(), many, false);
         assert_eq!((p.fresh.len(), p.over), (ASK_MAX, 7));
     }
 
@@ -278,7 +309,9 @@ mod tests {
             got.found,
             [("kick_1".into(), "a".into()), ("kick_4".into(), "d".into())]
         );
-        assert_eq!((got.missed, got.had, got.followed.len()), (2, 0, 0));
+        // no heatsync account for b, and c is a twitch namesake: both are kept by name, none is missed
+        assert_eq!((got.missed, got.had, got.followed.len()), (0, 0, 0));
+        assert_eq!(got.watch, ["b", "c"]);
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen.len(), 4);
         for (i, n) in ["a", "b", "c", "d"].iter().enumerate() {
@@ -376,6 +409,41 @@ mod tests {
                 && said.contains(tr("input.follow_full")),
             "{said}"
         );
+    }
+
+    #[test]
+    fn a_name_heatsync_has_no_account_for_is_kept_by_name_and_counted_as_watched() {
+        let mut a = live();
+        a.special.local_watch.add(Platform::Kick, "old");
+        landed(
+            &mut a,
+            Box::new(Got {
+                found: vec![("kick_1".into(), "a".into())],
+                watch: vec!["ghost".into(), "Old".into(), "other".into()],
+                ..Got::default()
+            }),
+        );
+        assert!(a.special.local_watch.has(Platform::Kick, "ghost"));
+        assert!(a.special.local_watch.has(Platform::Kick, "other"));
+        assert_eq!(a.special.local_follows.len(), 1);
+        assert_eq!(
+            a.status.as_deref(),
+            Some("added 1 kick follows (1 already there) · 2 more kept by name for live lines")
+        );
+    }
+
+    #[test]
+    fn a_name_already_kept_by_name_is_counted_not_asked_signed_in_or_out() {
+        let mut watch = Watch::default();
+        watch.add(Platform::Kick, "ghost");
+        let names: Vec<String> = ["Ghost", "fresh"].map(String::from).to_vec();
+        for signed in [false, true] {
+            let p = plan(&Follows::default(), &watch, names.clone(), signed);
+            assert_eq!(
+                (p.had, p.fresh.as_slice()),
+                (1, ["fresh".to_string()].as_slice())
+            );
+        }
     }
 
     // the whole road: enter on the pasted line asks heatsync only for who each channel is, the answer lands on the

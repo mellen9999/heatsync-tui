@@ -1548,4 +1548,5 @@ kickfollows.none=имён kick не найдено · вставь строку,
 kickfollows.looking=добавляю подписки на kick: {n}…
 kickfollows.done=добавлено подписок на kick: {n} (уже было: {m})
 kickfollows.done_missed=добавлено подписок на kick: {n} (уже было: {m}, не добавлено: {k})
+kickfollows.watched=ещё {w} сохранено по имени для строк об эфире
 slash.d_kickfollows=добавь в подписки каналы kick, скопированные расширением

@@ -1548,4 +1548,5 @@ kickfollows.none=nie znaleziono nazw z kicka · wklej wiersz skopiowany przez ro
 kickfollows.looking=dodaję {n} obserwowanych na kicku…
 kickfollows.done=dodano {n} obserwowanych na kicku ({m} już było)
 kickfollows.done_missed=dodano {n} obserwowanych na kicku ({m} już było, {k} niedodanych)
+kickfollows.watched=kolejne {w} zapisane po nazwie dla linii o transmisji
 slash.d_kickfollows=dodaj kanały z kicka skopiowane przez rozszerzenie do obserwowanych

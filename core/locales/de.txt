@@ -1548,4 +1548,5 @@ kickfollows.none=keine kick-namen gefunden · füge die zeile ein, die die erwei
 kickfollows.looking={n} kick-follows werden hinzugefügt…
 kickfollows.done={n} kick-follows hinzugefügt ({m} schon da)
 kickfollows.done_missed={n} kick-follows hinzugefügt ({m} schon da, {k} nicht hinzugefügt)
+kickfollows.watched={w} weitere nach namen für live-zeilen gemerkt
 slash.d_kickfollows=die von der erweiterung kopierten kick-kanäle zu deinen follows hinzufügen

@@ -1548,4 +1548,5 @@ kickfollows.none=لا توجد أسماء kick · الصق السطر الذي �
 kickfollows.looking=جارٍ إضافة {n} من متابعات kick…
 kickfollows.done=تمت إضافة {n} من متابعات kick (لديك {m} بالفعل)
 kickfollows.done_missed=تمت إضافة {n} من متابعات kick (لديك {m} بالفعل، ولم تتم إضافة {k})
+kickfollows.watched={w} أخرى محفوظة بالاسم لأسطر البث المباشر
 slash.d_kickfollows=أضف قنوات kick التي نسختها الإضافة إلى متابعاتك

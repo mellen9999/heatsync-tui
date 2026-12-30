@@ -1548,4 +1548,5 @@ kickfollows.none=walang nakitang pangalan sa kick · i-paste ang linyang kinopya
 kickfollows.looking=dinadagdag ang {n} sinusundan sa kick…
 kickfollows.done=nadagdag ang {n} sinusundan sa kick ({m} ay nandoon na)
 kickfollows.done_missed=nadagdag ang {n} sinusundan sa kick ({m} ay nandoon na, {k} hindi nadagdag)
+kickfollows.watched={w} pa ang naka-save sa pangalan para sa mga live na linya
 slash.d_kickfollows=idagdag sa mga sinusundan mo ang mga kick channel na kinopya ng extension

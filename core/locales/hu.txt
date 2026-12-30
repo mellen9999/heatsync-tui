@@ -1548,4 +1548,5 @@ kickfollows.none=nincs kick-név · illeszd be a bővítmény által másolt sor
 kickfollows.looking={n} kick-követés hozzáadása…
 kickfollows.done={n} kick-követés hozzáadva ({m} már megvolt)
 kickfollows.done_missed={n} kick-követés hozzáadva ({m} már megvolt, {k} nem lett hozzáadva)
+kickfollows.watched=további {w} név szerint elmentve az élő sorokhoz
 slash.d_kickfollows=add hozzá a követéseidhez a bővítmény által másolt kick-csatornákat

@@ -1548,4 +1548,5 @@ kickfollows.none=कोई kick नाम नहीं मिला · एक्
 kickfollows.looking={n} kick फ़ॉलो जोड़े जा रहे हैं…
 kickfollows.done={n} kick फ़ॉलो जुड़े ({m} पहले से थे)
 kickfollows.done_missed={n} kick फ़ॉलो जुड़े ({m} पहले से थे, {k} नहीं जुड़े)
+kickfollows.watched={w} और नाम से रखे गए, लाइव लाइनों के लिए
 slash.d_kickfollows=एक्सटेंशन के कॉपी किए kick चैनल अपने फ़ॉलो में जोड़ें

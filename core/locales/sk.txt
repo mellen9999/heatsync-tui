@@ -1548,4 +1548,5 @@ kickfollows.none=žiadne mená z kicku · vlož riadok skopírovaný rozšíren�
 kickfollows.looking=pridávam {n} sledovaní na kicku…
 kickfollows.done=pridaných {n} sledovaní na kicku ({m} už tam je)
 kickfollows.done_missed=pridaných {n} sledovaní na kicku ({m} už tam je, {k} nepridaných)
+kickfollows.watched=ďalších {w} uložených podľa mena pre riadky o vysielaní
 slash.d_kickfollows=pridaj kanály z kicku skopírované rozšírením medzi sledovania
