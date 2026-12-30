@@ -741,6 +741,29 @@ fn a_block_a_ping_rule_or_a_name_change_from_another_device_is_a_bare_account_si
     }
 }
 
+// the site tells an upload's address as `/uploads/..` or as an absolute `https://cdn.heatsync.org/uploads/..`: the
+// frame is read the same either way (the app asks for the set again and takes the address from that, never from the frame)
+#[test]
+fn an_added_emote_frame_reads_the_same_with_a_relative_or_an_absolute_address() {
+    for url in [
+        "/uploads/abc.webp",
+        "https://heatsync.org/uploads/abc.webp",
+        "https://cdn.heatsync.org/uploads/abc.webp",
+    ] {
+        let own = format!(
+            r#"{{"type":"emote:added","slot":3,"name":"Pog","emoteId":"01A","url":"{url}","hash":"ab","_seq":4,"_ch":"emotes/7"}}"#
+        );
+        assert_eq!(parse(&own), Event::Inventory, "{url}");
+        let theirs = format!(
+            r#"{{"type":"emote:added","username":"x_7","emoteName":"Pog","emoteData":{{"url":"{url}","hash":"ab"}},"senderKeys":["twitch:7"],"ver":2}}"#
+        );
+        assert!(
+            matches!(parse(&theirs), Event::EmoteChanged { .. }),
+            "{url}"
+        );
+    }
+}
+
 #[test]
 fn your_own_emote_changes_are_told_from_a_streamers_by_having_no_account_name() {
     for f in [

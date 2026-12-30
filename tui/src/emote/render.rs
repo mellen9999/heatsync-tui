@@ -745,7 +745,7 @@ impl EmoteStore {
                         bytes,
                     })
                 }
-                _ => Entry::Failed(super::retry::Failed::again(fails, now)),
+                _ => Entry::Failed(super::retry::Failed::again_for(&d.key, fails, now)),
             };
             if let Some(Entry::Ready(old)) = self.cache.insert(d.key, entry) {
                 // a re-request replacing itself
@@ -2522,6 +2522,47 @@ mod tests {
             .unwrap();
         s.pump();
         assert!(s.cells("u/Blip").is_some(), "drawn once the host answers");
+    }
+
+    // a new upload is advertised before the cdn mirror has its file: the first load answers 404, and the row
+    // draws it a few seconds on, with no tab switch and no key
+    #[test]
+    fn a_new_upload_that_404s_first_is_drawn_when_the_mirror_catches_up() {
+        #[allow(deprecated)]
+        let p = Picker::from_fontsize((8, 16));
+        let built = encode(&p, test_frames(&[100]), EMOTE_H, false, SixelWrap::Bare);
+        let key = "https://cdn.heatsync.org/uploads/abc.webp";
+        let mut s = EmoteStore::test_store(8, 16);
+        let (jobs, asked) = mpsc::channel();
+        let (finish, done) = mpsc::channel();
+        s.jobs = jobs;
+        s.done = done;
+        let t0 = Instant::now();
+        s.request_at(key, t0);
+        assert_eq!(asked.try_iter().count(), 1);
+        finish
+            .send(Done {
+                key: key.into(),
+                built: None,
+            })
+            .unwrap();
+        s.pump();
+        assert!(s.failed(key) && s.cells(key).is_none(), "the name stands");
+        // the sweep asks every second: not before its 2s
+        assert!(!s.request_at(key, t0 + Duration::from_millis(1_500)));
+        assert!(
+            s.request_at(key, Instant::now() + Duration::from_secs(2)),
+            "asked at 2s"
+        );
+        assert_eq!(asked.try_iter().count(), 1);
+        finish
+            .send(Done {
+                key: key.into(),
+                built,
+            })
+            .unwrap();
+        s.pump();
+        assert!(s.cells(key).is_some(), "drawn once the mirror answers");
     }
 
     // a picture that failed for a row, or that a row is loading, is the row's: a warm leaves it as it is

@@ -447,24 +447,72 @@ pub fn image_bytes(url: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// the network half of [`image_bytes`].
+/// the network half of [`image_bytes`]: a heatsync upload whose cdn copy (or smaller size) is not there yet
+/// is read from our own server's original (the cdn mirror follows a new file minutes late). our server's own
+/// 404 is final: that file was taken down (`retry::note_gone`).
 fn fetch_image(url: &str) -> Option<Vec<u8>> {
+    fetch_or_original(url, fetch_one)
+}
+
+/// why a picture was not had: our server's (or anyone's) 404, or anything else.
+#[derive(Debug, PartialEq)]
+enum Miss {
+    NotFound,
+    Other,
+}
+
+/// `get` the address; for a heatsync upload that failed, `get` the original on heatsync.org once. a 404 from the
+/// original is noted as final.
+fn fetch_or_original(
+    url: &str,
+    mut get: impl FnMut(&str) -> Result<Vec<u8>, Miss>,
+) -> Option<Vec<u8>> {
+    let origin = crate::emote::retry::origin_of(url);
+    let miss = match get(url) {
+        Ok(b) => return Some(b),
+        Err(m) => m,
+    };
+    match origin {
+        Some(o) if o == url => {
+            if miss == Miss::NotFound {
+                crate::emote::retry::note_gone(&o);
+            }
+            None
+        }
+        Some(o) => match get(&o) {
+            Ok(b) => Some(b),
+            Err(Miss::NotFound) => {
+                crate::emote::retry::note_gone(&o);
+                None
+            }
+            Err(Miss::Other) => None,
+        },
+        None => None,
+    }
+}
+
+fn fetch_one(url: &str) -> Result<Vec<u8>, Miss> {
     #[cfg(test)]
     if let Some(b) = crate::mockimg::served_late(url) {
-        return Some(b);
+        return Ok(b);
     }
     let mut buf = Vec::new();
     // one byte past the limit tells a body that fits from one that was cut: a cut image is no image
     agent()
         .get(url)
         .call()
-        .ok()?
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(404) => Miss::NotFound,
+            _ => Miss::Other,
+        })?
         .into_body()
         .into_reader()
         .take(MAX_IMAGE_BYTES + 1)
         .read_to_end(&mut buf)
-        .ok()?;
-    (buf.len() as u64 <= MAX_IMAGE_BYTES).then_some(buf)
+        .map_err(|_| Miss::Other)?;
+    (buf.len() as u64 <= MAX_IMAGE_BYTES)
+        .then_some(buf)
+        .ok_or(Miss::Other)
 }
 
 // ---- corpus / archive reads (CLI) ----------------------------------------
@@ -1598,6 +1646,56 @@ pub(crate) fn urlencode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // the cdn mirror follows a new upload minutes late: its copy answers 404, our own server's original is there
+    #[test]
+    fn an_upload_the_cdn_has_not_synced_is_read_from_our_servers_original() {
+        let cdn = "https://cdn.heatsync.org/uploads/abc-2x.webp";
+        let original = "https://heatsync.org/uploads/abc.webp";
+        let mut asked = Vec::new();
+        let got = fetch_or_original(cdn, |u| {
+            asked.push(u.to_string());
+            if u == original {
+                Ok(b"pic".to_vec())
+            } else {
+                Err(Miss::NotFound)
+            }
+        });
+        assert_eq!(got.as_deref(), Some(&b"pic"[..]));
+        assert_eq!(asked, [cdn, original]);
+        // a third party's picture is asked once, as ever; the original itself is not asked twice
+        for u in ["https://cdn.7tv.app/emote/x/1x.webp", original] {
+            let mut n = 0;
+            let got = fetch_or_original(u, |_| {
+                n += 1;
+                Err(Miss::Other)
+            });
+            assert!(got.is_none());
+            assert_eq!(n, 1, "{u}");
+        }
+    }
+
+    // our own server's 404 is the one final answer: that file was taken down, the picture is never asked for again
+    #[test]
+    fn our_servers_404_for_an_upload_is_final() {
+        let cdn = "https://cdn.heatsync.org/uploads/gone_1230b-1x.webp";
+        assert!(fetch_or_original(cdn, |_| Err(Miss::NotFound)).is_none());
+        let key = "https://cdn.heatsync.org/uploads/gone_1230b.webp";
+        let t0 = std::time::Instant::now();
+        assert_eq!(
+            crate::emote::retry::Failed::again_for(key, 0, t0)
+                .due(t0 + std::time::Duration::from_secs(86_400)),
+            None
+        );
+        // a blip is not a 404: the clock stays
+        let blip = "https://cdn.heatsync.org/uploads/blip_1230b.webp";
+        assert!(fetch_or_original(blip, |_| Err(Miss::Other)).is_none());
+        assert_eq!(
+            crate::emote::retry::Failed::again_for(blip, 0, t0)
+                .due(t0 + std::time::Duration::from_secs(2)),
+            Some(1)
+        );
+    }
 
     #[test]
     fn the_resolve_answer_is_checked_not_trusted() {

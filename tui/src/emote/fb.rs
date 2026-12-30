@@ -635,7 +635,7 @@ mod linux {
                         came = true;
                         Entry::Ready(a)
                     }
-                    _ => Entry::Failed(Failed::again(fails, now)),
+                    _ => Entry::Failed(Failed::again_for(&d.url, fails, now)),
                 };
                 cache.insert(d.url, e);
             }
