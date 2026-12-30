@@ -160,6 +160,34 @@ fn a_struck_chip_switches_in_and_out_on_a_plain_click_as_it_always_did() {
 }
 
 #[test]
+fn a_struck_chip_says_why_in_the_status_line_and_a_plain_one_says_nothing() {
+    use heatsync_core::i18n::tr;
+    let mut a = tab();
+    a.unlinked.insert(K);
+    a.live_tabs.mark_off_air("x7live", true);
+    click(&mut a, 1, KeyModifiers::NONE);
+    assert_eq!(a.status.as_deref(), Some(tr("input.status_no_login_kick")));
+    a.status = None;
+    click(&mut a, 2, KeyModifiers::NONE);
+    assert_eq!(
+        a.status.as_deref(),
+        Some(tr("proto.yt_not_live")),
+        "youtube off the air"
+    );
+    // the key says it as well
+    a.status = None;
+    handle_key(
+        &mut a,
+        KeyEvent::new(KeyCode::Char('@'), KeyModifiers::ALT | KeyModifiers::SHIFT),
+    );
+    assert_eq!(a.status.as_deref(), Some(tr("input.status_no_login_kick")));
+    // a plain chip: nothing said
+    a.status = None;
+    click(&mut a, 0, KeyModifiers::NONE);
+    assert_eq!(a.status, None);
+}
+
+#[test]
 fn a_click_that_is_not_on_a_chip_still_needs_no_modifier_for_the_other_targets() {
     // a link is opened by a plain click only: ctrl or shift on it does nothing new
     let mut a = tab();

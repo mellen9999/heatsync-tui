@@ -799,6 +799,24 @@ pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool
     true
 }
 
+/// why chip `at` of the focused merged tab is struck, in plain words (words that already exist): a youtube
+/// channel off the air says so, a platform with no login says how to log in. None = the chip is plain.
+fn struck_why(app: &App, at: usize) -> Option<&'static str> {
+    let skip = sits_out(app);
+    let live = |p: Platform, n: &str| app.streams.is_live(p, n);
+    let ch = app.channels.get(app.focus).filter(|c| c.merged())?;
+    let c = ch.send_chips(&skip, &live, None).into_iter().nth(at)?;
+    if c.unlinked {
+        return Some(match c.platform {
+            Platform::Twitch => tr("input.status_no_login_twitch"),
+            Platform::Kick => tr("input.status_no_login_kick"),
+            Platform::Youtube => tr("input.talk_no_login"),
+        });
+    }
+    (c.platform == Platform::Youtube && app.live_tabs.is_off_air(&c.name))
+        .then(|| tr("proto.yt_not_live"))
+}
+
 /// flip chip `at` of the focused merged tab in or out of the send (never the last one out; a reply held to
 /// the line it answers says so when the flip changes nothing there). no such chip: nothing moves.
 fn flip_at(app: &mut App, at: usize) {
@@ -842,6 +860,10 @@ fn flip_at(app: &mut App, at: usize) {
                 app.status = Some(tr("input.status_send_reply").into());
             }
         }
+    }
+    // a struck chip still flips as it always did, and says why the line cannot go there
+    if let Some(why) = struck_why(app, at) {
+        app.status = Some(why.into());
     }
 }
 
