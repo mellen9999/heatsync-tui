@@ -46,6 +46,10 @@ pub const OK: Style = Style::new().fg(Color::Green);
 /// a tab with nothing unread: the extension's #808080, the read gray.
 pub const READ: Color = Color::Rgb(128, 128, 128);
 
+/// the read gray on a zebra stripe: #808080 sinks into #444444 (about 2.5:1), #bcbcbc reads (about 5:1). the stamp and
+/// every dim word of a striped row wear it, as on the other apps.
+pub const READ_STRIPE: Color = Color::Rgb(188, 188, 188);
+
 /// the word of a message action in the cursor's row of keys: bold, in its kind's colour. one map for
 /// every heatsync app (heatsync_core::menuact): reply blue, mention magenta, copy green, open
 /// cyan, mod yellow, delete and ban red, the rest white. the ansi names, so the terminal's palette rules.
@@ -306,6 +310,7 @@ mod tests {
         // list on purpose — and the count below catches one slipping in unlisted.
         let allowed = [
             (128, 128, 128), // read gray
+            (188, 188, 188), // read gray on a zebra stripe
             (200, 168, 255), // twitch
             (255, 135, 0),   // heatsync orange, the [H] mark
             (128, 128, 0),   // olive
@@ -318,6 +323,7 @@ mod tests {
         ];
         for c in [
             READ,
+            READ_STRIPE,
             TWITCH,
             HS_ORANGE,
             FILL_OLIVE,

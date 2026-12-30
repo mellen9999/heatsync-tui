@@ -353,3 +353,27 @@ fn a_foot_client_wins_over_a_term_of_linux_and_a_console_tty_wins_over_any_name(
 fn is_stripe_blink(s: &Style) -> bool {
     s.add_modifier.contains(Modifier::SLOW_BLINK)
 }
+
+/// the time of a striped row is #bcbcbc (#808080 sinks into #444444); on a black row it stays #808080
+#[test]
+fn the_stamp_lifts_to_the_lighter_gray_on_a_stripe_only() {
+    use crate::palette::{READ, READ_STRIPE};
+    let set = EmoteSet::default();
+    let stamp_of = |stripe: bool| {
+        let mut m = msg("hi", stripe);
+        m.extra.ts = 1_700_000_000;
+        let look = Look {
+            zebra: true,
+            stamps: true,
+            ..look(true)
+        };
+        let rows = layout_message(&m, &set, crate::layout::EmoteMode::Text, 40, &look);
+        let on = crate::zebra::is_stripe(&rows[0].line.style);
+        let first = rows[0].line.spans[0].style.fg;
+        (on, first)
+    };
+    assert_eq!(stamp_of(true), (true, Some(READ_STRIPE)));
+    assert_eq!(stamp_of(false), (false, Some(READ)));
+    assert_eq!(READ, ratatui::style::Color::Rgb(0x80, 0x80, 0x80));
+    assert_eq!(READ_STRIPE, ratatui::style::Color::Rgb(0xbc, 0xbc, 0xbc));
+}

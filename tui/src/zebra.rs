@@ -165,6 +165,12 @@ pub(crate) fn is_stripe(s: &Style) -> bool {
 pub(crate) fn apply(rows: &mut [RowPlan], style: Style, reply: bool) {
     for r in rows.iter_mut().skip(usize::from(reply)) {
         r.line.style = style;
+        // the dim gray sinks into the stripe: its words (the stamp first) wear the lighter one
+        for sp in &mut r.line.spans {
+            if sp.style.fg == Some(palette::READ) {
+                sp.style.fg = Some(palette::READ_STRIPE);
+            }
+        }
     }
 }
 

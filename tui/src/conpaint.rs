@@ -15,7 +15,7 @@
 //! own palette the same slots hold the kernel's VGA colours and the same law applies, folded to the
 //! nearest of those.
 
-use crate::palette::READ;
+use crate::palette::{READ, READ_STRIPE};
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 
@@ -59,7 +59,7 @@ fn raw(c: Color, t: Tier) -> Option<usize> {
         // `& 7`, so the dim yellow of a fill stays as it is
         Color::Yellow | Color::Indexed(3) => Some(11),
         // the dim text gray
-        c if c == READ => Some(t.dim()),
+        c if c == READ || c == READ_STRIPE => Some(t.dim()),
         Color::Rgb(r, g, b) => Some(fold(r, g, b, t)),
         Color::Indexed(n) if n < 16 => Some(n as usize),
         Color::Indexed(n) => {
