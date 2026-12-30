@@ -1138,6 +1138,19 @@ fn youtube_body(channel: &str, text: &str, send_id: &str) -> Value {
     b
 }
 
+/// youtube's own reason on a refused line (`detail`), as one clean short line; none when it has no words
+fn youtube_detail(v: &Value) -> Option<String> {
+    let d = heatsync_core::sanitize::clean(v.get("detail")?.as_str()?);
+    let d: String = d
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(80)
+        .collect();
+    (!d.is_empty()).then_some(d)
+}
+
 /// the words for a refused youtube send: the server's code picks the sentence, the server's own words
 /// are never echoed for a code that is known.
 fn youtube_words(status: u16, v: &Value, base: &str) -> String {
@@ -1153,7 +1166,12 @@ fn youtube_words(status: u16, v: &Value, base: &str) -> String {
         Some("not_live") => tr("hsauth.yt_not_live").into(),
         Some("chat_disabled") => tr("hsauth.yt_chat_off").into(),
         Some("quota_exhausted") => tr("hsauth.yt_quota").into(),
-        Some("rejected") => tr("hsauth.yt_rejected").into(),
+        // youtube refused this line and the route carries its own reason (a blocked word, members only, a ban):
+        // said as youtube said it, one clean line, cut short. none: the plain refusal
+        Some("rejected") => match youtube_detail(v) {
+            Some(why) => format!("youtube: {why}"),
+            None => tr("hsauth.yt_rejected").into(),
+        },
         Some("upstream") => tr("hsauth.yt_upstream").into(),
         Some("duplicate") => tr("hsauth.yt_duplicate").into(),
         _ => explain(status, v, base),
@@ -2521,6 +2539,41 @@ mod tests {
             .send_told(Platform::Youtube, "@m", &wide, None, "", Default::default())
             .0
             .is_ok());
+    }
+
+    #[test]
+    fn a_youtube_refusal_that_carries_youtubes_own_reason_says_it() {
+        let f = Fake::new(
+            [
+                json!({"error_code": "rejected", "detail": "Subscribers-only mode"}),
+                json!({"error_code": "rejected", "detail": "  "}),
+                json!({"error_code": "rejected", "detail": "x".repeat(400)}),
+                json!({"error_code": "rejected", "detail": "bad\u{1b}[31m word\n"}),
+                json!({"error_code": "not_live", "detail": "ignored"}),
+            ]
+            .map(|v| Ok((422, v)))
+            .to_vec(),
+        );
+        let c = client(&f);
+        let said: Vec<String> = (0..5)
+            .map(|_| {
+                c.send_told(Platform::Youtube, "@m", "hi", None, "", Default::default())
+                    .0
+                    .unwrap_err()
+            })
+            .collect();
+        assert_eq!(said[0], "youtube: Subscribers-only mode");
+        assert_eq!(
+            said[1],
+            "youtube refused it — slow mode, members-only or a ban?"
+        );
+        assert!(said[2].chars().count() <= 90, "{}", said[2]);
+        assert!(
+            !said[3].contains('\u{1b}') && !said[3].contains('\n'),
+            "{:?}",
+            said[3]
+        );
+        assert_eq!(said[4], "that stream is not live");
     }
 
     #[test]
