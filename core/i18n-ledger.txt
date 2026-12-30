@@ -482,6 +482,7 @@ input.follow_gone	522149b7	c3c6cdcc
 input.follow_local	c87d66fd	b3cbb1a5
 input.follow_moved	4bd52a91	a54c4224
 input.follow_noid	18dea206	375cbded
+input.follow_watch	08e1d300	20c8776a
 input.hide_events_done	0c123a6b	bbe1a17f
 input.hide_events_done_here	8034645a	2d7a3409
 input.hide_events_moved	f0db178f	29adfd23

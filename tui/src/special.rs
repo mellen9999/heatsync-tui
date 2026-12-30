@@ -189,6 +189,7 @@ impl State {
             followed: Vec::new(),
             follow_ids: Default::default(),
             local_follows: Default::default(),
+            local_watch: Default::default(),
             import_busy: false,
             import_said: None,
             import_none: false,
