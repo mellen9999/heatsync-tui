@@ -101,6 +101,8 @@ pub(crate) struct State {
     pub(crate) follow_ids: std::collections::HashSet<String>,
     /// follows made with no login, kept on this machine until the account can take them.
     pub(crate) local_follows: heatsync_core::localfollows::Follows,
+    /// channels followed by name only, for live lines: kept on this machine, never moved to an account (`localwatch`).
+    pub(crate) local_watch: heatsync_core::localwatch::Watch,
     /// a twitch follows read is out (`feedimport`): a second press waits for it.
     pub(crate) import_busy: bool,
     /// the last thing that read said it was doing (the page and the code first): a second press shows it again.

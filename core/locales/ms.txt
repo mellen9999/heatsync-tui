@@ -338,6 +338,7 @@ input.follow_already=sudah mengikut {name}
 input.follow_gone=berhenti mengikut {name}
 input.follow_noid=tidak dapat tahu siapa itu
 input.follow_local=mengikut {name} · disimpan pada peranti ini, dipindah ke akaun anda semasa log masuk · buat asal: /unfollow {name}
+input.follow_watch=mengikuti {name} pada peranti ini · baris siaran langsung sahaja, tanpa akaun heatsync · buat asal: /unfollow {name}
 input.follow_moved={n} ikutan dipindahkan ke akaun anda
 input.follow_full=had tanpa akaun ialah 200 ikutan
 input.follow_also=juga di {site}: {url}

@@ -338,6 +338,7 @@ input.follow_already=pinapanood mo na si {name}
 input.follow_gone=hindi mo na pinapanood si {name}
 input.follow_noid=hindi malaman kung sino iyon
 input.follow_local=pinapanood mo na si {name} · naka-save sa device na ito, lilipat sa account mo kapag nag-log in · bawiin: /unfollow {name}
+input.follow_watch=sinusundan mo si {name} sa device na ito · live na linya lang, walang heatsync account · bawiin: /unfollow {name}
 input.follow_moved={n} follow ang inilipat sa account mo
 input.follow_full=ang limitasyon nang walang account ay 200 follow
 input.follow_also=nasa {site} din: {url}

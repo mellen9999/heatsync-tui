@@ -338,6 +338,7 @@ input.follow_already=already following {name}
 input.follow_gone=unfollowed {name}
 input.follow_noid=can't tell who that is
 input.follow_local=following {name} · kept on this device, joins your account at login · undo: /unfollow {name}
+input.follow_watch=following {name} on this device · live lines only, no heatsync account · undo: /unfollow {name}
 input.follow_moved={n} follows moved to your account
 input.follow_full=200 follows is the limit without an account
 input.follow_also=also on {site}: {url}

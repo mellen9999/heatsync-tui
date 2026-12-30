@@ -338,6 +338,7 @@ input.follow_already=이미 {name}을(를) 팔로우 중입니다
 input.follow_gone={name} 팔로우를 취소했습니다
 input.follow_noid=누구인지 알 수 없습니다
 input.follow_local={name}을(를) 팔로우했습니다 · 이 기기에 저장, 로그인하면 계정으로 옮겨져요 · 되돌리기: /unfollow {name}
+input.follow_watch=이 기기에서 {name} 팔로우 중 · 라이브 알림만, heatsync 계정 없음 · 취소: /unfollow {name}
 input.follow_moved=팔로우 {n}개를 계정으로 옮겼어요
 input.follow_full=계정 없이는 최대 200명까지 팔로우할 수 있어요
 input.follow_also={site}에도 있음: {url}

@@ -338,6 +338,7 @@ input.follow_already=已经在关注 {name}
 input.follow_gone=已取消关注 {name}
 input.follow_noid=无法确定是谁
 input.follow_local=已关注 {name} · 保存在本设备上，登录后转入你的账号 · 撤销: /unfollow {name}
+input.follow_watch=在此设备上关注 {name} · 仅直播提示，无需 heatsync 账号 · 撤销：/unfollow {name}
 input.follow_moved=已将 {n} 个关注转入你的账号
 input.follow_full=没有账号最多关注 200 个
 input.follow_also=也在 {site}：{url}

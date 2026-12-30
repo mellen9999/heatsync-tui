@@ -514,6 +514,9 @@ pub(crate) fn drain(app: &mut App) {
             Msg::LocalFollow { id, name, also } => {
                 app.status = Some(crate::localfollow::follow(app, &id, &name, also.as_deref()));
             }
+            Msg::LocalWatch { platform, login } => {
+                app.status = Some(crate::localwatch::follow(app, platform, &login));
+            }
             Msg::NoteFrom {
                 platform,
                 login,

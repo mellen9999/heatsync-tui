@@ -338,6 +338,7 @@ input.follow_already=вече следваш {name}
 input.follow_gone=вече не следваш {name}
 input.follow_noid=не мога да разбера кой е това
 input.follow_local=следваш {name} · запазено на това устройство, преминава към акаунта при вход · отмяна: /unfollow {name}
+input.follow_watch=следваш {name} на това устройство · само редове за ефир, без акаунт в heatsync · отмяна: /unfollow {name}
 input.follow_moved={n} последвания са преместени в акаунта ви
 input.follow_full=лимитът е 200 последвания без акаунт
 input.follow_also=също в {site}: {url}

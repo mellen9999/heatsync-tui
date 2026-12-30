@@ -338,6 +338,7 @@ input.follow_already=du følger allerede {name}
 input.follow_gone=du følger ikke længere {name}
 input.follow_noid=kan ikke se, hvem det er
 input.follow_local=du følger nu {name} · gemt på denne enhed, flyttes til din konto ved login · fortryd: /unfollow {name}
+input.follow_watch=du følger {name} på denne enhed · kun live-linjer, ingen heatsync-konto · fortryd: /unfollow {name}
 input.follow_moved={n} følger flyttet til din konto
 input.follow_full=grænsen er 200 følgere uden konto
 input.follow_also=også på {site}: {url}

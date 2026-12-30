@@ -338,6 +338,7 @@ input.follow_already=już obserwujesz {name}
 input.follow_gone=nie obserwujesz już {name}
 input.follow_noid=nie wiadomo, kto to
 input.follow_local=obserwujesz {name} · zapisane na tym urządzeniu, po zalogowaniu trafi na twoje konto · cofnij: /unfollow {name}
+input.follow_watch=obserwujesz {name} na tym urządzeniu · tylko linie o transmisji, bez konta heatsync · cofnij: /unfollow {name}
 input.follow_moved={n} obserwowanych przeniesiono na twoje konto
 input.follow_full=bez konta limit to 200 obserwowanych
 input.follow_also=też na {site}: {url}

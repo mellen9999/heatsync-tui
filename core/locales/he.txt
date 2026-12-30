@@ -338,6 +338,7 @@ input.follow_already=כבר עוקב אחרי {name}
 input.follow_gone=הפסקת לעקוב אחרי {name}
 input.follow_noid=אי אפשר לדעת מי זה
 input.follow_local=עוקב אחרי {name} · נשמר במכשיר הזה, יועבר לחשבון שלך בהתחברות · ביטול: /unfollow {name}
+input.follow_watch=אתה עוקב אחרי {name} במכשיר הזה · שורות שידור חי בלבד, בלי חשבון heatsync · ביטול: /unfollow {name}
 input.follow_moved={n} מעקבים הועברו לחשבון שלך
 input.follow_full=המגבלה ללא חשבון היא 200 מעקבים
 input.follow_also=גם ב-{site}: {url}

@@ -154,6 +154,8 @@ struct Job {
     src: Option<Arc<Source>>,
     look: Option<Look>,
     follows: Vec<Dev>,
+    /// the channels followed by name only (`localwatch`): asked on their own, whichever source is read
+    watch: Vec<Dev>,
     /// every followed channel's category is due: who is followed, as last read
     games: Option<FollowIds>,
     /// the channels open as tabs (twitch and kick), followed or not
@@ -248,6 +250,18 @@ fn devices(list: &Follows) -> Vec<Dev> {
     out
 }
 
+/// the channels followed by name only, as live-status takes them (no id: they have none).
+fn watched(list: &heatsync_core::localwatch::Watch) -> Vec<Dev> {
+    list.list()
+        .iter()
+        .map(|(platform, login)| Dev {
+            platform: *platform,
+            login: login.clone(),
+            id: String::new(),
+        })
+        .collect()
+}
+
 /// the twitch and kick channels open as tabs, as names live-status takes (no id: a tab knows none).
 fn open_tabs(app: &App) -> Vec<Dev> {
     let mut out: Vec<Dev> = Vec::new();
@@ -323,12 +337,18 @@ fn tick_at(app: &mut App, at: Instant) {
     );
     let account = app.hs.clone().filter(|c| !c.device);
     let tabs = open_tabs(app);
+    let watch = watched(&app.special.local_watch);
     let st = &mut app.special.live_rows;
     if st.signed != signed {
         st.reset();
         st.signed = signed;
     }
-    if st.inflight || (account.is_none() && src.is_none() && follows.is_empty() && tabs.is_empty())
+    if st.inflight
+        || (account.is_none()
+            && src.is_none()
+            && follows.is_empty()
+            && watch.is_empty()
+            && tabs.is_empty())
     {
         return;
     }
@@ -355,6 +375,7 @@ fn tick_at(app: &mut App, at: Instant) {
         src,
         look: st.look.clone(),
         follows,
+        watch,
         games,
         tabs,
         before: (
@@ -414,6 +435,7 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
     // a channel whose tab was closed since the last read is not a stream ending: it leaves the book quietly
     let open: HashSet<(Platform, String)> = open_tabs(app)
         .into_iter()
+        .chain(watched(&app.special.local_watch))
         .map(|d| (d.platform, d.login))
         .collect();
     let st = &mut app.special.live_rows;
@@ -507,11 +529,14 @@ fn round(job: Job) -> Answer {
         src,
         mut look,
         follows,
+        watch,
         games,
         tabs,
         before,
         ends,
     } = job;
+    // the names read on their own beside any source: the ones followed by name only, then the open tabs
+    let tabs = with_tabs(&watch, &tabs);
     if let Some(c) = &account {
         if let Some(streams) = c.following() {
             return account_round(streams, &tabs, &before, &ends, look);
@@ -567,6 +592,7 @@ fn round(job: Job) -> Answer {
                         .cloned()
                         .collect();
                     // twitch's list names no kick channel: the kick follows kept on this machine are asked on their own
+                    // (the ones followed by name only are already among the tabs, twitch's too: it may not list them)
                     let kick: Vec<Dev> = follows
                         .iter()
                         .filter(|d| d.platform == Platform::Kick)

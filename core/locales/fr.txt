@@ -338,6 +338,7 @@ input.follow_already=tu suis déjà {name}
 input.follow_gone=tu ne suis plus {name}
 input.follow_noid=impossible de savoir qui c'est
 input.follow_local=tu suis {name} · gardé sur cet appareil, passe sur ton compte à la connexion · annuler: /unfollow {name}
+input.follow_watch=tu suis {name} sur cet appareil · lignes de direct seulement, sans compte heatsync · annuler : /unfollow {name}
 input.follow_moved={n} abonnements transférés sur ton compte
 input.follow_full=la limite sans compte est de 200 suivis
 input.follow_also=aussi sur {site} : {url}

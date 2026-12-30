@@ -57,6 +57,7 @@ pub mod links;
 pub mod list;
 pub mod livedots;
 pub mod localfollows;
+pub mod localwatch;
 pub mod lock;
 pub mod logline;
 pub mod mark;

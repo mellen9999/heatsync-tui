@@ -1186,3 +1186,48 @@ fn twitchs_own_list_is_read_every_thirty_seconds() {
     poll(&mut a, t + FAST);
     assert_eq!(words(&a), ["new_7 went live — Myst"]);
 }
+
+/// channels followed by name only (no heatsync id, no twitch follow): with no login at all they are asked of live-status
+/// and a go-live lands as a row, the game on it when the server names it
+#[test]
+fn channels_followed_by_name_only_say_went_live_with_no_login_at_all() {
+    let (status, asked) = script(vec![
+        said(r#"{"live":[],"kickLive":[]}"#),
+        said(r#"{"live":["amy_7"],"kickLive":["kim"],"games":{"amy_7":"Doom"}}"#),
+    ]);
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    assert!(a.special.local_follows.is_empty());
+    a.special
+        .local_watch
+        .add(heatsync_core::Platform::Twitch, "Amy_7");
+    a.special
+        .local_watch
+        .add(heatsync_core::Platform::Kick, "kim");
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty(), "the first read is the book, not news");
+    let first = asked.lock().unwrap()[0].clone();
+    assert!(first.0.contains(&"amy_7".to_string()) && first.1.contains(&"kim".to_string()));
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["kim went live", "amy_7 went live — Doom"]);
+}
+
+/// a twitch login that reads follows does not list a channel the person never followed on twitch: the name-only
+/// ones are asked on their own beside it, so they are not lost to the better source
+#[test]
+fn a_twitch_login_does_not_take_the_name_only_channels_away() {
+    let (base, _) = helix(|_, _| page(&[stream("amy_7", "Doom")], None));
+    let (status, asked) = script(vec![
+        said(r#"{"live":[],"kickLive":[]}"#),
+        said(r#"{"live":[],"kickLive":["kim"]}"#),
+    ]);
+    let mut a = app(Some(login(&[FOLLOWS])), &base, status);
+    a.special
+        .local_watch
+        .add(heatsync_core::Platform::Kick, "kim");
+    let mut t = start(&mut a, Instant::now());
+    assert!(asked.lock().unwrap()[0].1.contains(&"kim".to_string()));
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["kim went live"]);
+}

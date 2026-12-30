@@ -84,6 +84,11 @@ pub(crate) enum Msg {
     },
     /// `/kickfollows` finished (`kickfollows`): who was found or followed, and how many were there or missed.
     KickFollows(Box<crate::kickfollows::Got>),
+    /// a typed name heatsync has no account for, followed on this machine by name for its live lines.
+    LocalWatch {
+        platform: Platform,
+        login: String,
+    },
     /// a post made with no login: the site's key to it goes on this machine's list, and the person is told
     /// that only this machine holds it.
     PostTicket {

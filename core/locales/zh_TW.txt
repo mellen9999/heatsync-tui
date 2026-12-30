@@ -338,6 +338,7 @@ input.follow_already=已經在追蹤 {name}
 input.follow_gone=已取消追蹤 {name}
 input.follow_noid=無法確定是誰
 input.follow_local=已追蹤 {name} · 儲存在此裝置上，登入後轉入你的帳號 · 復原: /unfollow {name}
+input.follow_watch=在此裝置上追蹤 {name} · 僅直播提示，無需 heatsync 帳號 · 復原：/unfollow {name}
 input.follow_moved=已將 {n} 個追蹤轉入你的帳號
 input.follow_full=沒有帳號最多追蹤 200 個
 input.follow_also=也在 {site}：{url}

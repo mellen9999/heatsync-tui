@@ -149,8 +149,12 @@ fn signed_out(app: &mut App, who: Who, on: bool) {
             .id
             .clone()
             .or_else(|| localfollow::named(app, &who.name).map(|e| e.id));
+        let name = who.name.trim_start_matches('@').to_lowercase();
         app.status = Some(match id {
             Some(id) if localfollow::forget(app, &id) => said("input.follow_gone", &who.name),
+            _ if crate::localwatch::forget(app, who.from, &name) => {
+                said("input.follow_gone", &who.name)
+            }
             _ => tr("input.follow_noid").into(),
         });
         return;
@@ -178,6 +182,11 @@ fn signed_out(app: &mut App, who: Who, on: bool) {
                 id,
                 name: if name.is_empty() { who.name } else { name },
                 also: also(&linked, who.from),
+            },
+            // heatsync has no account for them: the channel is still followed here, for its live lines
+            Ok(None) if matches!(who.from, Platform::Twitch | Platform::Kick) => Msg::LocalWatch {
+                platform: who.from,
+                login: who.name,
             },
             Ok(None) => Msg::Say(nobody(&who.name)),
             Err(e) => Msg::Say(e),

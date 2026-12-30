@@ -338,6 +338,7 @@ input.follow_already=segui già {name}
 input.follow_gone=non segui più {name}
 input.follow_noid=non si capisce chi sia
 input.follow_local=ora segui {name} · salvato su questo dispositivo, passa al tuo account al login · annulla: /unfollow {name}
+input.follow_watch=segui {name} su questo dispositivo · solo righe di live, senza account heatsync · annulla: /unfollow {name}
 input.follow_moved={n} follow spostati sul tuo account
 input.follow_full=il limite senza account è 200 seguiti
 input.follow_also=anche su {site}: {url}

@@ -159,6 +159,7 @@ mod livetabs;
 mod loadtime_tests;
 mod localfollow;
 mod localhide;
+mod localwatch;
 mod lock;
 mod logoutall;
 #[cfg(test)]
@@ -786,6 +787,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     if !mock_mode {
         // the feed tab opens on follows, which reads this machine's list: load it first
         app.special.local_follows = localfollow::load();
+        app.special.local_watch = localwatch::load();
         app.special.local_tags = devlists::load_tags();
         app.special.local_saved = devlists::load_saved();
         special::restore(&mut app, &cfg.special);

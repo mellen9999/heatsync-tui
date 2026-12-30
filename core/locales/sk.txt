@@ -338,6 +338,7 @@ input.follow_already={name} už sleduješ
 input.follow_gone={name} už nesleduješ
 input.follow_noid=nedá sa zistiť, kto to je
 input.follow_local=sleduješ {name} · uložené na tomto zariadení, po prihlásení prejde na váš účet · späť: /unfollow {name}
+input.follow_watch=sleduješ {name} na tomto zariadení · iba riadky o vysielaní, bez účtu heatsync · späť: /unfollow {name}
 input.follow_moved={n} sledovaní presunutých na váš účet
 input.follow_full=bez účtu je limit 200 sledovaných
 input.follow_also=aj na {site}: {url}

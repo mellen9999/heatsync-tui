@@ -338,6 +338,7 @@ input.follow_already=je volgt {name} al
 input.follow_gone=je volgt {name} niet meer
 input.follow_noid=kan niet zien wie dat is
 input.follow_local=je volgt nu {name} · bewaard op dit apparaat, gaat bij het inloggen naar je account · ongedaan: /unfollow {name}
+input.follow_watch=je volgt {name} op dit apparaat · alleen live-regels, geen heatsync-account · ongedaan: /unfollow {name}
 input.follow_moved={n} follows verplaatst naar je account
 input.follow_full=zonder account is de limiet 200 volgers
 input.follow_also=ook op {site}: {url}
