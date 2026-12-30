@@ -13,6 +13,7 @@ what changed in each release, newest first. the release workflow copies the sect
 ### chat
 
 - twitch, kick and youtube draw as their own logos in place of `[T]` `[K]` `[Y]` where the terminal draws pictures, a send to several chats wears each chat's logo, and `[H]` is gone. youtube's icon shows only on a line with a valid video, and a click on it opens the video
+- a send wears the logo of each chat the server names, a bare count draws the one chat the row was seen in, and the message box's twitch and kick chips are logos where pictures draw
 - a click on a send chip sends to that channel alone; ctrl or shift + click adds or takes one out (mouse on)
 - heatsync name paints move and sit on their scene (gradient slide, hue, breath, glint, sparkle, ripple, flicker, neon, type, glitch, the backdrop's twinkling weather), 8 frames a second only while a moving paint is on screen and the window is in front, keys always first
 - a live line lands at the bottom in arrival order whatever time its platform stamped it, in a merged twitch and kick tab too. a youtube poll comes out a line at a time at the gaps youtube stamped
@@ -22,9 +23,14 @@ what changed in each release, newest first. the release workflow copies the sect
 - a streamer's own ffz mod and vip badge art stands in for twitch's; a line from another room wears its own room's badge pictures
 - tab on a channel emote draws the picture, not a square: the open room's emotes are built at idle with the globals
 - a file that flips every 20ms is drawn every 20ms
+- a went-live title draws its emotes at chat size: the streamer's own room and the globals, never the open tab's
 - under tmux's sixel cap emotes take the pictures first and badge pictures go to the newest four lines; a youtube link in a lively room or a history line still gets its still
 - a room with no emotes is an answer, not "can't reach heatsync, retrying"; a signed-out kick or youtube room says read-only
 - the type-a-message card of the tour says how to start sending (`q`, then `heatsync-tui login twitch`, no account), in all 34 languages
+
+### person card
+
+- follow on twitch, follow on kick and subscribe on youtube on a person's card: plain links to their own page, nothing sent anywhere. a followers-only refusal names the page to follow on
 
 ### follows and rows
 
