@@ -65,6 +65,15 @@ impl StreamEvents {
         }
     }
 
+    /// a read of the follows says this channel is on `game`: a switch to it is no news (a frame whose "previous
+    /// game" was stale), as the extension's live list seeds its own. what a row already told is never overridden.
+    pub fn learn_game(&mut self, platform: Platform, channel: &str, game: &str) {
+        let k = (platform, channel.to_lowercase());
+        if !game.is_empty() && !self.game.contains_key(&k) {
+            self.note_game(k, game.to_string());
+        }
+    }
+
     /// may this hot-chat callout show: the first for its channel in [`SPIKE_GAP_MS`]. asking is taking the
     /// slot.
     pub fn spike_due(&mut self, line: &ChatLine, now_ms: u64) -> bool {
@@ -274,6 +283,24 @@ mod tests {
     fn real_switch_is_shown_at_once() {
         let mut s = StreamEvents::new();
         assert_eq!(whats(&s.push(update("c", "B", "A"), 0)), ["switched to B"]);
+    }
+
+    #[test]
+    fn a_game_the_follows_read_already_holds_is_never_a_switch_to_it() {
+        let mut s = StreamEvents::new();
+        // a read of the follows says the channel is on B; a frame whose "previous game" was stale (A) is no switch
+        s.learn_game(Platform::Twitch, "c", "B");
+        assert!(s.push(update("c", "B", "A"), 0).is_empty());
+        // another real switch still shows, and a read never overrides what a row told
+        assert_eq!(
+            whats(&s.push(update("c", "C", "B"), 1_000)),
+            ["switched to C"]
+        );
+        s.learn_game(Platform::Twitch, "c", "B");
+        assert!(s.push(update("c", "C", "B"), 120_000).is_empty());
+        // nothing learned for a game that is empty
+        s.learn_game(Platform::Twitch, "d", "");
+        assert_eq!(whats(&s.push(update("d", "B", "A"), 0)), ["switched to B"]);
     }
 
     #[test]

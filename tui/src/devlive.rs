@@ -423,6 +423,13 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
         }
     }
     st.tabs = open;
+    // the game each live channel is on, as this read says it: what a frame's stale "previous game" cannot turn into a
+    // switch (learned after the changes below are told, so a real switch of this read still shows)
+    let held: Vec<(Platform, String, String)> = lives
+        .iter()
+        .filter(|l| !l.game.is_empty())
+        .map(|l| (l.platform, l.login.clone(), l.game.clone()))
+        .collect();
     let fed = st.tracker.feed(lives, clock::now_secs());
     app.streams.seed_live(fed.seen);
     fill_went_live(app, &learned);
@@ -451,6 +458,9 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
         if let Some(l) = streampoll::line(&c) {
             crate::feed::take_line(app, l, now);
         }
+    }
+    for (p, login, game) in held {
+        app.streams.learn_game(p, &login, &game);
     }
 }
 
