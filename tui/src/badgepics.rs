@@ -92,6 +92,8 @@ struct Role {
 
 /// the only hosts a badge picture is fetched from: twitch's own, and ours.
 const TWITCH_CDN: &str = "https://static-cdn.jtvnw.net/";
+/// a streamer's own mod and vip art (ffz), the one other place a room badge may come from.
+const FFZ_ROOM_CDN: &str = "https://cdn.frankerfacez.com/room-badge/";
 
 /// one room's badge pictures, by what picks them.
 #[derive(Default, Debug, PartialEq)]
@@ -118,6 +120,32 @@ impl Map {
         Map {
             named,
             tiers: Vec::new(),
+        }
+    }
+
+    /// a channel's own ffz mod and vip art (`/api/badges/ffz/<login>`) standing in for twitch's
+    /// `moderator/1` and `vip/1` there, as in the extension and the desktop app: 2x first, then 1x
+    /// (mod also `moderator_badge`). a room without any answers nulls, and nothing changes.
+    pub(crate) fn ffz_room(&mut self, v: &Value) {
+        let pick = |k: &str| {
+            let o = v.get(k)?;
+            o.get("2").or_else(|| o.get("1"))?.as_str()
+        };
+        let rows = [
+            (
+                "moderator/1",
+                pick("mod_urls").or_else(|| v.get("moderator_badge").and_then(Value::as_str)),
+            ),
+            ("vip/1", pick("vip_badge")),
+        ];
+        for (key, url) in rows {
+            let Some(url) = url else { continue };
+            let url = url
+                .strip_prefix("//")
+                .map_or_else(|| url.to_string(), |r| format!("https://{r}"));
+            if url.len() <= 512 && url.starts_with(FFZ_ROOM_CDN) {
+                self.named.insert(key.to_string(), url);
+            }
         }
     }
 
@@ -476,9 +504,29 @@ fn fetch(platform: Platform, channel: &str) -> Option<Map> {
     let url = format!("{BASE}/api/badges/{path}/{}", channel.to_ascii_lowercase());
     let v: Value = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
     Some(match platform {
-        Platform::Twitch => Map::twitch(&v),
+        Platform::Twitch => {
+            let mut map = Map::twitch(&v);
+            if valid_ffz_login(channel) {
+                let url = format!("{BASE}/api/badges/ffz/{}", channel.to_ascii_lowercase());
+                // the streamer's own art is a bonus: no answer leaves twitch's mod and vip
+                if let Some(f) = agent()
+                    .get(&url)
+                    .call()
+                    .ok()
+                    .and_then(|mut r| r.body_mut().read_json::<Value>().ok())
+                {
+                    map.ffz_room(&f);
+                }
+            }
+            map
+        }
         _ => Map::kick(&v),
     })
+}
+
+/// the login shape the ffz route takes: `[a-z0-9_]{1,25}`.
+fn valid_ffz_login(name: &str) -> bool {
+    (1..=25).contains(&name.len()) && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
 /// one place in a name's badge row, in the order they draw.

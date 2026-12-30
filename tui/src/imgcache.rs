@@ -27,6 +27,7 @@ const KEPT: &[&str] = &[
     "https://cdn.7tv.app/badge/",
     "https://cdn.betterttv.net/emote/",
     "https://cdn.frankerfacez.com/emote/",
+    "https://cdn.frankerfacez.com/room-badge/",
     "https://static-cdn.jtvnw.net/emoticons/",
     "https://static-cdn.jtvnw.net/badges/",
     "https://files.kick.com/emotes/",

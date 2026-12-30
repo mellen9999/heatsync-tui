@@ -770,3 +770,53 @@ fn a_line_from_another_room_wears_its_own_rooms_pictures_not_letters() {
     m.extra.channel = "../x".into();
     assert_eq!(at(&pics, &mentions, &m), [None]);
 }
+
+#[test]
+fn a_streamers_ffz_art_stands_in_for_mod_and_vip_and_nothing_else() {
+    let mut m = twitch_map();
+    m.ffz_room(&json!({
+        "mod_urls": {"1": "https://cdn.frankerfacez.com/room-badge/mod/id/1/v/a/1",
+                     "2": "https://cdn.frankerfacez.com/room-badge/mod/id/1/v/a/2"},
+        "vip_badge": {"1": "//cdn.frankerfacez.com/room-badge/vip/id/1/v/b/1"},
+    }));
+    let url = |n, v| m.url(Platform::Twitch, &badge(n, v));
+    // 2x first; a leading // is https
+    assert_eq!(
+        url("moderator", 1),
+        Some("https://cdn.frankerfacez.com/room-badge/mod/id/1/v/a/2")
+    );
+    assert_eq!(
+        url("vip", 1),
+        Some("https://cdn.frankerfacez.com/room-badge/vip/id/1/v/b/1")
+    );
+    // the rest of twitch's map is untouched
+    assert_eq!(url("subscriber", 12), Some(SUB12));
+}
+
+#[test]
+fn ffz_art_falls_back_to_the_old_mod_field_and_drops_hostile_or_empty_answers() {
+    let mut m = twitch_map();
+    m.ffz_room(&json!({"mod_urls": null, "moderator_badge": "https://cdn.frankerfacez.com/room-badge/mod/id/1/v/a/1"}));
+    assert!(m
+        .url(Platform::Twitch, &badge("moderator", 1))
+        .unwrap()
+        .ends_with("/1"));
+    let mut h = twitch_map();
+    h.ffz_room(&json!({"mod_urls": {"2": "https://evil.example/x"}, "vip_badge": {"1": 7}}));
+    // off the ffz room cdn: twitch's own mod picture stays, vip stays a letter
+    assert_eq!(h.url(Platform::Twitch, &badge("moderator", 1)), Some(MOD));
+    assert_eq!(h.url(Platform::Twitch, &badge("vip", 1)), None);
+    let mut n = twitch_map();
+    n.ffz_room(&json!({"mod_urls": null, "vip_badge": null, "moderator_badge": null}));
+    assert_eq!(n, twitch_map());
+    n.ffz_room(&json!(3));
+    assert_eq!(n, twitch_map());
+}
+
+#[test]
+fn only_a_route_shaped_login_asks_ffz() {
+    assert!(valid_ffz_login("nl_kripp"));
+    assert!(!valid_ffz_login(""));
+    assert!(!valid_ffz_login("a-b"));
+    assert!(!valid_ffz_login(&"a".repeat(26)));
+}
