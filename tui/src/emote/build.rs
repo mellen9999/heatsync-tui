@@ -716,4 +716,47 @@ mod tests {
             "not stretched across the base"
         );
     }
+
+    /// nl_kripp 12-30: `ouhh`, a 31x32 7tv emote, drew half size on a phone from its 1x file while the same
+    /// emote, named another way, drew full. A picture here is built to its row's cells from its shape alone: the
+    /// file's own pixels (the 1x or the 4x of the same emote) never change the footprint.
+    #[test]
+    fn an_emote_fills_its_rows_whatever_the_files_pixels() {
+        let picker = super::super::render::test_picker();
+        let load = |b: &[u8]| {
+            image::load_from_memory(b)
+                .expect("the real file")
+                .to_rgba8()
+        };
+        let one = load(include_bytes!("../../tests/fixtures/ouhh-1x.webp"));
+        let four = load(include_bytes!("../../tests/fixtures/ouhh-4x.webp"));
+        assert_eq!(
+            (one.dimensions(), four.dimensions()),
+            ((31, 32), (124, 128))
+        );
+        for rows in [crate::emote::render::EMOTE_H, crate::emote::render::BIG_H] {
+            let small = encode(
+                &picker,
+                vec![(one.clone(), 0)],
+                rows,
+                false,
+                SixelWrap::Bare,
+            )
+            .expect("the 1x builds");
+            let large = encode(
+                &picker,
+                vec![(four.clone(), 0)],
+                rows,
+                false,
+                SixelWrap::Bare,
+            )
+            .expect("the 4x builds");
+            assert_eq!(small.w_cells, large.w_cells, "{rows} rows: one footprint");
+            assert_eq!(
+                small.w_cells,
+                width_cells_in(31.0 / 32.0, 8, 16, rows),
+                "{rows} rows: its own shape"
+            );
+        }
+    }
 }
