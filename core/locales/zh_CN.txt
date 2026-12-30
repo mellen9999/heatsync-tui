@@ -1408,6 +1408,7 @@ draw.h_type=输入
 draw.h_done=完成
 keys.pick_type=在 o 列表中，i 或 / 输入筛选，esc 结束，j k 移动列表
 keys.send_chips=在合并标签的输入框里,alt+shift+1-6 开关发送的第 1 到第 6 个芯片 · ctrl+n 只发给下一个频道 · alt+t alt+k alt+y 切换 twitch, kick, youtube
+keys.send_click=点击：仅发送到这里 · ctrl/shift+点击：添加
 keys.report_line=在消息光标中,! 向 heatsync 的版主举报发送者: 选择理由,添加备注,y 发送
 input.status_send_reply=回复会发到那一行来自的地方
 settings.not_synced=只保存在这台机器上，你的账号没有接受

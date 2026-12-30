@@ -1408,6 +1408,7 @@ draw.h_type=tippen
 draw.h_done=fertig
 keys.pick_type=in der o-liste tippt i oder / einen filter, esc beendet ihn, j k bewegen die liste
 keys.send_chips=in der box eines gemischten tabs schaltet alt+shift+1-6 den 1. bis 6. chip im versand ein oder aus · ctrl+n sendet nur an den nächsten kanal · alt+t alt+k alt+y schalten twitch, kick, youtube
+keys.send_click=klick: nur hierhin senden · ctrl/shift+klick: hinzufügen
 keys.report_line=im nachrichten-cursor meldet ! den absender den heatsync-moderatoren: grund wählen, notiz dazu, y sendet
 input.status_send_reply=eine antwort geht dorthin, woher ihre zeile kam
 settings.not_synced=nur auf diesem gerät gespeichert, dein konto hat es nicht angenommen

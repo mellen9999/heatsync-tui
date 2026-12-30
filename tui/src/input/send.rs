@@ -771,22 +771,9 @@ pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool
     let skip = sits_out(app);
     let streams = &app.streams;
     let live = |p: Platform, n: &str| streams.is_live(p, n);
-    let reply = app
-        .reply
-        .as_ref()
-        .and_then(|(id, _)| answered_from(app.channels.get(app.focus)?, id));
     let Some(ch) = app.channels.get_mut(app.focus).filter(|c| c.merged()) else {
         return false;
     };
-    let held = |ch: &heatsync_core::Channel,
-                live: &dyn Fn(Platform, &str) -> bool|
-     -> Vec<(Platform, String)> {
-        ch.send_legs(&skip, live, reply.as_ref().map(|(p, c)| (*p, c.as_str())))
-            .into_iter()
-            .map(|(p, n)| (p, n.to_string()))
-            .collect()
-    };
-    let before = held(ch, &live);
     // the chip to flip: by its place (alt+shift+digit) or by its platform's first source (alt+t/k/y)
     let at = match k.code {
         KeyCode::Char('n') if ctrl => {
@@ -808,6 +795,32 @@ pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool
         _ => return false,
     };
     let Some(at) = at else { return false };
+    flip_at(app, at);
+    true
+}
+
+/// flip chip `at` of the focused merged tab in or out of the send (never the last one out; a reply held to
+/// the line it answers says so when the flip changes nothing there). no such chip: nothing moves.
+fn flip_at(app: &mut App, at: usize) {
+    let skip = sits_out(app);
+    let streams = &app.streams;
+    let live = |p: Platform, n: &str| streams.is_live(p, n);
+    let reply = app
+        .reply
+        .as_ref()
+        .and_then(|(id, _)| answered_from(app.channels.get(app.focus)?, id));
+    let Some(ch) = app.channels.get_mut(app.focus).filter(|c| c.merged()) else {
+        return;
+    };
+    let held = |ch: &heatsync_core::Channel,
+                live: &dyn Fn(Platform, &str) -> bool|
+     -> Vec<(Platform, String)> {
+        ch.send_legs(&skip, live, reply.as_ref().map(|(p, c)| (*p, c.as_str())))
+            .into_iter()
+            .map(|(p, n)| (p, n.to_string()))
+            .collect()
+    };
+    let before = held(ch, &live);
     let named = ch
         .send_chips(&skip, &live, None)
         .get(at)
@@ -830,7 +843,27 @@ pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool
             }
         }
     }
-    true
+}
+
+/// a mouse click on chip `at` of the focused merged tab. `add` (ctrl or shift held): that source in or out of
+/// the send beside the rest, as alt+shift+1..6 do. plain: the line goes to that source alone. a struck chip
+/// (no way to send on its platform, or a youtube channel not on air) is switched as it always was, held keys
+/// or not.
+pub(crate) fn press_chip(app: &mut App, at: usize, add: bool) {
+    let skip = sits_out(app);
+    let streams = &app.streams;
+    let live = |p: Platform, n: &str| streams.is_live(p, n);
+    let Some(ch) = app.channels.get_mut(app.focus).filter(|c| c.merged()) else {
+        return;
+    };
+    let struck = ch.send_chips(&skip, &live, None).get(at).is_none_or(|c| {
+        c.unlinked || (c.platform == Platform::Youtube && app.live_tabs.is_off_air(&c.name))
+    });
+    if add || struck {
+        flip_at(app, at);
+    } else {
+        ch.only_chip(at, &skip, &live);
+    }
 }
 
 /// the feed refused a line that never went out: when the words are the last solo send, the box is

@@ -1408,6 +1408,7 @@ draw.h_type=kirjoita
 draw.h_done=valmis
 keys.pick_type=o-listassa i tai / kirjoittaa suodattimen, esc lopettaa sen, j k liikuttavat listaa
 keys.send_chips=yhdistetyn välilehden kentässä alt+shift+1-6 kytkee lähetyksen 1.–6. merkin päälle tai pois · ctrl+n lähettää vain seuraavalle kanavalle · alt+t alt+k alt+y vaihtavat twitchin, kickin, youtuben
+keys.send_click=klikkaus: lähetä vain tänne · ctrl/shift+klikkaus: lisää
 keys.report_line=viestikohdistimessa ! ilmiantaa lähettäjän heatsyncin valvojille: valitse syy, lisää huomautus, y lähettää
 input.status_send_reply=vastaus menee sinne, mistä sen rivi tuli
 settings.not_synced=tallennettu vain tälle koneelle, tilisi ei ottanut sitä vastaan

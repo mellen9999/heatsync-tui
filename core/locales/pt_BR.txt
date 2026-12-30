@@ -1408,6 +1408,7 @@ draw.h_type=digitar
 draw.h_done=pronto
 keys.pick_type=na lista o, i ou / digita um filtro, esc termina, j k movem a lista
 keys.send_chips=na caixa de uma aba combinada, alt+shift+1-6 liga ou desliga do 1º ao 6º chip do envio · ctrl+n envia só para o próximo canal · alt+t alt+k alt+y alternam twitch, kick, youtube
+keys.send_click=clique: enviar só aqui · ctrl/shift+clique: adicionar
 keys.report_line=no cursor de mensagens, ! denuncia o autor aos moderadores do heatsync: escolha um motivo, adicione uma nota, y envia
 input.status_send_reply=uma resposta vai para onde a linha dela veio
 settings.not_synced=guardado só nesta máquina, sua conta não aceitou

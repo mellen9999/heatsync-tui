@@ -1408,6 +1408,7 @@ draw.h_type=yaz
 draw.h_done=bitti
 keys.pick_type=o listesinde i veya / filtre yazar, esc bitirir, j k listeyi gezdirir
 keys.send_chips=birleşik sekmenin kutusunda alt+shift+1-6 gönderimin 1. ile 6. çipini açar veya kapatır · ctrl+n yalnızca sıradaki kanala gönderir · alt+t alt+k alt+y twitch, kick, youtube arasında geçiş yapar
+keys.send_click=tıklama: yalnız buraya gönder · ctrl/shift+tıklama: ekle
 keys.report_line=mesaj imlecinde ! göndereni heatsync moderatörlerine bildirir: bir neden seç, not ekle, y gönderir
 input.status_send_reply=bir yanıt, satırının geldiği yere gider
 settings.not_synced=yalnızca bu makinede saklandı, hesabın kabul etmedi

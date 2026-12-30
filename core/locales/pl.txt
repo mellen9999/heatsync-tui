@@ -1408,6 +1408,7 @@ draw.h_type=pisz
 draw.h_done=gotowe
 keys.pick_type=na liście o i lub / wpisuje filtr, esc go kończy, j k ruszają listą
 keys.send_chips=w polu zakładki połączonej alt+shift+1-6 włącza lub wyłącza 1.–6. znacznik wysyłki · ctrl+n wysyła tylko do następnego kanału · alt+t alt+k alt+y przełączają twitcha, kicka, youtube
+keys.send_click=klik: wyślij tylko tutaj · ctrl/shift+klik: dodaj
 keys.report_line=w kursorze wiadomości ! zgłasza autora moderatorom heatsync: wybierz powód, dodaj notatkę, y wysyła
 input.status_send_reply=odpowiedź trafia tam, skąd przyszła jej linia
 settings.not_synced=zapisane tylko na tym komputerze, twoje konto tego nie przyjęło

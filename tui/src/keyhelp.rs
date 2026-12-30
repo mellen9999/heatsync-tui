@@ -18,6 +18,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("alt+1-9", "keys.jump"),
     ("i", "keys.say"),
     ("alt+shift+1-6", "keys.send_chips"),
+    ("mouse", "keys.send_click"),
     ("o", "keys.pick"),
     ("o *", "keys.follows_all"),
     ("o i", "keys.pick_type"),
@@ -255,6 +256,8 @@ mod tests {
                     "alt+1-9" => true,
                     // the chips' keys are driven in input::tests (alt_shift_digits_flip_that_chip...)
                     "alt+shift+1-6" => true,
+                    // a click on a chip is driven in chipclick_tests
+                    "mouse" => true,
                     // the three keys of the message cursor (spelled `v c`, `v Y`, `v L`) are driven on a
                     // line and must do what the list says, not just appear in the source
                     "c" => in_the_cursor('c').0 == crate::app::InputMode::Card,

@@ -1408,6 +1408,7 @@ draw.h_type=ketik
 draw.h_done=selesai
 keys.pick_type=di daftar o, i atau / mengetik filter, esc mengakhirinya, j k menggeser daftar
 keys.send_chips=di kotak tab gabungan, alt+shift+1-6 menyalakan atau mematikan chip ke-1 sampai ke-6 untuk pengiriman · ctrl+n mengirim hanya ke kanal berikutnya · alt+t alt+k alt+y mengalihkan twitch, kick, youtube
+keys.send_click=klik: kirim hanya ke sini · ctrl/shift+klik: tambah
 keys.report_line=di kursor pesan, ! melaporkan pengirim ke moderator heatsync: pilih alasan, tambah catatan, y mengirim
 input.status_send_reply=balasan pergi ke tempat barisnya berasal
 settings.not_synced=disimpan hanya di mesin ini, akunmu tidak menerimanya

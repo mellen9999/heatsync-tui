@@ -206,6 +206,7 @@ the video is not driven: seek it to the same time yourself.
 - `o` — pick a live channel: `j` `k` move, `i` types a filter (the box's vi keys edit it), `+` merges, `*` opens your live follows · `x` closes this tab
 - `m` — manage your channels
 - a merged tab shows a chip per channel in the box, like [T] [K] [Y], lit where the line goes: `alt+shift+1-6` flips that chip in or out (never the last one) · `ctrl+n` sends to the next channel alone · alt-t, alt-k and alt-y flip twitch, kick and youtube
+- with the mouse on, a click on a chip sends to that channel alone, and ctrl+click or shift+click adds it (or takes it out). the keys above do the same without the mouse
 - `p` — watch this tab's live stream (the same as `/watch`, see watching a stream) · `p` again stops a video on the console
 - `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first); `f` there picks which followed channels and games show their event lines (needs a heatsync login)
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there

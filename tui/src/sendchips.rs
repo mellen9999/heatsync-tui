@@ -39,3 +39,23 @@ pub(crate) fn spans(
     }
     out
 }
+
+/// where each chip stands on the box's first row, as cells from the row's left edge: its place among the
+/// tab's chips and the columns it covers. `lead` = the cells before the first chip's blank (vi's mode tag).
+pub(crate) fn cells(
+    app: &crate::app::App,
+    ch: &Channel,
+    lead: usize,
+) -> Vec<(usize, std::ops::Range<u16>)> {
+    use unicode_width::UnicodeWidthStr;
+    let mut at = lead;
+    let mut out = Vec::new();
+    // `spans` is a blank and a chip for each chip
+    for (i, pair) in spans(app, ch, None).chunks(2).enumerate() {
+        at += pair[0].content.width();
+        let w = pair[1].content.width();
+        out.push((i, at as u16..(at + w) as u16));
+        at += w;
+    }
+    out
+}

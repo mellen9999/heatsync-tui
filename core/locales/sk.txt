@@ -1408,6 +1408,7 @@ draw.h_type=písať
 draw.h_done=hotovo
 keys.pick_type=v zozname o píše filter i alebo /, esc ho ukončí, j k hýbu zoznamom
 keys.send_chips=v poli zlúčenej karty alt+shift+1-6 zapne alebo vypne 1. až 6. čip odoslania · ctrl+n pošle len do ďalšieho kanála · alt+t alt+k alt+y prepínajú twitch, kick, youtube
+keys.send_click=klik: poslať len sem · ctrl/shift+klik: pridať
 keys.report_line=v kurzore správ ! nahlási odosielateľa moderátorom heatsync: vyber dôvod, pridaj poznámku, y odošle
 input.status_send_reply=odpoveď ide tam, odkiaľ prišiel jej riadok
 settings.not_synced=uložené len na tomto počítači, tvoj účet to neprijal

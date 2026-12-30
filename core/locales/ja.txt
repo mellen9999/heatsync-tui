@@ -1408,6 +1408,7 @@ draw.h_type=入力
 draw.h_done=完了
 keys.pick_type=o の一覧で i か / を押すと絞り込みを入力、esc で終了、j k で一覧を動かします
 keys.send_chips=結合タブの入力欄で alt+shift+1-6 は送信の1〜6番目のチップを入り切りする · ctrl+n は次のチャンネルだけに送る · alt+t alt+k alt+y は twitch, kick, youtube を切り替える
+keys.send_click=クリック: ここだけに送信 · ctrl/shift+クリック: 追加
 keys.report_line=メッセージカーソルで ! を押すと送信者を heatsync のモデレーターに通報します: 理由を選び、メモを足し、y で送信
 input.status_send_reply=返信は元の行が来た場所へ送られる
 settings.not_synced=このマシンにだけ保存され、アカウントには受け付けられませんでした

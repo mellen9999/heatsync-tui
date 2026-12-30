@@ -1338,6 +1338,26 @@ impl Channel {
         Some(self.toggle_send(&chip.leg, !chip.on, skip, live))
     }
 
+    /// a click on chip `at`: the line goes to that source alone and every other one goes off. `None` = no such
+    /// chip; `Some(false)` = it already was the only one on (nothing moved); `Some(true)` = the send moved to it.
+    pub fn only_chip(
+        &mut self,
+        at: usize,
+        skip: &[Platform],
+        live: &dyn Fn(Platform, &str) -> bool,
+    ) -> Option<bool> {
+        let chips = self.send_chips(skip, live, None);
+        let chip = chips.get(at)?;
+        if chip.on && chips.iter().filter(|c| c.on).count() == 1 {
+            return Some(false);
+        }
+        let legs = self.legs();
+        let linked: Vec<&str> = legs.iter().map(|l| l.id.as_str()).collect();
+        let next = sendto::Targets::only(&linked, &chip.leg);
+        self.send = next;
+        Some(true)
+    }
+
     /// what the tab is called on screen: the name without a youtube handle's `@`, or the channel's
     /// own name for a youtube tab that knows it (`owner`). the name itself stays the feed's key
     /// (subscribe, save); the platform is the `·yt` mark beside it, never a prefix.

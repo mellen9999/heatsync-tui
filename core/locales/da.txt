@@ -1408,6 +1408,7 @@ draw.h_type=skriv
 draw.h_done=færdig
 keys.pick_type=i o-listen skriver i eller / et filter, esc afslutter det, j k flytter listen
 keys.send_chips=i boksen på en sammenlagt fane slår alt+shift+1-6 den 1. til 6. chip i afsendelsen til eller fra · ctrl+n sender kun til den næste kanal · alt+t alt+k alt+y skifter twitch, kick, youtube
+keys.send_click=klik: send kun hertil · ctrl/shift+klik: tilføj
 keys.report_line=i beskedmarkøren anmelder ! afsenderen til heatsyncs moderatorer: vælg en grund, tilføj en note, y sender
 input.status_send_reply=et svar går derhen, hvor dets linje kom fra
 settings.not_synced=gemt kun på denne maskine, din konto tog ikke imod det

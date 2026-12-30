@@ -1408,6 +1408,7 @@ draw.h_type=gépel
 draw.h_done=kész
 keys.pick_type=az o listában az i vagy a / szűrőt gépel, az esc befejezi, a j k mozgatja a listát
 keys.send_chips=az egyesített lap dobozában az alt+shift+1-6 az 1.–6. küldési chipet be- vagy kikapcsolja · a ctrl+n csak a következő csatornára küld · az alt+t alt+k alt+y a twitchet, kicket, youtube-ot kapcsolja
+keys.send_click=kattintás: csak ide küld · ctrl/shift+kattintás: hozzáad
 keys.report_line=az üzenetkurzorban a ! jelenti a küldőt a heatsync moderátorainak: válassz okot, adj hozzá megjegyzést, y küld
 input.status_send_reply=a válasz oda megy, ahonnan a sora jött
 settings.not_synced=csak ezen a gépen van elmentve, a fiókod nem fogadta el

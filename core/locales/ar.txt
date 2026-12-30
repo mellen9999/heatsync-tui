@@ -1408,6 +1408,7 @@ draw.h_type=اكتب
 draw.h_done=تم
 keys.pick_type=في قائمة o، i أو / يكتب مرشّحًا، esc ينهيه، j k تحرّك القائمة
 keys.send_chips=في مربع علامة تبويب مدمجة، يشغّل alt+shift+1-6 الشريحة من 1 إلى 6 في الإرسال أو يطفئها · ctrl+n يرسل إلى القناة التالية فقط · alt+t alt+k alt+y تبدّل twitch وkick وyoutube
+keys.send_click=انقر: الإرسال هنا فقط · ctrl/shift+انقر: إضافة
 keys.report_line=في مؤشر الرسائل، ! يبلّغ مشرفي heatsync عن المرسل: اختر سببا، أضف ملاحظة، y يرسل
 input.status_send_reply=الرد يذهب إلى حيث جاء سطره
 settings.not_synced=محفوظ على هذا الجهاز فقط، حسابك لم يقبله

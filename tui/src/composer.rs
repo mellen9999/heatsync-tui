@@ -127,6 +127,35 @@ pub(crate) fn lead(app: &App, here: Option<&Channel>) -> Vec<Span<'static>> {
     spans
 }
 
+/// the box's chips as click targets (the mouse only): each on the box's first row, where `lead` draws it.
+/// `area` = where the first row is drawn.
+pub(crate) fn chip_hits(app: &App, here: Option<&Channel>, area: Rect) {
+    if !app.mouse {
+        return;
+    }
+    let Some(ch) = here.filter(|ch| ch.merged() && !ch.kind.is_special()) else {
+        return;
+    };
+    // vi's mode tag stands first in the lead while it is not typing
+    let tag = if app.line.mode() == edit::Mode::Normal {
+        format!("{} ", tr("draw.normal")).width()
+    } else {
+        0
+    };
+    let mut hits = app.hits.borrow_mut();
+    for (i, r) in crate::sendchips::cells(app, ch, tag) {
+        let x1 = (area.x + r.end).min(area.right());
+        if area.x + r.start < x1 {
+            hits.push(crate::mouse::Hit {
+                y: area.y,
+                x0: area.x + r.start,
+                x1,
+                what: crate::mouse::What::Chip(i),
+            });
+        }
+    }
+}
+
 fn cells(spans: &[Span]) -> usize {
     spans.iter().map(|s| s.content.width()).sum()
 }
@@ -285,6 +314,9 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
     } else {
         Some(at..at)
     };
+    if first == 0 {
+        chip_hits(app, app.channels.get(app.focus), area);
+    }
     for r in first..last {
         let range = p.rows[r].clone();
         let mut spans: Vec<Span<'static>> = if r == 0 { p.lead.clone() } else { Vec::new() };

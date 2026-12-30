@@ -710,6 +710,7 @@ keys.run	672dc2d2	d6709136
 keys.say	f3f92e60	11d0eaf4
 keys.scroll	46ada9da	7df06a35
 keys.send_chips	9fcca09d	77dc1686
+keys.send_click	f8d450cc	a470b5c0
 keys.settings	a299d859	5ec0fcb9
 keys.stamps	7a0c62fb	756c1b67
 keys.streamer	86af5b95	0ca7acaf

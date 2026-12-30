@@ -1,10 +1,12 @@
 //! the mouse, only where the terminal reports clicks: a click on a link opens it, a click on a name opens
-//! that person's card, a click on the × of a prediction row closes it. nothing else listens. the terminal is asked for button press and release in the
+//! that person's card, a click on the × of a prediction row closes it, a click on a send chip sends to that
+//! channel alone (ctrl or shift + click adds it). nothing else listens. the terminal is asked for button press and release in the
 //! plain form and nothing more (no motion, no drag). it is opt-in (`mouse=on`) because while it is on a plain
 //! drag stops selecting text: the terminal hands presses to the app, and shift-drag selects instead.
 //! the bare linux console has no mouse and is never asked.
 
 use crate::app::{App, InputMode};
+use crossterm::event::KeyModifiers;
 use heatsync_core::Platform;
 use ratatui::style::Modifier;
 use unicode_width::UnicodeWidthStr;
@@ -21,6 +23,8 @@ pub(crate) enum What {
     Name(Platform, String),
     /// the × on the prediction row: close the prediction with this id.
     ClosePred(String),
+    /// a send chip of the box, by its place among the tab's chips.
+    Chip(usize),
 }
 
 /// a clickable stretch of one screen row: columns `x0..x1` on row `y`.
@@ -135,9 +139,16 @@ pub(crate) fn marks(
     out
 }
 
-/// a left click at screen cell (col, row). only while composing or reading chat: a list, card or
-/// picker owns the screen then and a click through it would be a surprise.
+/// a left click at screen cell (col, row) with nothing held.
+#[cfg(test)]
 pub(crate) fn click(app: &mut App, col: u16, row: u16) {
+    click_with(app, col, row, KeyModifiers::NONE);
+}
+
+/// a left click with `mods` held (the terminal says them when it can). only while composing or reading chat: a
+/// list, card or picker owns the screen then and a click through it would be a surprise. ctrl or shift only
+/// mean something on a send chip (add it beside the rest); on anything else a held key is no click.
+pub(crate) fn click_with(app: &mut App, col: u16, row: u16, mods: KeyModifiers) {
     if !matches!(
         app.mode,
         InputMode::Normal | InputMode::Insert | InputMode::Cursor
@@ -150,13 +161,22 @@ pub(crate) fn click(app: &mut App, col: u16, row: u16) {
             What::Link(w) => What::Link(w.clone()),
             What::Name(p, u) => What::Name(*p, u.clone()),
             What::ClosePred(id) => What::ClosePred(id.clone()),
+            What::Chip(i) => What::Chip(*i),
         })
     });
+    if let Some(What::Chip(i)) = hit {
+        let add =
+            mods.intersects(KeyModifiers::CONTROL | KeyModifiers::SHIFT | KeyModifiers::SUPER);
+        return crate::input::press_chip(app, i, add);
+    }
+    if !mods.is_empty() {
+        return;
+    }
     match hit {
         Some(What::ClosePred(id)) => app.preds.close(&id),
         Some(What::Link(url)) => crate::input::open_link(app, &url),
         Some(What::Name(p, user)) => crate::card::open_named_on(app, p, &user),
-        None => {}
+        Some(What::Chip(_)) | None => {}
     }
 }
 

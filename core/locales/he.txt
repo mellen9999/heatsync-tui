@@ -1408,6 +1408,7 @@ draw.h_type=הקלד
 draw.h_done=סיום
 keys.pick_type=ברשימת o, i או / מקלידים מסנן, esc מסיים אותו, j k מזיזים את הרשימה
 keys.send_chips=בתיבה של לשונית ממוזגת, alt+shift+1-6 מדליק או מכבה את הצ'יפ ה-1 עד ה-6 של השליחה · ctrl+n שולח רק לערוץ הבא · alt+t alt+k alt+y מחליפים twitch, kick, youtube
+keys.send_click=לחיצה: שליחה לכאן בלבד · ctrl/shift+לחיצה: הוספה
 keys.report_line=בסמן ההודעות, ! מדווח על השולח למנחים של heatsync: בחר סיבה, הוסף הערה, y שולח
 input.status_send_reply=תשובה הולכת למקום שממנו הגיעה השורה שלה
 settings.not_synced=נשמר רק במכונה הזו, החשבון שלך לא קיבל את זה

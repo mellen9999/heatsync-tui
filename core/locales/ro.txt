@@ -1408,6 +1408,7 @@ draw.h_type=scrie
 draw.h_done=gata
 keys.pick_type=în lista o, i sau / scrie un filtru, esc îl încheie, j k mută lista
 keys.send_chips=în caseta unei file combinate, alt+shift+1-6 pornește sau oprește al 1-lea până la al 6-lea chip al trimiterii · ctrl+n trimite doar pe canalul următor · alt+t alt+k alt+y comută twitch, kick, youtube
+keys.send_click=click: trimite doar aici · ctrl/shift+click: adaugă
 keys.report_line=în cursorul de mesaje, ! raportează expeditorul moderatorilor heatsync: alege un motiv, adaugă o notă, y trimite
 input.status_send_reply=un răspuns merge acolo de unde a venit linia lui
 settings.not_synced=salvat doar pe această mașină, contul tău nu l-a primit

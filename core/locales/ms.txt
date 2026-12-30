@@ -1408,6 +1408,7 @@ draw.h_type=taip
 draw.h_done=siap
 keys.pick_type=dalam senarai o, i atau / menaip penapis, esc menamatkannya, j k menggerak senarai
 keys.send_chips=dalam kotak tab gabungan, alt+shift+1-6 menghidupkan atau mematikan cip ke-1 hingga ke-6 bagi penghantaran · ctrl+n menghantar ke saluran seterusnya sahaja · alt+t alt+k alt+y menogol twitch, kick, youtube
+keys.send_click=klik: hantar ke sini sahaja · ctrl/shift+klik: tambah
 keys.report_line=dalam kursor mesej, ! melaporkan penghantar kepada moderator heatsync: pilih sebab, tambah nota, y menghantar
 input.status_send_reply=balasan pergi ke tempat barisnya datang
 settings.not_synced=disimpan pada mesin ini sahaja, akaun anda tidak menerimanya

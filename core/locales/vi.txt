@@ -1408,6 +1408,7 @@ draw.h_type=gõ
 draw.h_done=xong
 keys.pick_type=trong danh sách o, i hoặc / gõ bộ lọc, esc kết thúc, j k di chuyển danh sách
 keys.send_chips=trong ô của tab gộp, alt+shift+1-6 bật hoặc tắt chip thứ 1 đến thứ 6 của lần gửi · ctrl+n chỉ gửi tới kênh kế tiếp · alt+t alt+k alt+y đổi twitch, kick, youtube
+keys.send_click=bấm: chỉ gửi vào đây · ctrl/shift+bấm: thêm
 keys.report_line=trong con trỏ tin nhắn, ! báo cáo người gửi cho điều hành viên heatsync: chọn lý do, thêm ghi chú, y để gửi
 input.status_send_reply=một câu trả lời đi tới nơi dòng của nó đến
 settings.not_synced=chỉ lưu trên máy này, tài khoản của bạn không nhận

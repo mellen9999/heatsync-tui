@@ -1408,6 +1408,7 @@ draw.h_type=輸入
 draw.h_done=完成
 keys.pick_type=在 o 列表中，i 或 / 輸入篩選，esc 結束，j k 移動列表
 keys.send_chips=在合併分頁的輸入框裡,alt+shift+1-6 開關傳送的第 1 到第 6 個晶片 · ctrl+n 只傳給下一個頻道 · alt+t alt+k alt+y 切換 twitch, kick, youtube
+keys.send_click=點擊：僅傳送到這裡 · ctrl/shift+點擊：加入
 keys.report_line=在訊息游標中,! 向 heatsync 的版主檢舉傳送者: 選擇理由,加入備註,y 傳送
 input.status_send_reply=回覆會送到那一行來自的地方
 settings.not_synced=只儲存在這台機器上，你的帳號沒有接受

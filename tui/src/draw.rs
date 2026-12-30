@@ -1630,6 +1630,7 @@ pub(crate) fn draw_footer(
         // the picture box (or the console's emoji row): one row of the draft, as the text box draws it
         let readonly = crate::composer::readonly(app, here);
         let mut spans = crate::composer::lead(app, here);
+        crate::composer::chip_hits(app, here, area);
         let body_from = spans.len();
         let mut cursor_at = None;
         let mut tail: Option<(String, Style)> = None;

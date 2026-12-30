@@ -1408,6 +1408,7 @@ draw.h_type=type
 draw.h_done=done
 keys.pick_type=in the o list, i or / types a filter, esc ends it, j k move the list
 keys.send_chips=in a merged tab's box, alt+shift+1-6 flips the 1st to 6th chip in or out of the send · ctrl+n sends to the next channel alone · alt+t alt+k alt+y flip twitch, kick, youtube
+keys.send_click=click: send here only · ctrl/shift+click: add
 keys.report_line=in the message cursor, ! reports the sender to heatsync's moderators: pick a reason, add a note, y sends
 input.status_send_reply=a reply goes where its line came from
 settings.not_synced=kept on this machine, your account did not take it

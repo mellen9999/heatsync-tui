@@ -1408,6 +1408,7 @@ draw.h_type=mag-type
 draw.h_done=tapos
 keys.pick_type=sa o list, i o / ang nagta-type ng filter, esc ang tumatapos, j k ang gumagalaw ng list
 keys.send_chips=sa kahon ng pinagsamang tab, ino-on o ino-off ng alt+shift+1-6 ang ika-1 hanggang ika-6 na chip ng pagpapadala · ctrl+n nagpapadala sa susunod na channel lang · alt+t alt+k alt+y nagpapalit ng twitch, kick, youtube
+keys.send_click=click: dito lang magpadala · ctrl/shift+click: magdagdag
 keys.report_line=sa message cursor, nire-report ng ! ang nagpadala sa mga moderator ng heatsync: pumili ng dahilan, magdagdag ng tala, y ang magpapadala
 input.status_send_reply=ang sagot ay pupunta kung saan galing ang linya nito
 settings.not_synced=sa makinang ito lang naka-save, hindi tinanggap ng account mo

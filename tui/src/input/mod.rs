@@ -51,7 +51,9 @@ pub(crate) use modrun::{mod_room, row_room};
 #[cfg(test)]
 pub(crate) use send::kick_text;
 pub(crate) use send::send_focused;
-pub(crate) use send::{answered_from, can_send, give_back, legs_here, record_use, sits_out};
+pub(crate) use send::{
+    answered_from, can_send, give_back, legs_here, press_chip, record_use, sits_out,
+};
 use send::{resend_refused, send_to_key};
 use tabs::{close_channel, manage_delete, manage_move};
 pub(crate) use tabs::{open_channel, start_sub};

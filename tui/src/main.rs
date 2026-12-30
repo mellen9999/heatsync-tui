@@ -51,6 +51,8 @@ mod chatlog;
 #[cfg(test)]
 mod chatparity_tests;
 mod cheers;
+#[cfg(test)]
+mod chipclick_tests;
 mod cli;
 mod clock;
 mod colour;
@@ -1731,9 +1733,7 @@ fn run(
                         crossterm::event::MouseButton::Left,
                     ) = m.kind
                     {
-                        if m.modifiers.is_empty() {
-                            mouse::click(&mut app, m.column, m.row);
-                        }
+                        mouse::click_with(&mut app, m.column, m.row, m.modifiers);
                     }
                 }
                 Event::FocusGained => {

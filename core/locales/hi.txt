@@ -1408,6 +1408,7 @@ draw.h_type=टाइप
 draw.h_done=हो गया
 keys.pick_type=o सूची में i या / फ़िल्टर टाइप करता है, esc उसे खत्म करता है, j k सूची हिलाते हैं
 keys.send_chips=मिलाए हुए टैब के बॉक्स में alt+shift+1-6 भेजने के 1ले से 6ठे चिप को चालू या बंद करता है · ctrl+n सिर्फ अगले चैनल को भेजता है · alt+t alt+k alt+y twitch, kick, youtube बदलते हैं
+keys.send_click=क्लिक: सिर्फ़ यहीं भेजें · ctrl/shift+क्लिक: जोड़ें
 keys.report_line=संदेश कर्सर में ! भेजने वाले की शिकायत heatsync के मॉडरेटरों से करता है: कारण चुनें, नोट जोड़ें, y भेजता है
 input.status_send_reply=जवाब वहीं जाता है जहाँ से उसकी पंक्ति आई
 settings.not_synced=सिर्फ़ इस मशीन पर रखा गया, आपके खाते ने इसे नहीं लिया
