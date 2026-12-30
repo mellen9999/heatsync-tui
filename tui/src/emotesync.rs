@@ -381,6 +381,22 @@ pub(crate) fn owner_changed(app: &mut App, keys: &[String], username: &str) {
     app.refresh.soon(&mine, now, SETTLE);
 }
 
+/// a room's emote set moved on its provider: that room is read again after a short settle, and its tabs redraw
+/// when the answer lands. nothing said, no other room read, the box and the scroll untouched. the five-minute
+/// read stays as the fallback for a push that never comes.
+pub(crate) fn room_changed(app: &mut App, platform: Platform, channel: &str) {
+    if !matches!(app.feed, Feed::Live { .. }) {
+        return;
+    }
+    let open = open_keys(app);
+    let now = Instant::now();
+    app.refresh.register(&open, now);
+    let k = crate::refresh::key(platform, channel);
+    if open.contains(&k) {
+        app.refresh.soon(&[k], now, SETTLE);
+    }
+}
+
 /// `/emotes refresh`: re-read the focused tab's rooms now.
 pub(crate) fn manual(app: &mut App) {
     let keys = app
@@ -527,6 +543,67 @@ mod tests {
             &mut a,
             r#"{"type":"emote:added","senderKeys":["kick:ex_p5"]}"#,
         );
+        assert!(due_soon(&mut a).is_empty());
+    }
+
+    #[test]
+    fn a_pushed_room_change_reads_that_room_alone_and_leaves_the_box_and_the_scroll_be() {
+        let f = crate::hsauth::testkit::Fake::new(vec![]);
+        let mut a = live_app_with(&f);
+        a.line.replace_range(0, 0, "half a lin");
+        a.paused = true;
+        a.cursor = 7;
+        let before = (
+            a.line.text(),
+            a.line.cursor(),
+            a.input.clone(),
+            a.paused,
+            a.cursor,
+            a.focus,
+        );
+        // the provider is not what is read: the room is, and only that one (x_7 is open on twitch, ex_p5 on kick)
+        wire(
+            &mut a,
+            r#"{"type":"channel-emotes:changed","platform":"twitch","channel":"X_7","provider":"bttv"}"#,
+        );
+        assert_eq!(
+            due_soon(&mut a),
+            [crate::refresh::key(Platform::Twitch, "x_7")]
+        );
+        assert_eq!(
+            before,
+            (
+                a.line.text(),
+                a.line.cursor(),
+                a.input.clone(),
+                a.paused,
+                a.cursor,
+                a.focus
+            ),
+            "the box, the pause and the cursor are as they were"
+        );
+        // the kick room alone
+        let f = crate::hsauth::testkit::Fake::new(vec![]);
+        let mut a = live_app_with(&f);
+        wire(
+            &mut a,
+            r#"{"type":"channel-emotes:changed","platform":"kick","channel":"ex_p5","provider":"7tv"}"#,
+        );
+        assert_eq!(
+            due_soon(&mut a),
+            [crate::refresh::key(Platform::Kick, "ex_p5")]
+        );
+        // a room that is not open, a platform nobody knows and a name that is not a room read nothing
+        let f = crate::hsauth::testkit::Fake::new(vec![]);
+        let mut a = live_app_with(&f);
+        for frame in [
+            r#"{"type":"channel-emotes:changed","platform":"twitch","channel":"nobody_here","provider":"ffz"}"#,
+            r#"{"type":"channel-emotes:changed","platform":"mixer","channel":"x_7","provider":"ffz"}"#,
+            r#"{"type":"channel-emotes:changed","platform":"twitch","channel":"../x","provider":"ffz"}"#,
+            r#"{"type":"channel-emotes:changed","platform":"twitch","provider":"ffz"}"#,
+        ] {
+            wire(&mut a, frame);
+        }
         assert!(due_soon(&mut a).is_empty());
     }
 

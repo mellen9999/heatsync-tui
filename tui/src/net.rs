@@ -273,6 +273,11 @@ pub enum ChatEvent {
         keys: Vec<String>,
         username: String,
     },
+    /// a room's emote set moved (see `Event::RoomEmotes`).
+    RoomEmotes {
+        platform: Platform,
+        channel: String,
+    },
     /// the follow list moved.
     Follows,
     /// a block, a ping rule or the name changed on another device: read the account again.
@@ -403,6 +408,9 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Account => tx.send(ChatEvent::Account).is_ok(),
         Event::EmoteChanged { keys, username } => {
             tx.send(ChatEvent::EmoteChanged { keys, username }).is_ok()
+        }
+        Event::RoomEmotes { platform, channel } => {
+            tx.send(ChatEvent::RoomEmotes { platform, channel }).is_ok()
         }
         Event::Follows => tx.send(ChatEvent::Follows).is_ok(),
         Event::AccountSync => tx.send(ChatEvent::AccountSync).is_ok(),

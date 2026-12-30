@@ -692,6 +692,42 @@ fn a_streamers_emote_change_names_the_account_and_a_nameless_one_is_ignored() {
 }
 
 #[test]
+fn a_room_emote_change_names_its_room_and_a_junk_one_is_ignored() {
+    assert_eq!(
+        parse(
+            r#"{"type":"channel-emotes:changed","platform":"twitch","channel":"XQC","provider":"bttv"}"#
+        ),
+        Event::RoomEmotes {
+            platform: Platform::Twitch,
+            channel: "XQC".into()
+        }
+    );
+    assert_eq!(
+        parse(
+            r#"{"type":"channel-emotes:changed","platform":"youtube","channel":"UCabc-d_e","provider":"7tv"}"#
+        ),
+        Event::RoomEmotes {
+            platform: Platform::Youtube,
+            channel: "UCabc-d_e".into()
+        }
+    );
+    for bad in [
+        r#"{"type":"channel-emotes:changed","platform":"mixer","channel":"x"}"#,
+        r#"{"type":"channel-emotes:changed","platform":"twitch"}"#,
+        r#"{"type":"channel-emotes:changed","platform":"twitch","channel":""}"#,
+        r#"{"type":"channel-emotes:changed","platform":"twitch","channel":"a b"}"#,
+        r#"{"type":"channel-emotes:changed","platform":"twitch","channel":"../x"}"#,
+    ] {
+        assert_eq!(parse(bad), Event::Ignore, "{bad}");
+    }
+    let long = format!(
+        r#"{{"type":"channel-emotes:changed","platform":"kick","channel":"{}"}}"#,
+        "a".repeat(65)
+    );
+    assert_eq!(parse(&long), Event::Ignore);
+}
+
+#[test]
 fn a_mute_push_is_read_and_a_junk_one_is_ignored() {
     assert_eq!(
         parse(r#"{"type":"mute:added","username":"Bob","platform":"kick"}"#),

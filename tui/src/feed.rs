@@ -1093,6 +1093,9 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::EmoteChanged { keys, username } => {
                 crate::emotesync::owner_changed(app, &keys, &username)
             }
+            ChatEvent::RoomEmotes { platform, channel } => {
+                crate::emotesync::room_changed(app, platform, &channel)
+            }
             ChatEvent::Color { id, names, color } => {
                 app.paints.set_color(id.as_deref(), &names, &color)
             }
@@ -1381,10 +1384,10 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     app.badges.pump();
     crate::card::pump(app);
     crate::archive::pump(app);
+    app.update.again(std::time::Instant::now());
     let news = app.update.pump();
     // both backends are pumped: a picture the other one was asked for before the client moved still lands
     let pics = app.store.as_mut().is_some_and(|s| s.pump());
-    app.update.again(std::time::Instant::now());
     if let Some(fb) = &mut app.fb {
         fb.pump();
     }

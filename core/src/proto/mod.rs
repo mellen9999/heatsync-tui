@@ -303,6 +303,12 @@ pub enum Event {
         keys: Vec<String>,
         username: String,
     },
+    /// `channel-emotes:changed`: a room's emote set moved (on a provider, or heatsync's copy of it). the room is
+    /// the unit read here, so the provider is not kept.
+    RoomEmotes {
+        platform: Platform,
+        channel: String,
+    },
     /// your own emotes changed on another device or the site (`emote:added` / `emote:removed` that name a
     /// slot or an emote id and no account, or `emotes:refresh`): read the inventory again.
     Inventory,
@@ -629,6 +635,25 @@ pub fn parse(raw: &str) -> Event {
             _ => Event::Ignore,
         },
         "emotes:refresh" => Event::Inventory,
+        "channel-emotes:changed" => {
+            let text = |k: &str| v.get(k).and_then(Value::as_str);
+            let name_ok = |c: &str| {
+                (1..=64).contains(&c.len())
+                    && c.bytes().all(|b| {
+                        b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'@' | b'.')
+                    })
+            };
+            match (
+                text("platform").and_then(Platform::from_id),
+                text("channel"),
+            ) {
+                (Some(platform), Some(c)) if name_ok(c) => Event::RoomEmotes {
+                    platform,
+                    channel: c.to_string(),
+                },
+                _ => Event::Ignore,
+            }
+        }
         "emote:blocked" => Event::EmoteBlocked,
         "emote:unblocked" => match v.get("hash").and_then(Value::as_str) {
             Some(h) if !h.is_empty() && h.len() <= 255 && !h.chars().any(char::is_control) => {
