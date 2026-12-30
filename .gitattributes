@@ -5,3 +5,5 @@ core/tests/*.vectors.sha256 -text
 # checkout must not turn them into crlf or the scans miss their "\n}\n" ends
 *.rs text eol=lf
 *.txt text eol=lf
+# the logo sources are hashed byte for byte (emote/logo.rs): a windows checkout must not turn them into crlf
+tui/assets/logos/source/* -text
