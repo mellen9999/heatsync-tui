@@ -39,6 +39,7 @@ pub mod fx;
 #[cfg(target_os = "linux")]
 pub mod hsmark;
 pub mod kittycells;
+pub(crate) mod logo;
 mod pixels;
 pub mod render;
 pub mod retry;

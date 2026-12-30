@@ -105,7 +105,20 @@ pub(crate) fn badge_key(url: &str) -> String {
 
 pub(crate) fn is_badge_key(key: &str) -> bool {
     let key = split_under(key).0;
-    key.ends_with(BADGE_TAG) || key.ends_with(RUN_TAG)
+    key.ends_with(BADGE_TAG) || key.ends_with(RUN_TAG) || key.ends_with(MARK_TAG)
+}
+
+/// the cache key of a platform's logo (`logo.rs`): its address plus a tag no url can hold. one row tall like a
+/// badge, but built at the picture's own shape (a badge is always square), so youtube's wide icon is not shrunk
+/// into a square slot.
+const MARK_TAG: &str = "\n\u{1}mark";
+
+pub(crate) fn mark_key(url: &str) -> String {
+    format!("{url}{MARK_TAG}")
+}
+
+pub(crate) fn is_mark_key(key: &str) -> bool {
+    split_under(key).0.ends_with(MARK_TAG)
 }
 
 /// the cache key of a badge RUN: the urls of every picture in a line's badge row, in order, one per line,
@@ -165,7 +178,11 @@ pub(crate) fn split_big(key: &str) -> (&str, u16) {
         return (url, rows);
     }
     let key = split_under(key).0;
-    if let Some(k) = key.strip_suffix(BADGE_TAG).or(key.strip_suffix(RUN_TAG)) {
+    if let Some(k) = key
+        .strip_suffix(BADGE_TAG)
+        .or(key.strip_suffix(RUN_TAG))
+        .or(key.strip_suffix(MARK_TAG))
+    {
         return (k, BADGE_H);
     }
     match key.strip_suffix(BIG_TAG) {

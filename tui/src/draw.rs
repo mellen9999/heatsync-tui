@@ -695,7 +695,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
             } else {
                 t
             };
-            (p, u, text)
+            (p, u, text, crate::emote::logo::link_of(m))
         })
     };
     // where reading stopped: one red rule under the last line read, when a newer line is on screen.
@@ -711,7 +711,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
     let lay_frame = |mut budget: Budget, stills: &mut Stills| {
         let mut plan: Vec<Vec<RowPlan>> = Vec::new();
         // who each planned message is from, for the clicks (only kept while the mouse is on)
-        let mut whos: Vec<Option<(Platform, String, String)>> = Vec::new();
+        let mut whos: Vec<Option<Who>> = Vec::new();
         let mut partial = false;
         let mut used = 0usize;
         let mut rule_open = read_at.is_some();
@@ -850,11 +850,19 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                     Some((text_row, &r.line))
                 })
                 .collect();
-            if let Some((p, u, text)) = who.as_ref() {
+            if let Some((p, u, text, watch)) = who.as_ref() {
                 let named = (!u.is_empty()).then_some((*p, u.as_str()));
-                app.hits
-                    .borrow_mut()
-                    .extend(crate::mouse::marks(&at, named, text));
+                let mut hits = app.hits.borrow_mut();
+                hits.extend(crate::mouse::marks(&at, named, text));
+                // youtube's logo is a link to the line's video: a click on its cells opens it
+                if let Some(url) = watch {
+                    let spots: Vec<(u16, &[Place])> = at
+                        .iter()
+                        .zip(&rows)
+                        .map(|((y, _), r)| (*y, r.places.as_slice()))
+                        .collect();
+                    hits.extend(crate::mouse::logo_hit(&spots, url));
+                }
             }
         }
         for row in rows {
@@ -887,6 +895,9 @@ fn tail(rows: Vec<RowPlan>, room: usize) -> Vec<RowPlan> {
     let from = rows.len() - keep;
     rows.into_iter().skip(from).collect()
 }
+
+/// who a line is from, for the clicks: its platform, name, words, and the video its youtube logo opens
+type Who = (Platform, String, String, Option<String>);
 
 /// who a line is from and what it says, kept for the clicks on its name and links (none while the mouse is off).
 fn owner(app: &App, m: &heatsync_core::Message) -> Option<(Platform, String, String)> {

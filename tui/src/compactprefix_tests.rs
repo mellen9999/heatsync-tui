@@ -321,16 +321,11 @@ fn a_picture_on_its_way_keeps_its_slot_so_the_line_does_not_move_when_it_lands()
     let landed = picture_rows(&t, &store(&[MOD, SUB12]), &m, false);
     let at = |rows: &[String]| rows[0].find("bob").expect("the name");
     assert_eq!(at(&waiting), at(&landed), "{waiting:?} {landed:?}");
-    // two cells a badge, the pictures flush against each other, then the name (the plus mark, its own
+    // the platform's logo is the leftmost badge, two cells for twitch (its picture not here yet: the letter holds
+    // them), then two cells a badge, the pictures flush against each other, then the name (the plus mark, its own
     // picture not here, holds its slot as a letter and a blank)
-    assert_eq!(
-        landed,
-        [under(&format!("{}[T] ####H  bob: hello", stamp()))]
-    );
-    assert_eq!(
-        waiting,
-        [under(&format!("{}[T] M S H  bob: hello", stamp()))]
-    );
+    assert_eq!(landed, [under(&format!("{}T ####H  bob: hello", stamp()))]);
+    assert_eq!(waiting, [under(&format!("{}T M S H  bob: hello", stamp()))]);
 }
 
 #[test]

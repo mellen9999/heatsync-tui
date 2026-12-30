@@ -14,6 +14,7 @@ use std::time::Duration;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 mod emojislot;
+mod marklogo;
 
 /// which emote backend a channel column should draw with this frame.
 #[derive(Clone, Copy)]
@@ -1086,32 +1087,42 @@ fn unreply<'a>(text: &'a str, to: &str) -> &'a str {
     }
 }
 
-/// the mark a row wears before its name, as text and style: `[H]` for one message sent to two or more chats
-/// (a fan-out of yours, a row folded from its legs, or a send the server says went to several: on any tab),
-/// else (merged tab) the `[T]`/`[K]`/`[Y]` of the chat it is in, numbered when the tab holds two rooms of it.
-/// signed in or not, and sent through heatsync or not, never changes the letter. never on a line this app says
-/// about itself. the `[H]` shows with the platform marks switched off too (as the desktop app does); the
-/// platform letters do not.
-fn origin_tag(look: &Look, m: &Message) -> Vec<(String, Style)> {
+/// the chats a row that is one send to two or more is known to be in: its own, the feeds that answered it, the
+/// copies folded into it and the legs this app fanned it to, in the one fixed order [T][K][Y]. the server only counts
+/// a send's legs and never names them, so a row it counts alone, whose legs were not seen, is known in fewer than two
+fn known_legs(m: &Message) -> Vec<Platform> {
+    let mut on = vec![m.platform];
+    if let Some(s) = m.extra.sent.as_ref() {
+        on.extend(s.legs.iter().copied());
+        on.extend(s.copies.iter().map(|(p, _)| *p));
+    }
+    on.extend(m.extra.send_legs.iter().map(|l| l.platform));
+    [Platform::Twitch, Platform::Kick, Platform::Youtube]
+        .into_iter()
+        .filter(|p| on.contains(p))
+        .collect()
+}
+
+/// the platform marks a row wears before its name, each with its leg number (`""` = none): one for the chat it is
+/// in (merged tab, numbered when the tab holds two rooms of it), one per chat for a send to several chats the row
+/// knows by name (a fan-out of yours, a row folded from its legs: on any tab), one per platform that told a go-live.
+/// no `[H]` any more: a send whose chats are not all known, and a line this app says about itself, wear none.
+/// signed in or not, and sent through heatsync or not, never changes them.
+fn platform_marks(look: &Look, m: &Message) -> Vec<(Platform, String)> {
     if m.extra.local {
         return Vec::new();
     }
     if heatsync_core::sendfold::multi(m) {
-        return vec![("[H] ".to_string(), palette::HS_MARK)];
+        let on = known_legs(m);
+        if on.len() < 2 || !look.marks.platform {
+            return Vec::new();
+        }
+        return on.into_iter().map(|p| (p, String::new())).collect();
     }
-    // a go-live or switch that more than one platform told is one row wearing a mark each, [T][K], in any tab
     if !m.extra.also.is_empty() {
-        let marks = heatsync_core::joinrow::marks(m.platform, &m.extra.also);
-        let last = marks.len() - 1;
-        return marks
+        return heatsync_core::joinrow::marks(m.platform, &m.extra.also)
             .into_iter()
-            .enumerate()
-            .map(|(i, p)| {
-                (
-                    format!("[{}]{}", p.letter(), if i == last { " " } else { "" }),
-                    palette::platform(p),
-                )
-            })
+            .map(|p| (p, String::new()))
             .collect();
     }
     if !wears_mark(look, m) {
@@ -1122,10 +1133,23 @@ fn origin_tag(look: &Look, m: &Message) -> Vec<(String, Style)> {
         .and_then(|f| f(m.platform, &m.extra.channel))
         .map(|n| n.to_string())
         .unwrap_or_default();
-    vec![(
-        format!("[{}{n}] ", m.platform.letter()),
-        palette::platform(m.platform),
-    )]
+    vec![(m.platform, n)]
+}
+
+/// the marks as letters, where no picture draws them: `[T][K] `, one blank after the last
+fn origin_tag(look: &Look, m: &Message) -> Vec<(String, Style)> {
+    let marks = platform_marks(look, m);
+    let last = marks.len().saturating_sub(1);
+    marks
+        .into_iter()
+        .enumerate()
+        .map(|(i, (p, n))| {
+            (
+                format!("[{}{n}]{}", p.letter(), if i == last { " " } else { "" }),
+                palette::platform(p),
+            )
+        })
+        .collect()
 }
 
 /// the badge they picked on heatsync, right after the name (a plus member wears the plus mark before it instead)
@@ -1298,10 +1322,16 @@ fn layout_rows(
         b.prefix(Span::styled(text, palette::STAMP), hang);
     }
     // the mark before the name (`origin_tag`): wrapped rows hang under the text after it.
-    for (tag, style) in origin_tag(look, m) {
-        let w = tag.len() as u16;
-        b.prefix(Span::styled(tag, style), w);
-        hang += w;
+    let marks = platform_marks(look, m);
+    let link = crate::emote::logo::link_of(m);
+    if marklogo::wanted(look, &mode, &marks, link.as_deref()) {
+        hang += marklogo::lay(&mut b, &mode, &marks, link.as_deref());
+    } else {
+        for (tag, style) in origin_tag(look, m) {
+            let w = tag.len() as u16;
+            b.prefix(Span::styled(tag, style), w);
+            hang += w;
+        }
     }
     // a copy from the other channel of a shared chat says where it is from (first row only).
     if !m.extra.shared.is_empty() {

@@ -1,4 +1,4 @@
-//! what the terminal copies of the desktop app's look: the orange `[H]` before the name of a message sent
+//! what the terminal copies of the desktop app's look: the mark of each chat before the name of a message sent
 //! to several chats, the plus mark among the badges before the name, a yellow cell at the left edge of a
 //! chatter's first line, and bold names (the sender's, and a name inside the words).
 
@@ -54,7 +54,7 @@ fn member() -> UserLook {
 }
 
 #[test]
-fn a_message_sent_to_two_chats_wears_an_orange_bold_h_on_any_tab() {
+fn a_message_sent_to_two_chats_wears_the_mark_of_each_on_any_tab() {
     let m = sent(msg("hi"));
     for merged in [false, true] {
         let look = Look {
@@ -62,11 +62,12 @@ fn a_message_sent_to_two_chats_wears_an_orange_bold_h_on_any_tab() {
             ..Look::default()
         };
         let rows = lay(&m, &look, 40);
-        assert_eq!(text(&rows[0]), "[H] bob: hi", "merged={merged}");
-        let tag = &rows[0].line.spans[0];
-        assert_eq!(tag.content, "[H] ");
-        assert_eq!(tag.style.fg, Some(Color::Rgb(255, 135, 0)));
-        assert!(tag.style.add_modifier.contains(Modifier::BOLD));
+        assert_eq!(text(&rows[0]), "[T][K] bob: hi", "merged={merged}");
+        let spans = &rows[0].line.spans;
+        assert_eq!(spans[0].content, "[T]");
+        assert_eq!(spans[0].style, palette::platform(Platform::Twitch));
+        assert_eq!(spans[1].content, "[K] ");
+        assert_eq!(spans[1].style, palette::platform(Platform::Kick));
     }
 }
 
@@ -88,7 +89,7 @@ fn a_line_that_did_not_go_through_heatsync_keeps_the_platform_tag_in_a_merged_ta
 }
 
 #[test]
-fn the_h_shows_with_the_platform_marks_off_and_never_marks_the_apps_own_words() {
+fn the_marks_hide_with_the_platform_marks_off_and_never_mark_the_apps_own_words() {
     let off = Look {
         marks: Marks {
             platform: false,
@@ -96,7 +97,7 @@ fn the_h_shows_with_the_platform_marks_off_and_never_marks_the_apps_own_words() 
         },
         ..Look::default()
     };
-    assert_eq!(text(&lay(&sent(msg("hi")), &off, 40)[0]), "[H] bob: hi");
+    assert_eq!(text(&lay(&sent(msg("hi")), &off, 40)[0]), "bob: hi");
     // the platform letter is what the switch hides
     let merged_off = Look {
         tag_platform: true,
@@ -109,7 +110,7 @@ fn the_h_shows_with_the_platform_marks_off_and_never_marks_the_apps_own_words() 
 }
 
 #[test]
-fn a_wrapped_row_of_a_tagged_line_hangs_under_the_words_after_the_h() {
+fn a_wrapped_row_of_a_tagged_line_hangs_under_the_words_after_the_marks() {
     let m = sent(msg("one two three four five six seven eight nine ten"));
     let rows = lay(&m, &Look::default(), 24);
     assert!(rows.len() > 1);
@@ -125,7 +126,10 @@ fn the_plus_mark_stands_before_the_name_after_the_role_badges_not_after_the_name
     };
     // no badges: the mark is the first thing after the tag
     assert_eq!(text(&lay(&msg("hi"), &look, 40)[0]), "H bob: hi");
-    assert_eq!(text(&lay(&sent(msg("hi")), &look, 40)[0]), "[H] H bob: hi");
+    assert_eq!(
+        text(&lay(&sent(msg("hi")), &look, 40)[0]),
+        "[T][K] H bob: hi"
+    );
     // a role badge first, then the mark, then the name
     let mut m = msg("hi");
     m.badges = vec![Badge::new(BadgeKind::Moderator)];

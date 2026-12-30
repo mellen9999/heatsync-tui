@@ -1,0 +1,257 @@
+//! the platform mark as the platform's logo (`layout/marklogo.rs`): a picture where the terminal draws pictures,
+//! the letters everywhere else, never a line that moves when the picture lands. twitch and kick draw as pictures;
+//! youtube's icon must link to youtube content: it draws only on a line with a video to open (a click on it opens the
+//! video), else it stays `[Y]`. a send to
+//! several chats wears the mark of each chat it is known in, side by side; `[H]` is gone.
+
+use crate::badgepics::{BadgePics, BadgeView};
+use crate::emote::logo;
+use crate::emote::render::{mark_key, EmoteStore};
+use crate::layout::{layout_message, EmoteMode, Look, RowPlan};
+use heatsync_core::emote::EmoteSet;
+use heatsync_core::sendfold::Sent;
+use heatsync_core::{Channel, Message, Platform};
+
+fn said(p: Platform) -> Message {
+    let mut m = crate::sendmark::stand_in(p, "x_7", "amy", "gg", 1);
+    m.extra.send = None;
+    m.extra.sent = None;
+    m.extra.mine = false;
+    m.id = Some("a1".into());
+    m
+}
+
+/// a row that is one send to these chats
+fn sent_to(first: Platform, on: &[Platform]) -> Message {
+    let mut m = said(first);
+    m.extra.sent = Some(Sent {
+        id: "s1".into(),
+        legs: on.to_vec(),
+        copies: Vec::new(),
+        told: 0,
+    });
+    m
+}
+
+fn rows(
+    m: &Message,
+    mode: EmoteMode,
+    pictures: bool,
+    held: bool,
+    pics: &BadgePics,
+    ch: &Channel,
+) -> Vec<RowPlan> {
+    let look = Look {
+        tag_platform: true,
+        badges: pictures.then_some(BadgeView { pics, ch, held }),
+        ..Look::default()
+    };
+    layout_message(m, &EmoteSet::new(), mode, 60, &look)
+}
+
+fn text(r: &[RowPlan]) -> String {
+    r[0].line.spans.iter().map(|s| s.content.as_ref()).collect()
+}
+
+/// 8x16 cells: twitch and kick are two cells wide.
+fn store(ready: &[Platform]) -> EmoteStore {
+    let mut s = EmoteStore::test_store(8, 16);
+    for p in ready {
+        s.test_ready(&mark_key(logo::url(*p)), logo::cells(*p, 8, 16), &[100]);
+    }
+    s
+}
+
+fn fixture() -> (BadgePics, Channel) {
+    (
+        BadgePics::new(true),
+        Channel::new("x_7", Platform::Twitch, 10),
+    )
+}
+
+#[test]
+fn twitch_and_kick_are_their_logo_where_pictures_draw() {
+    let (pics, ch) = fixture();
+    for p in [Platform::Twitch, Platform::Kick] {
+        let s = store(&[p]);
+        let r = rows(&said(p), EmoteMode::Term(&s), true, false, &pics, &ch);
+        let places: Vec<_> = r[0].places.iter().map(|x| (x.col, x.w)).collect();
+        assert_eq!(places, [(0, 2)], "{p:?}: the picture, at the row's start");
+        assert_eq!(r[0].places[0].key, mark_key(logo::url(p)));
+        assert!(!text(&r).contains('['), "{p:?}: {:?}", text(&r));
+        assert_eq!(r[0].h, 1, "a mark never makes a row taller");
+        // the name follows the picture and the one blank after the last mark: no gap added
+        assert!(text(&r).starts_with("  "), "{:?}", text(&r));
+    }
+}
+
+/// 8x16 cells: youtube's wider icon is three
+fn yt_store() -> EmoteStore {
+    let mut s = EmoteStore::test_store(8, 16);
+    s.test_ready(
+        &mark_key(logo::url(Platform::Youtube)),
+        logo::cells(Platform::Youtube, 8, 16),
+        &[100],
+    );
+    s
+}
+
+#[test]
+fn youtube_is_its_icon_with_a_video_to_open_and_the_letter_without() {
+    let (pics, ch) = fixture();
+    let s = yt_store();
+    // no video on the line: its icon would link nowhere, so the letter
+    let r = rows(
+        &said(Platform::Youtube),
+        EmoteMode::Term(&s),
+        true,
+        false,
+        &pics,
+        &ch,
+    );
+    assert!(text(&r).starts_with("[Y] "), "{:?}", text(&r));
+    assert!(r[0].places.is_empty());
+    // a video id of the wrong shape: the same
+    let mut m = said(Platform::Youtube);
+    m.extra.video = "dQw4w9WgXc?".into();
+    let r = rows(&m, EmoteMode::Term(&s), true, false, &pics, &ch);
+    assert!(text(&r).starts_with("[Y] "), "{:?}", text(&r));
+    // a valid one: the icon, at its own width, and a click on its cells opens the video
+    m.extra.video = "dQw4w9WgXcQ".into();
+    let r = rows(&m, EmoteMode::Term(&s), true, false, &pics, &ch);
+    let places: Vec<_> = r[0].places.iter().map(|x| (x.col, x.w)).collect();
+    assert_eq!(places, [(0, 3)], "the icon, wider than twitch's and kick's");
+    assert!(!text(&r).contains('['), "{:?}", text(&r));
+    let spots: Vec<(u16, &[crate::layout::Place])> = vec![(5, r[0].places.as_slice())];
+    let url = logo::link_of(&m).unwrap();
+    let hit = crate::mouse::logo_hit(&spots, &url).expect("the icon is a link");
+    assert_eq!((hit.y, hit.x0, hit.x1), (5, 0, 3));
+    assert!(
+        matches!(hit.what, crate::mouse::What::Link(u) if u == "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+    );
+    // a row with only twitch's picture has no youtube link to click
+    let t = store(&[Platform::Twitch]);
+    let r = rows(
+        &said(Platform::Twitch),
+        EmoteMode::Term(&t),
+        true,
+        false,
+        &pics,
+        &ch,
+    );
+    let spots: Vec<(u16, &[crate::layout::Place])> = vec![(5, r[0].places.as_slice())];
+    assert!(crate::mouse::logo_hit(&spots, &url).is_none());
+    // no pictures: letters, and nothing to click
+    let none = rows(&m, EmoteMode::Text, false, false, &pics, &ch);
+    assert!(text(&none).starts_with("[Y] "), "{:?}", text(&none));
+}
+
+#[test]
+fn the_picture_landing_moves_nothing() {
+    let (pics, ch) = fixture();
+    for p in [Platform::Twitch, Platform::Kick] {
+        let (wait, done) = (store(&[]), store(&[p]));
+        let (a, b) = (
+            rows(&said(p), EmoteMode::Term(&wait), true, false, &pics, &ch),
+            rows(&said(p), EmoteMode::Term(&done), true, false, &pics, &ch),
+        );
+        assert!(a[0].places.is_empty() && b[0].places.len() == 1);
+        assert_eq!(a[0].line.width(), b[0].line.width(), "{p:?}");
+        // until it lands the letter holds the first cell
+        assert!(text(&a).starts_with(p.letter()), "{p:?}: {:?}", text(&a));
+    }
+}
+
+#[test]
+fn letters_where_pictures_do_not_draw() {
+    let (pics, ch) = fixture();
+    let m = said(Platform::Kick);
+    let s = store(&[Platform::Kick]);
+    let off = rows(&m, EmoteMode::Term(&s), false, false, &pics, &ch);
+    assert!(text(&off).starts_with("[K] "), "{:?}", text(&off));
+    let txt = rows(&m, EmoteMode::Text, true, false, &pics, &ch);
+    assert!(text(&txt).starts_with("[K] "), "{:?}", text(&txt));
+    let held = rows(&m, EmoteMode::Term(&s), true, true, &pics, &ch);
+    assert!(text(&held).starts_with("[K] "), "{:?}", text(&held));
+    assert!(off[0].places.is_empty() && txt[0].places.is_empty() && held[0].places.is_empty());
+}
+
+// emotes first: inside tmux's own sixel pictures are counted, and a mark never spends one an emote could have had
+#[test]
+fn under_tmuxs_picture_cap_a_mark_stays_its_letters() {
+    let (pics, ch) = fixture();
+    let mut s = EmoteStore::test_store(8, 16).test_in_tmux();
+    s.test_ready(
+        &mark_key(logo::url(Platform::Twitch)),
+        logo::cells(Platform::Twitch, 8, 16),
+        &[100],
+    );
+    assert!(s.picture_cap().is_some(), "the test store is under a cap");
+    let r = rows(
+        &said(Platform::Twitch),
+        EmoteMode::Term(&s),
+        true,
+        false,
+        &pics,
+        &ch,
+    );
+    assert!(text(&r).starts_with("[T] "), "{:?}", text(&r));
+    assert!(r[0].places.is_empty());
+}
+
+#[test]
+fn cells_under_12px_tall_keep_the_letters() {
+    let (pics, ch) = fixture();
+    let mut s = EmoteStore::test_store(6, 11);
+    s.test_ready(&mark_key(logo::url(Platform::Twitch)), 2, &[100]);
+    let r = rows(
+        &said(Platform::Twitch),
+        EmoteMode::Term(&s),
+        true,
+        false,
+        &pics,
+        &ch,
+    );
+    assert!(text(&r).starts_with("[T] "), "{:?}", text(&r));
+}
+
+#[test]
+fn a_send_to_several_chats_wears_each_chats_logo_side_by_side_and_no_h() {
+    let (pics, ch) = fixture();
+    let m = sent_to(Platform::Kick, &[Platform::Twitch, Platform::Kick]);
+    let s = store(&[Platform::Twitch, Platform::Kick]);
+    let r = rows(&m, EmoteMode::Term(&s), true, false, &pics, &ch);
+    let places: Vec<_> = r[0].places.iter().map(|x| (x.col, x.key.clone())).collect();
+    assert_eq!(
+        places,
+        [
+            (0, mark_key(logo::url(Platform::Twitch))),
+            (2, mark_key(logo::url(Platform::Kick))),
+        ],
+        "twitch then kick, flush against each other"
+    );
+    assert!(!text(&r).contains("[H]"));
+    // the letters where pictures do not draw: [T][K]
+    let none = rows(&m, EmoteMode::Text, false, false, &pics, &ch);
+    assert!(text(&none).starts_with("[T][K] "), "{:?}", text(&none));
+    // a youtube leg among them keeps its letter beside the pictures
+    let m = sent_to(Platform::Twitch, &[Platform::Twitch, Platform::Youtube]);
+    let r = rows(&m, EmoteMode::Term(&s), true, false, &pics, &ch);
+    assert_eq!(r[0].places.len(), 1);
+    assert!(text(&r).contains("[Y] "), "{:?}", text(&r));
+}
+
+#[test]
+fn a_send_the_server_only_counts_draws_no_mark() {
+    let (pics, ch) = fixture();
+    let mut m = said(Platform::Twitch);
+    m.extra.sent = Some(Sent {
+        id: "s1".into(),
+        legs: vec![Platform::Twitch],
+        copies: Vec::new(),
+        told: 2,
+    });
+    let r = rows(&m, EmoteMode::Text, false, false, &pics, &ch);
+    assert!(!text(&r).contains('['), "{:?}", text(&r));
+    assert!(r[0].places.is_empty());
+}

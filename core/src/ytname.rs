@@ -29,6 +29,12 @@ pub fn video_id(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
+/// where a youtube logo links: the line's own video, `None` when the id is not a video id's shape. built from nothing
+/// but that id.
+pub fn watch_url(id: &str) -> Option<String> {
+    video_id(id).then(|| format!("https://www.youtube.com/watch?v={id}"))
+}
+
 /// a youtube channel id: `UC` + 22. case matters.
 pub fn channel_id(s: &str) -> bool {
     s.len() == 24

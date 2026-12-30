@@ -159,6 +159,27 @@ fn a_youtube_line_carries_its_send_tag_and_time() {
     );
 }
 
+// youtube's logo on a line links to the video the line was said in: kept only with a video id's shape
+#[test]
+fn a_youtube_line_keeps_its_video_only_with_a_real_id() {
+    let video_of = |id: &str| {
+        let raw = format!(
+            r#"{{"type":"youtube:chat","videoId":"v","messages":[{{"id":"y1","user":"u","text":"x","videoId":"{id}"}}]}}"#
+        );
+        let Event::Batch(es) = parse(&raw) else {
+            panic!("batch")
+        };
+        let Event::Chat(l) = &es[0] else {
+            panic!("chat")
+        };
+        l.extra.video.clone()
+    };
+    assert_eq!(video_of("dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+    for bad in ["v", "dQw4w9WgXc?", "dQw4w9WgXcQ&x=1", ""] {
+        assert_eq!(video_of(bad), "", "{bad:?}");
+    }
+}
+
 #[test]
 fn an_archive_rows_twitch_emotes_are_made_again_from_their_ids() {
     let v = json!({"twitch": {

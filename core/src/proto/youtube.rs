@@ -230,6 +230,9 @@ pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
             sid: send_id(m, "_sendId"),
             ticket,
             event: held,
+            video: Some(field(m, "videoId"))
+                .filter(|v| crate::ytname::video_id(v))
+                .unwrap_or_default(),
             ..Extra::default()
         },
         stream: None,

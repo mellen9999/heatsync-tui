@@ -139,6 +139,21 @@ pub(crate) fn marks(
     out
 }
 
+/// the click on a line's youtube logo: the cells of its picture, on the first row that holds one, open the video.
+/// `rows` are each row's screen row and its reserved picture slots. the picture is drawn only once it is built, so
+/// a click before that finds nothing (the letter stands in the slot until then)
+pub(crate) fn logo_hit(rows: &[(u16, &[crate::layout::Place])], url: &str) -> Option<Hit> {
+    let own = crate::emote::logo::url(Platform::Youtube);
+    rows.iter().find_map(|(y, places)| {
+        places.iter().find(|p| p.key.starts_with(own)).map(|p| Hit {
+            y: *y,
+            x0: p.col,
+            x1: p.col + p.w,
+            what: What::Link(url.to_string()),
+        })
+    })
+}
+
 /// a left click at screen cell (col, row) with nothing held.
 #[cfg(test)]
 pub(crate) fn click(app: &mut App, col: u16, row: u16) {

@@ -1,8 +1,8 @@
-//! the tag before a name: `[T]`/`[K]`/`[Y]` is the chat the line is in, signed in or not; `[H]` is one
+//! the tag before a name: `[T]`/`[K]`/`[Y]` is the chat the line is in, signed in or not; a send to several chats wears
+//! the tag of each chat it is known in (`[T][K]`), no `[H]` any more; one
 //! message sent to two or more chats (a fan-out, or a row folded from its legs), in the brand orange.
 
 use crate::layout::{layout_message, EmoteMode, Look};
-use crate::palette;
 use heatsync_core::emote::EmoteSet;
 use heatsync_core::{Channel, Message, Platform};
 
@@ -78,16 +78,15 @@ fn one_chat_with_a_send_id_stays_its_platform_letter() {
 }
 
 #[test]
-fn an_own_fan_out_to_twitch_and_kick_is_h_at_once_signed_in_or_not() {
+fn an_own_fan_out_to_twitch_and_kick_wears_both_marks_at_once_signed_in_or_not() {
     let mut ch = Channel::new("x_7", Platform::Twitch, 100);
     fan_out(&mut ch, &[Platform::Twitch, Platform::Kick]);
     assert_eq!(ch.messages.len(), 1);
-    let (text, style) = first_row(&ch.messages[0], true);
-    assert!(text.starts_with("[H] "), "{text}");
-    assert_eq!(style, Some(palette::HS_MARK));
+    let (text, _) = first_row(&ch.messages[0], true);
+    assert!(text.starts_with("[T][K] "), "{text}");
     // the tab reads one chat: it still says so
-    assert!(first_row(&ch.messages[0], false).0.starts_with("[H] "));
-    // and so does a tab whose platform marks are switched off
+    assert!(first_row(&ch.messages[0], false).0.starts_with("[T][K] "));
+    // a tab whose platform marks are switched off wears none of them
     let off = Look {
         tag_platform: true,
         marks: crate::layout::Marks {
@@ -97,11 +96,11 @@ fn an_own_fan_out_to_twitch_and_kick_is_h_at_once_signed_in_or_not() {
         ..Look::default()
     };
     let rows = layout_message(&ch.messages[0], &EmoteSet::new(), EmoteMode::Text, 60, &off);
-    assert!(rows[0].line.spans[0].content.starts_with("[H]"));
+    assert!(!rows[0].line.spans[0].content.starts_with('['));
 }
 
 #[test]
-fn the_fan_out_stays_h_after_every_echo_lands() {
+fn the_fan_out_keeps_its_marks_after_every_echo_lands() {
     let mut ch = Channel::new("x_7", Platform::Twitch, 100);
     fan_out(&mut ch, &[Platform::Twitch, Platform::Kick]);
     for (k, p) in [Platform::Twitch, Platform::Kick].into_iter().enumerate() {
@@ -112,11 +111,11 @@ fn the_fan_out_stays_h_after_every_echo_lands() {
     }
     let row = &ch.messages[0];
     assert!(row.extra.send_legs.is_empty(), "a plain line again");
-    assert_eq!(tag(row, true), "[H]");
+    assert_eq!(tag(row, true), "[T][K]");
 }
 
 #[test]
-fn one_send_to_two_rooms_of_one_platform_is_h() {
+fn one_send_to_two_rooms_of_one_platform_keeps_its_platform_mark() {
     let mut ch = Channel::new("x_7", Platform::Twitch, 100);
     ch.system(plain(Platform::Twitch, "a1"));
     let mut other = plain(Platform::Twitch, "b1");
@@ -125,11 +124,11 @@ fn one_send_to_two_rooms_of_one_platform_is_h() {
     ch.filed(Platform::Twitch, "a1", "s-3");
     ch.filed(Platform::Twitch, "b1", "s-3");
     assert_eq!(ch.messages.len(), 1);
-    assert_eq!(tag(&ch.messages[0], true), "[H]");
+    assert_eq!(tag(&ch.messages[0], true), "[T]");
 }
 
 #[test]
-fn a_seed_that_arrives_after_both_copies_folds_them_into_one_h_row() {
+fn a_seed_that_arrives_after_both_copies_folds_them_into_one_row_wearing_both() {
     let mut ch = Channel::new("x_7", Platform::Twitch, 100);
     ch.system(plain(Platform::Twitch, "t1"));
     ch.system(plain(Platform::Kick, "k1"));
@@ -141,7 +140,7 @@ fn a_seed_that_arrives_after_both_copies_folds_them_into_one_h_row() {
     // then the kick copy of the same send: one row, two legs
     ch.filed(Platform::Kick, "k1", "s-9");
     assert_eq!(ch.messages.len(), 1);
-    assert_eq!(tag(&ch.messages[0], true), "[H]");
+    assert_eq!(tag(&ch.messages[0], true), "[T][K]");
 }
 
 #[test]
@@ -163,13 +162,13 @@ fn told(ch: &mut Channel, id: &str, sid: &str, legs: u32) {
 }
 
 #[test]
-fn the_server_saying_two_legs_makes_a_single_chat_line_h() {
+fn the_server_counting_two_legs_names_no_chat() {
     let mut ch = Channel::new("ex_p5", Platform::Kick, 100);
     ch.system(plain(Platform::Kick, "k1"));
     told(&mut ch, "k1", "s-1", 2);
-    // the tab reads one chat and the other copy is not here: still [H]
-    assert_eq!(tag(&ch.messages[0], false), "[H]");
-    assert_eq!(tag(&ch.messages[0], true), "[H]");
+    // the server counts two chats and never names them: no mark rather than a wrong one, in any tab
+    assert!(!first_row(&ch.messages[0], false).0.starts_with('['));
+    assert!(!first_row(&ch.messages[0], true).0.starts_with('['));
 }
 
 #[test]
@@ -184,23 +183,23 @@ fn the_server_saying_one_leg_or_nothing_leaves_the_platform_letter() {
 }
 
 #[test]
-fn a_re_announce_flips_a_shown_row_and_a_late_lower_count_never_takes_it_back() {
+fn a_re_announce_names_no_chat_either() {
     let mut ch = Channel::new("ex_p5", Platform::Kick, 100);
     ch.system(plain(Platform::Kick, "k1"));
     told(&mut ch, "k1", "s-1", 1);
     assert_eq!(tag(&ch.messages[0], true), "[K]");
     told(&mut ch, "k1", "s-1", 2);
-    assert_eq!(tag(&ch.messages[0], true), "[H]");
+    assert!(!first_row(&ch.messages[0], true).0.starts_with('['));
     told(&mut ch, "k1", "s-1", 1);
-    assert_eq!(tag(&ch.messages[0], true), "[H]");
+    assert!(!first_row(&ch.messages[0], true).0.starts_with('['));
 }
 
 #[test]
-fn a_line_born_after_the_server_said_two_legs_is_h_at_once() {
+fn a_line_born_after_the_server_counted_two_legs_names_no_chat() {
     let mut ch = Channel::new("ex_p5", Platform::Kick, 100);
     told(&mut ch, "k1", "s-1", 2);
     let row = ch
         .meet(plain(Platform::Kick, "k1"))
         .expect("a row of its own");
-    assert_eq!(tag(&row, true), "[H]");
+    assert!(!first_row(&row, true).0.starts_with('['));
 }

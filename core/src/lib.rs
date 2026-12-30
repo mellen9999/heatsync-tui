@@ -553,6 +553,9 @@ pub struct Extra {
     pub ring: u64,
     /// the line is under one of your own names.
     pub mine: bool,
+    /// a youtube line's video id, kept only with a video id's shape ([`ytname::video_id`]): youtube's logo on the
+    /// line links to it. empty when the line carries none.
+    pub video: String,
     /// the send id the copy carries on the wire (a youtube poll tag), if any.
     pub sid: String,
     /// the client nonce twitch echoed on the copy, if any.

@@ -9,8 +9,8 @@ use super::pixels::{
     alpha_over, cut_out, fit_center_in, sample_frame, stabilize_palette, subsample, width_cells_in,
 };
 use super::render::{
-    aspect_for, is_run_key, split_big, Built, Done, Fetched, FrameProto, Job, BADGE_H, MAX_FRAMES,
-    MIN_DELAY_MS,
+    aspect_for, is_mark_key, is_run_key, split_big, Built, Done, Fetched, FrameProto, Job, BADGE_H,
+    MAX_FRAMES, MIN_DELAY_MS,
 };
 use super::stillkey::split_still;
 use super::wrap::{fix_tmux_passthrough, peel_iterm2_clear, unwrap_tmux_passthrough, SixelWrap};
@@ -63,6 +63,10 @@ pub(super) fn source_url(url: &str, min_px: u32) -> Option<String> {
 /// fetch an emote at a resolution that covers `min_px`, falling back to the url
 /// we were given if the higher tier 404s or the host is unknown.
 fn fetch_at(url: &str, min_px: u32) -> Option<Vec<u8>> {
+    // a platform's logo is inside the binary, never downloaded
+    if let Some(bytes) = super::logo::bytes(url) {
+        return Some(bytes.to_vec());
+    }
     // an emoji under an overlay is made from the system's font, never downloaded
     if let Some(cluster) = heatsync_core::emoji::layer_cluster(url) {
         return super::emojilayer::bytes(cluster, min_px);
@@ -118,6 +122,10 @@ pub(super) fn builder(
             layers
                 .and_then(composite_fetched)
                 .and_then(|frames| still(picker, frames, (cols, rows), flatten, wrap))
+        } else if is_mark_key(&key) {
+            layers
+                .and_then(composite_fetched)
+                .and_then(|frames| encode_mark(picker, frames, flatten, wrap))
         } else {
             layers
                 .and_then(composite_fetched)
@@ -322,6 +330,22 @@ pub(super) fn encode(
     }
     let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
     encode_cells(picker, frames, rows, w_cells, cut, wrap)
+}
+
+/// a platform's logo: one row tall, as wide in whole cells as its own shape says (never shrunk to match another, never stretched).
+pub(super) fn encode_mark(
+    picker: &Picker,
+    frames: Vec<(RgbaImage, u32)>,
+    cut: bool,
+    wrap: SixelWrap,
+) -> Option<Built> {
+    let (cw, ch) = picker.font_size();
+    let (sw, sh) = frames.first()?.0.dimensions();
+    if sw == 0 || sh == 0 {
+        return None;
+    }
+    let w_cells = super::logo::cells_for(sw as f32 / sh as f32, cw, ch);
+    encode_cells(picker, frames, super::logo::ROWS, w_cells, cut, wrap)
 }
 
 /// [`encode`] at a footprint of `w_cells` x `rows` cells.

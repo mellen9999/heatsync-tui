@@ -164,10 +164,6 @@ pub fn cheer_amount(amount: u32) -> Style {
 
 pub const TWITCH: Color = Color::Rgb(200, 168, 255);
 
-/// heatsync's brand orange, the `[H]` mark's alone (a line sent through heatsync): bold, as the desktop app draws it.
-pub const HS_MARK: Style = Style::new().fg(HS_ORANGE).add_modifier(Modifier::BOLD);
-pub const HS_ORANGE: Color = Color::Rgb(255, 135, 0);
-
 fn color(h: Hue) -> Color {
     match h {
         Hue::Black => Color::Black,
@@ -312,7 +308,6 @@ mod tests {
             (128, 128, 128), // read gray
             (188, 188, 188), // read gray on a zebra stripe
             (200, 168, 255), // twitch
-            (255, 135, 0),   // heatsync orange, the [H] mark
             (128, 128, 0),   // olive
             (128, 0, 128),   // purple
             (0, 0, 128),     // navy
@@ -325,7 +320,6 @@ mod tests {
             READ,
             READ_STRIPE,
             TWITCH,
-            HS_ORANGE,
             FILL_OLIVE,
             FILL_PURPLE,
             FILL_NAVY,
