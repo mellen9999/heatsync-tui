@@ -206,7 +206,8 @@ fn can_pic(platform: Platform, b: &Badge) -> bool {
     match platform {
         Platform::Twitch => !b.set.is_empty(), // every set, until the room's map says otherwise
         Platform::Kick => kick_role(b.kind).is_some(),
-        Platform::Youtube => false,
+        // a member: the art its own line came with (see `learn_member`)
+        Platform::Youtube => b.kind == BadgeKind::Member,
     }
 }
 
@@ -222,6 +223,8 @@ pub(crate) struct BadgePics {
     /// `badges=pictures` (the default); `letters` asks for nothing, ever.
     on: bool,
     rooms: HashMap<(Platform, String), Room>,
+    /// youtube's member badge art by room, as lines of that room carried it
+    member: HashMap<String, String>,
     tx: Sender<Answer>,
     rx: Receiver<Answer>,
     /// kick's generic role pictures, one per [`KICK_ROLES`] entry.
@@ -239,6 +242,7 @@ impl BadgePics {
         BadgePics {
             on,
             rooms: HashMap::new(),
+            member: HashMap::new(),
             tx,
             rx,
             roles: KICK_ROLES
@@ -269,6 +273,22 @@ impl BadgePics {
     /// that failed a moment ago.
     pub(crate) fn want(&mut self, platform: Platform, name: &str) -> bool {
         self.want_at(platform, name, Instant::now())
+    }
+
+    /// a youtube line of `room` came with its member badge's picture: kept for the room's member badges. believed
+    /// only on youtube's own picture hosts (https, no userinfo), so a relayed line cannot send the terminal anywhere
+    /// else; letters mode keeps nothing.
+    pub(crate) fn learn_member(&mut self, room: &str, url: &str) {
+        let key = room.to_ascii_lowercase();
+        if !self.on
+            || !valid_room(room)
+            || !youtube_art(url)
+            || self.member.get(&key).is_some_and(|u| u == url)
+            || (!self.member.contains_key(&key) && self.member.len() >= MAX_ROOMS)
+        {
+            return;
+        }
+        self.member.insert(key, url.to_string());
     }
 
     /// [`Self::want`] at a given moment. a test asks "six hours from now": moving a
@@ -374,6 +394,13 @@ impl BadgePics {
     /// a room never asked yet is asked on the next tick: its picture is coming. one that is never
     /// asked (a name no url may carry) has none.
     fn pic(&self, platform: Platform, room: &str, b: &Badge) -> Pic<'_> {
+        if platform == Platform::Youtube {
+            return self
+                .member
+                .get(&room.to_ascii_lowercase())
+                .filter(|_| b.kind == BadgeKind::Member)
+                .map_or(Pic::Never, |u| Pic::At(u));
+        }
         let Some(name) = kick_role(b.kind).filter(|_| platform == Platform::Kick) else {
             return self.own(platform, room, b);
         };
@@ -482,6 +509,18 @@ pub(crate) struct BadgeView<'a> {
     /// the picture budget has none left for this line (inside tmux): every badge stays its letter,
     /// in the slot its picture would have, so the line does not move.
     pub(crate) held: bool,
+}
+
+/// an address youtube's own picture hosts serve: https, `*.ggpht.com` or `*.googleusercontent.com`, no userinfo
+fn youtube_art(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    url.len() <= 300
+        && url.bytes().all(|c| c.is_ascii_graphic())
+        && (host.ends_with(".ggpht.com") || host.ends_with(".googleusercontent.com"))
+        && !host.contains(['@', ':'])
 }
 
 /// a room name that may go into a url: `[a-z0-9_-]{1,64}` once lowercased.
@@ -749,6 +788,13 @@ impl BadgePics {
         for r in &mut self.roles {
             r.known = if yes { Known::Yes } else { Known::No };
         }
+    }
+
+    /// the member art a room has learned.
+    pub(crate) fn member_art(&self, room: &str) -> Option<&str> {
+        self.member
+            .get(&room.to_ascii_lowercase())
+            .map(String::as_str)
     }
 
     /// a room whose map has already landed.

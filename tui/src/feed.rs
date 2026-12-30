@@ -558,6 +558,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         locks,
         event_light,
         chatlog,
+        badges,
         ..
     } = app;
     let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
@@ -574,6 +575,10 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
     // before it can count as heat, unread, or a ping.
     if !channels[i].first_sight(l.platform, &l.channel, l.id.as_deref()) {
         return;
+    }
+    // a youtube member's badge art rides on the line that wears it: kept for the room, not on the row
+    if let Some(url) = l.extra.badge_art.take() {
+        badges.learn_member(&l.channel, &url);
     }
     // a gif-keyboard line whose pictures the room told first: its caption is the picture's word
     livegifs.born(&mut l);
@@ -2263,6 +2268,26 @@ mod tests {
             row.extra.send,
             Some(heatsync_core::SendMark::Refused("too fast".into()))
         );
+    }
+
+    /// a youtube member's line brings its badge art: the room keeps it (so the member badge draws as the
+    /// channel's picture, not a letter), and the row itself keeps none
+    #[test]
+    fn a_youtube_members_line_teaches_its_room_the_member_art() {
+        let (mut a, tx) = live();
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"youtube:chat","videoId":"vid1","messages":[{"id":"y1","user":"@m","text":"hi",
+              "badges":[{"name":"member","version":"1","url":"https://yt3.ggpht.com/m=s32-c-k"}]}]}"#,
+        );
+        assert_eq!(
+            a.badges.member_art("vid1"),
+            Some("https://yt3.ggpht.com/m=s32-c-k")
+        );
+        let row = a.channels[YT_TAB].messages.back().expect("the line");
+        assert_eq!(row.extra.badge_art, None);
+        assert_eq!(row.badges.len(), 1);
     }
 
     /// a signed-out youtube send comes back as `chat:send_youtube_result` with its `reqId`: it settles the

@@ -820,3 +820,61 @@ fn only_a_route_shaped_login_asks_ffz() {
     assert!(!valid_ffz_login("a-b"));
     assert!(!valid_ffz_login(&"a".repeat(26)));
 }
+
+const YT_MEMBER: &str = "https://yt3.ggpht.com/y6T5j78TaX1dEPk=s32-c-k";
+
+/// a youtube member's badge is the picture its own line came with (the channel's member art), kept per room;
+/// only youtube's own picture hosts are believed, so a relayed line cannot make the terminal fetch anywhere else
+#[test]
+fn a_youtube_member_wears_the_art_its_line_came_with_and_only_from_youtubes_hosts() {
+    let mut pics = BadgePics::new(true);
+    let member = badge("member", 1);
+    assert!(can_pic(Platform::Youtube, &member));
+    assert!(!can_pic(Platform::Youtube, &badge("moderator", 1)));
+    assert_eq!(pics.pic(Platform::Youtube, "vid1", &member), Pic::Never);
+    for bad in [
+        "https://evil.example/m.png",
+        "http://yt3.ggpht.com/m",
+        "https://yt3.ggpht.com.evil.example/m",
+        "https://yt3.ggpht.com@evil.example/m",
+        "https://yt3.ggpht.com/m n",
+        "",
+    ] {
+        pics.learn_member("vid1", bad);
+        assert_eq!(
+            pics.pic(Platform::Youtube, "vid1", &member),
+            Pic::Never,
+            "{bad:?}"
+        );
+    }
+    pics.learn_member("vid1", YT_MEMBER);
+    assert_eq!(
+        pics.pic(Platform::Youtube, "vid1", &member),
+        Pic::At(YT_MEMBER)
+    );
+    assert_eq!(
+        pics.pic(Platform::Youtube, "VID1", &member),
+        Pic::At(YT_MEMBER)
+    );
+    assert_eq!(pics.pic(Platform::Youtube, "other", &member), Pic::Never);
+    // letters mode never learns anything
+    let mut off = BadgePics::new(false);
+    off.learn_member("vid1", YT_MEMBER);
+    assert_eq!(off.pic(Platform::Youtube, "vid1", &member), Pic::Never);
+}
+
+/// the learned art is what is drawn: a member's slot holds a picture with the channel's own address
+#[test]
+fn a_youtube_members_badge_is_drawn_as_its_picture() {
+    let mut f = fixture(Platform::Youtube, None);
+    f.pics.learn_member("room", YT_MEMBER);
+    let s = store(&[YT_MEMBER]);
+    let rows = lay_out(
+        &f,
+        &msg(Platform::Youtube, vec![badge("member", 1)]),
+        EmoteMode::Term(&s),
+        true,
+    );
+    assert_eq!(rows[0].places.len(), 1);
+    assert!(rows[0].places[0].key.starts_with(YT_MEMBER));
+}

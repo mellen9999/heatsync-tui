@@ -277,6 +277,23 @@ fn a_youtube_line_carries_its_emoji_pictures_and_its_heatsync_emotes() {
 }
 
 #[test]
+fn a_youtube_member_line_carries_the_address_of_its_member_art() {
+    let raw = r#"{"type":"youtube:chat","videoId":"v","messages":[
+        {"id":"y1","user":"@a","text":"hi","badges":[{"name":"member","version":"1",
+          "url":"https://yt3.ggpht.com/m=s32-c-k","title":"Member (6 months)"}]},
+        {"id":"y2","user":"@b","text":"hi","badges":[{"name":"moderator","version":"1"}]}]}"#;
+    let Event::Batch(es) = parse(raw) else {
+        panic!("batch")
+    };
+    let art = |i: usize| match &es[i] {
+        Event::Chat(l) => l.extra.badge_art.as_deref().map(str::to_string),
+        _ => panic!("chat"),
+    };
+    assert_eq!(art(0).as_deref(), Some("https://yt3.ggpht.com/m=s32-c-k"));
+    assert_eq!(art(1), None);
+}
+
+#[test]
 fn parses_twitch_message() {
     let raw = r##"{"type":"irc:message","channel":"x_7","message":{
         "username":"chat_user","displayName":"ChatUser","content":"hello GAMBA",

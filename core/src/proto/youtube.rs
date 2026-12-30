@@ -220,8 +220,8 @@ pub(super) fn yt_line(m: &Value, video: &str, frame_video: &str) -> Option<ChatL
         // the site never draws a youtube name in the frame's colour (a super chat's is its card's): the name's steady hue
         color: None,
         // the server reads the owner / moderator / verified / member roles off the message and sends
-        // them under the site's own names (`badges: [{name, version}]`); the member's picture address
-        // is not followed: a letter, like every youtube badge here
+        // them under the site's own names (`badges: [{name, version}]`); the member's picture address rides in
+        // `extra.badge_art` (the app keeps it per room and believes it only on youtube's own hosts)
         badges: badges_from(m.get("badges")),
         reply_to: None,
         note,
@@ -234,6 +234,7 @@ pub(super) fn yt_line(m: &Value, video: &str, frame_video: &str) -> Option<ChatL
             video: Some(field(m, "videoId"))
                 .filter(|v| crate::ytname::video_id(v))
                 .unwrap_or_else(|| frame_video.to_string()),
+            badge_art: member_art(m),
             ..Extra::default()
         },
         stream: None,
@@ -244,4 +245,16 @@ pub(super) fn yt_line(m: &Value, video: &str, frame_video: &str) -> Option<ChatL
             .and_then(|c| paint_id("yt_", c)),
         emotes,
     })
+}
+
+/// the picture address of a member's badge in a youtube frame (`badges: [{name: "member", url}]`), as sent
+fn member_art(m: &Value) -> Option<Box<str>> {
+    m.get("badges")?
+        .as_array()?
+        .iter()
+        .find(|b| b.get("name").and_then(Value::as_str) == Some("member"))?
+        .get("url")?
+        .as_str()
+        .filter(|u| !u.is_empty() && u.len() <= 300)
+        .map(Box::from)
 }

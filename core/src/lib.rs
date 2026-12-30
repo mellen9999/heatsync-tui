@@ -561,6 +561,9 @@ pub struct Extra {
     pub video: String,
     /// the send id the copy carries on the wire (a youtube poll tag), if any.
     pub sid: String,
+    /// a youtube member's badge picture, as the line's frame gave it (an address, believed only on youtube's own
+    /// hosts): the app takes it into its room's badge pictures when the line arrives and drops it from the row.
+    pub badge_art: Option<Box<str>>,
     /// the client nonce twitch echoed on the copy, if any.
     pub nonce: String,
     /// the emote ticket the line came with (see [`dupe::strip_marks`]): its sender's picks, asked for
