@@ -893,6 +893,20 @@ mod tests {
     }
 
     #[test]
+    fn a_switch_hours_old_in_the_history_never_draws_at_arrival_time() {
+        let mut app = crate::special::tests::app();
+        let ev = r##"{"type":"follow:stream:update","platform":"kick","channel":"c_7","game":"Just Chatting","prevGame":"IRL"}"##;
+        let at = |secs_ago: u64| (NOW - secs_ago) * 1000;
+        // the day's last switch, hours old, and one inside the window: only the young one lands, at its own time
+        let h = hist(&[(ev, at(9_000)), (ev, at(300))]);
+        replay(&mut app, &h, NOW);
+        for ch in &app.channels[1..] {
+            let got: Vec<u64> = ch.messages.iter().map(|m| m.extra.ts).collect();
+            assert_eq!(got, [NOW - 300]);
+        }
+    }
+
+    #[test]
     fn a_followed_channel_with_a_tab_replays_only_there() {
         let mut app = crate::special::tests::app();
         app.events.set(Switch::Offline, true);
