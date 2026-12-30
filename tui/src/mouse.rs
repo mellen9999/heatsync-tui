@@ -40,6 +40,44 @@ pub(crate) fn wanted(pref: bool, term: &str, console: bool) -> bool {
     pref && available(term, console)
 }
 
+/// the terminal's name as the mouse and the links read it: inside tmux `TERM` is tmux's own setting, not the screen's.
+pub(crate) fn term_name() -> String {
+    if std::env::var_os("TMUX").is_some() {
+        String::from("tmux-256color")
+    } else {
+        std::env::var("TERM").unwrap_or_default()
+    }
+}
+
+/// the setting was flipped while the program runs: ask the terminal for clicks, or give them back, at once. nothing is
+/// written when the answer is the one it already had (a terminal that cannot report clicks stays as it was).
+pub(crate) fn follow(app: &mut App, term: &str) {
+    let want = wanted(app.mouse_pref, term, app.fb.is_some());
+    if want == app.mouse {
+        return;
+    }
+    app.mouse = want;
+    emit(if want { ON } else { OFF });
+}
+
+#[cfg(not(test))]
+fn emit(bytes: &str) {
+    use std::io::Write;
+    let _ = std::io::stdout().write_all(bytes.as_bytes());
+    let _ = std::io::stdout().flush();
+}
+
+#[cfg(test)]
+thread_local! {
+    /// what a test run would have written to the terminal.
+    pub(crate) static WROTE: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+#[cfg(test)]
+fn emit(bytes: &str) {
+    WROTE.with(|w| w.borrow_mut().push_str(bytes));
+}
+
 /// does this terminal report clicks at all? a real terminal, not the console or a dumb one.
 pub(crate) fn available(term: &str, console: bool) -> bool {
     !console && !matches!(term, "" | "linux" | "dumb")

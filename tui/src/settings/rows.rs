@@ -364,7 +364,7 @@ pub(super) const ROWS: &[Row] = &[
         5,
         Kind::Bool,
         "settings.d_mouse",
-        NEXT,
+        None,
     ),
     row(
         "mention_notify",
@@ -1041,7 +1041,10 @@ fn stored_apply(app: &mut App, key: &str, word: &str) {
         "account_tabs" => app.special.tabs.on = on,
         "live_alert" => app.alerts.live = on,
         "streamer" => app.alerts.streamer = on,
-        "mouse" => app.mouse_pref = on,
+        "mouse" => {
+            app.mouse_pref = on;
+            crate::mouse::follow(app, &crate::mouse::term_name());
+        }
         "lang" => crate::lang::apply(word),
         "update_check" => app.update.on = on,
         _ => {

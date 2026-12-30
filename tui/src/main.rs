@@ -856,12 +856,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     if app.status.is_none() && palette == conpal::Start::Blocked {
         app.status = Some(heatsync_core::i18n::tr("tmux.palette_hint").to_string());
     }
-    // inside tmux `TERM` is tmux's own setting, not the screen's
-    let term = if std::env::var_os("TMUX").is_some() {
-        String::from("tmux-256color")
-    } else {
-        std::env::var("TERM").unwrap_or_default()
-    };
+    let term = mouse::term_name();
     app.mouse = mouse::wanted(app.mouse_pref, &term, app.fb.is_some());
     let hyperlinks = hyperlink::available(&term, app.fb.is_some());
     if app.mouse {

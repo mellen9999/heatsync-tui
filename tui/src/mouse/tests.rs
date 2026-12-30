@@ -191,3 +191,44 @@ fn two_links_on_one_line_each_open_their_own() {
         ["https://two.example.org/b", "https://one.example.org/a"]
     );
 }
+
+// the setting takes effect the moment it flips: no restart
+#[test]
+fn flipping_the_mouse_setting_asks_for_clicks_or_gives_them_back_at_once() {
+    let mut a = app();
+    a.fb = None;
+    a.mouse = false;
+    a.mouse_pref = false;
+    WROTE.with(|w| w.borrow_mut().clear());
+    let wrote = || WROTE.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    // off and still off: nothing is written
+    follow(&mut a, "xterm-256color");
+    assert!(!a.mouse && wrote().is_empty());
+    // on: the terminal is asked
+    a.mouse_pref = true;
+    follow(&mut a, "xterm-256color");
+    assert!(a.mouse);
+    assert_eq!(wrote(), ON);
+    // on and still on: not asked twice
+    follow(&mut a, "xterm-256color");
+    assert!(wrote().is_empty());
+    // off again: given back
+    a.mouse_pref = false;
+    follow(&mut a, "xterm-256color");
+    assert!(!a.mouse);
+    assert_eq!(wrote(), OFF);
+}
+
+// a terminal that cannot report clicks (the console, a dumb one) is never asked, whatever the setting says
+#[test]
+fn a_terminal_that_cannot_report_clicks_is_not_asked() {
+    let mut a = app();
+    a.mouse = false;
+    a.mouse_pref = true;
+    WROTE.with(|w| w.borrow_mut().clear());
+    follow(&mut a, "linux");
+    follow(&mut a, "dumb");
+    follow(&mut a, "");
+    assert!(!a.mouse);
+    assert!(WROTE.with(|w| w.borrow().is_empty()));
+}

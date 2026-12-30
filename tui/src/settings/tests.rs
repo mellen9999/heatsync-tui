@@ -1472,3 +1472,17 @@ fn a_write_the_account_refuses_says_so_in_plain_words_and_keeps_the_local_value(
     assert!(file_in(&dir).contains("zebra=on\n"), "and so does the file");
     std::fs::remove_dir_all(dir).ok();
 }
+
+// the settings row itself: flipping it on the s screen reaches the terminal (a row's word goes through `apply`)
+#[test]
+fn the_settings_row_flips_it_live() {
+    let mut a = app();
+    a.mouse = false;
+    a.mouse_pref = false;
+    crate::mouse::WROTE.with(|w| w.borrow_mut().clear());
+    // the test environment's own TERM decides whether it can; the row's own work is to set the preference and follow
+    rows::apply(&mut a, "mouse", "on");
+    assert!(a.mouse_pref);
+    rows::apply(&mut a, "mouse", "off");
+    assert!(!a.mouse_pref && !a.mouse);
+}
