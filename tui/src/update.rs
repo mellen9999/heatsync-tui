@@ -12,7 +12,7 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use heatsync_core::i18n::trf;
 
@@ -356,12 +356,17 @@ fn ask(wait: Duration) -> Option<String> {
     read_answer(&body)
 }
 
-/// the footer's word that a newer version is out: filled once, from the day's one ask.
+/// a program left running asks again this often: the footer learns of a new version without a restart.
+const AGAIN: Duration = Duration::from_secs(6 * 3600);
+
+/// the footer's word that a newer version is out: filled by the start's ask, and again every few hours of a long run.
 pub(crate) struct Note {
     /// the `update_check` setting, kept so a save writes it back as it was
     pub(crate) on: bool,
     rx: Option<Receiver<Option<String>>>,
     newer: Option<String>,
+    /// when the next ask of a long run is due; `None` for a copy that is never asked (a package manager's own).
+    next: Option<Instant>,
 }
 
 impl Default for Note {
@@ -370,6 +375,7 @@ impl Default for Note {
             on: true,
             rx: None,
             newer: None,
+            next: None,
         }
     }
 }
@@ -387,6 +393,10 @@ impl Note {
         }
         let seen = load_seen();
         let have = env!("CARGO_PKG_VERSION");
+        let quiet = Note {
+            next: Some(Instant::now() + AGAIN),
+            ..quiet
+        };
         if seen.fresh(crate::clock::now_secs()) {
             let newer = seen.latest.filter(|l| newer(l, have));
             return Note { newer, ..quiet };
@@ -425,6 +435,33 @@ impl Note {
                 false
             }
         }
+    }
+
+    /// a long run asks again every few hours (from the main loop, a compare of two clocks until then). the ask
+    /// runs on its own thread; a failed one keeps what the footer already says.
+    pub(crate) fn again(&mut self, now: Instant) {
+        self.again_with(now, ask);
+    }
+
+    fn again_with(&mut self, now: Instant, asker: fn(Duration) -> Option<String>) {
+        let Some(due) = self.next else {
+            return;
+        };
+        if now < due || self.rx.is_some() {
+            return;
+        }
+        self.next = Some(now + AGAIN);
+        if !self.on {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let have = env!("CARGO_PKG_VERSION");
+        let held = self.newer.clone();
+        std::thread::spawn(move || {
+            let latest = asker(Duration::from_secs(3));
+            let _ = tx.send(latest.filter(|l| newer(l, have)).or(held));
+        });
+        self.rx = Some(rx);
     }
 
     /// the newer version, when one is out.

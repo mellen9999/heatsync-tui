@@ -1384,6 +1384,7 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     let news = app.update.pump();
     // both backends are pumped: a picture the other one was asked for before the client moved still lands
     let pics = app.store.as_mut().is_some_and(|s| s.pump());
+    app.update.again(std::time::Instant::now());
     if let Some(fb) = &mut app.fb {
         fb.pump();
     }

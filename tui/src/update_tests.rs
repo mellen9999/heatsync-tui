@@ -762,3 +762,53 @@ fn a_download_still_held_open_for_writing_is_run_once_it_lets_go() {
     assert!(runs_as(&new, "9.9.9").is_err());
     let _ = std::fs::remove_dir_all(exe.parent().unwrap());
 }
+
+// a program left running for days learns of a new version without a restart
+#[test]
+fn a_long_run_asks_again_every_few_hours_and_keeps_what_it_knew_when_an_ask_fails() {
+    fn said(_: Duration) -> Option<String> {
+        Some("999.0.0".to_owned())
+    }
+    fn nothing(_: Duration) -> Option<String> {
+        None
+    }
+    let t0 = Instant::now();
+    let wait = |n: &mut Note| {
+        for _ in 0..200 {
+            if n.pump() || n.rx.is_none() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    // not due yet: no ask
+    let mut n = Note {
+        next: Some(t0 + AGAIN),
+        ..Note::default()
+    };
+    n.again_with(t0 + Duration::from_secs(60), said);
+    assert!(n.rx.is_none());
+    // due: one ask, and the footer learns of the version
+    n.again_with(t0 + AGAIN, said);
+    assert!(n.rx.is_some(), "asked");
+    n.again_with(t0 + AGAIN, nothing);
+    assert!(
+        n.next == Some(t0 + AGAIN + AGAIN),
+        "the next one is six hours on"
+    );
+    wait(&mut n);
+    assert_eq!(n.newer(), Some("999.0.0"));
+    // six hours on the ask fails: the footer still says what it did
+    n.again_with(t0 + AGAIN + AGAIN, nothing);
+    wait(&mut n);
+    assert_eq!(n.newer(), Some("999.0.0"), "a failed ask keeps the word");
+    // the setting off: the clock moves on and nothing is asked
+    n.on = false;
+    n.again_with(t0 + AGAIN * 3, said);
+    assert!(n.rx.is_none());
+    assert!(n.next == Some(t0 + AGAIN * 4));
+    // a copy that is never asked (a package manager's own) has no clock
+    let mut p = Note::default();
+    p.again_with(t0 + AGAIN * 9, said);
+    assert!(p.rx.is_none() && p.next.is_none());
+}
