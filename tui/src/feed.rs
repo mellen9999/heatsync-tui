@@ -2290,6 +2290,52 @@ mod tests {
         assert_eq!(row.badges.len(), 1);
     }
 
+    /// a youtube-only tab: every refused send is the same red ✗ row with its reason, whether its stand-in is
+    /// still waiting or gone, and a not-linked answer never goes quiet the second time
+    #[test]
+    fn a_youtube_only_tab_shows_every_refused_send_as_a_red_row() {
+        use heatsync_core::SendMark::Refused;
+        let (mut a, _tx) = live();
+        a.me.push("me".into());
+        let note = |words: &str, link: bool| crate::hsauth::Note {
+            platform: Platform::Youtube,
+            channel: "vid1".into(),
+            text: "link youtube first".into(),
+            sent: false,
+            is_send: true,
+            used: Vec::new(),
+            logged_out: false,
+            undo: None,
+            link,
+            words: words.into(),
+        };
+        let stand = |a: &mut App, text: &str| {
+            let row = crate::sendmark::stand_in(Platform::Youtube, "vid1", "me", text, 1);
+            a.channels[YT_TAB].system(row);
+        };
+        // two sends in flight, both turned down as not linked: both rows red, the second is not quiet
+        stand(&mut a, "one");
+        stand(&mut a, "two");
+        for _ in 0..2 {
+            a.hs_tx.send(note("", true)).unwrap();
+        }
+        drain_hs(&mut a);
+        let rows = &a.channels[YT_TAB].messages;
+        assert_eq!(rows.len(), 2);
+        assert!(rows
+            .iter()
+            .all(|m| m.extra.send == Some(Refused("link youtube first".into()))));
+        // and a refusal with no stand-in left still draws the red row, with the words
+        a.hs_tx.send(note("three", true)).unwrap();
+        drain_hs(&mut a);
+        let last = a.channels[YT_TAB].messages.back().expect("a row");
+        assert_eq!(
+            (last.text.as_str(), last.extra.send.clone()),
+            ("three", Some(Refused("link youtube first".into())))
+        );
+        assert_eq!(a.channels[YT_TAB].messages.len(), 3);
+    }
+
     /// a signed-out youtube send comes back as `chat:send_youtube_result` with its `reqId`: it settles the
     /// youtube line that went out under that id, in words that say what to do, and leaves the older kick
     /// line (still waiting) alone. nothing is sent again, and no other platform is told it is signed out.
