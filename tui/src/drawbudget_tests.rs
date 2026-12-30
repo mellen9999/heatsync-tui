@@ -310,6 +310,32 @@ fn the_newest_lines_keep_badges_then_emotes_then_words_inside_tmux() {
     }
 }
 
+/// the cap is tmux's and emotes come first: twelve lines of a badge and an emote each cost 24 as they were, 16
+/// to spend, so only the newest eight had their pictures and four lines said their emote as a word. now the
+/// badge pictures go to the newest four lines only, the older eight keep their badge letters and every line
+/// keeps its emote's picture.
+#[test]
+fn twelve_lines_of_a_badge_and_an_emote_each_all_keep_their_emote_inside_tmux() {
+    let store = tmux_store_with_badge();
+    let a = mods_say(12, "Kappa");
+    let rows = chat(&a, EmoteMode::Term(&store), 30);
+    let line = |i: usize| {
+        rows.iter()
+            .find(|r| r.trim_end().ends_with(&format!(" {i}")))
+            .unwrap_or_else(|| panic!("line {i}: {rows:?}"))
+            .clone()
+    };
+    // the emote is its picture's cells ("\u{a0}") or its word
+    let pictured = (0..12).filter(|&i| !line(i).contains("Kappa")).count();
+    println!("lines with their emote's picture: {pictured} of 12");
+    assert_eq!(pictured, 12, "every line keeps its emote picture: {rows:?}");
+    // the badge: a picture on the newest four lines (no letter), the letter on the older eight
+    for i in 0..12 {
+        let l = line(i);
+        assert_eq!(l.contains('M'), i < 8, "line {i}: {l:?}");
+    }
+}
+
 /// one picture per run, not one per badge: twelve lines of four badges (three room badges and a sub flair)
 /// fit under the cap of 16 with a picture each. one picture per badge made it 4 lines.
 #[test]

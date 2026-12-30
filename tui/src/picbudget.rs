@@ -59,13 +59,45 @@ pub(crate) enum Pics {
     Words,
 }
 
+/// the lines, newest first, that wear their badges as pictures when the pictures are short (see
+/// [`Budget::emotes_first`]): the rest keep their badge letters.
+pub(crate) const BADGE_LINES: usize = 4;
+
 /// what is left of a pane's pictures as its lines are laid out, newest first. `None` = no cap.
 #[derive(Clone)]
-pub(crate) struct Budget(Option<usize>);
+pub(crate) struct Budget(Option<usize>, Rule);
+
+/// who may have a badge picture, and how many lines have taken pictures so far.
+#[derive(Clone, Copy, Default)]
+struct Rule {
+    /// pictures are short: badges are pictures on the newest [`BADGE_LINES`] lines with pictures only.
+    emotes_first: bool,
+    lines: usize,
+}
 
 impl Budget {
     pub(crate) fn new(cap: Option<usize>) -> Self {
-        Budget(cap)
+        Budget(cap, Rule::default())
+    }
+
+    /// the one rule for a frame whose pictures ran out (inside tmux, whose sixel count is short): an emote is
+    /// the first thing a picture is spent on, the newest line first, and a badge only on the newest
+    /// [`BADGE_LINES`] lines that have pictures, the older ones keep their badges as letters. a badge picture
+    /// costs a line one more than its emotes: this is twice the lines with their emote pictures, where each
+    /// of them used to cost the badge as well.
+    pub(crate) fn emotes_first(mut self) -> Self {
+        self.1.emotes_first = true;
+        self
+    }
+
+    /// may the line about to be laid wear its badges as pictures?
+    pub(crate) fn badges_as_pictures(&self) -> bool {
+        !self.1.emotes_first || self.1.lines < BADGE_LINES
+    }
+
+    /// a line took pictures (counted toward [`BADGE_LINES`]).
+    pub(crate) fn lined(&mut self) {
+        self.1.lines += 1;
     }
 
     /// may the next line be laid out with pictures at all.
@@ -155,7 +187,7 @@ impl Stills {
 
 #[cfg(test)]
 mod tests {
-    use super::{cap_for, parse_limit, Budget, Stills, MOST, TMUX};
+    use super::{cap_for, parse_limit, Budget, Stills, BADGE_LINES, MOST, TMUX};
 
     #[test]
     fn the_cap_follows_the_tmux_limit_with_a_margin() {
@@ -192,6 +224,23 @@ mod tests {
         ] {
             assert_eq!(parse_limit(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn emotes_first_gives_badge_pictures_to_the_newest_lines_only() {
+        let mut b = Budget::new(Some(16));
+        assert!(b.badges_as_pictures(), "as it was: every line");
+        for _ in 0..10 {
+            b.lined();
+        }
+        assert!(b.badges_as_pictures(), "no rule, no limit");
+        let mut b = Budget::new(Some(16)).emotes_first();
+        for i in 0..BADGE_LINES {
+            assert!(b.badges_as_pictures(), "line {i}");
+            b.lined();
+        }
+        assert!(!b.badges_as_pictures(), "the fifth line keeps its letters");
+        assert!(b.take(1) && !b.badges_as_pictures());
     }
 
     #[test]

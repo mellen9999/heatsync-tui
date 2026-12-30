@@ -71,14 +71,23 @@ fn pictured(
     if !budget.open() {
         return lay(Pics::Words, false);
     }
-    let rows = lay(Pics::Full, false);
+    // the badges as pictures too, where the pictures are not short (or this line is among the newest few)
+    let top = if budget.badges_as_pictures() {
+        Pics::Full
+    } else {
+        Pics::Letters
+    };
+    let rows = lay(top, false);
     let n = count(&rows);
     if budget.fits(n) {
         budget.take(n);
+        if n > 0 {
+            budget.lined();
+        }
         if video {
             // the rows it would take say whether it can be drawn at all (a picture tier, a pane wide
             // enough, one that did not fail): no rows, nothing to give
-            let with = lay(Pics::Full, true);
+            let with = lay(top, true);
             let tall = |r: &[RowPlan]| r.iter().map(|r| usize::from(r.h)).sum::<usize>();
             if tall(&with) > tall(&rows) && stills.grant() {
                 return with;
@@ -86,8 +95,13 @@ fn pictured(
         }
         return rows;
     }
-    let held = lay(Pics::Letters, false);
+    let held = if top == Pics::Letters {
+        rows
+    } else {
+        lay(Pics::Letters, false)
+    };
     if budget.take(count(&held)) {
+        budget.lined();
         held
     } else {
         lay(Pics::Words, false)
@@ -790,6 +804,15 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
         Stills::none()
     };
     let mut laid = lay_frame(budget.clone(), &mut stills);
+    // the pictures ran out: emotes first (see `Budget::emotes_first`), the whole frame again
+    let budget = if capped && laid.4.left() == Some(0) {
+        let tight = budget.emotes_first();
+        stills = Stills::none();
+        laid = lay_frame(tight.clone(), &mut stills);
+        tight
+    } else {
+        budget
+    };
     if stills_on && capped && stills.turned_away() > 0 {
         laid = match laid.4.left().filter(|&n| n > 0) {
             Some(spare) => lay_frame(budget, &mut Stills::of(Some(spare))),
