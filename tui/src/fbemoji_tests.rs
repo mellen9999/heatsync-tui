@@ -290,7 +290,7 @@ fn on_the_console_a_replys_context_row_is_black_and_its_own_row_is_the_stripe() 
     }
 }
 
-/// a reply's context row (`↪@bob: so 🌆`) draws its emoji as a picture in its two cells, on the first
+/// a reply's context row (`↪ @bob: so 🌆`) draws its emoji as a picture in its two cells, on the first
 /// row, and no `::` is left in it.
 #[test]
 fn on_the_console_a_replys_context_row_paints_its_emoji_and_keeps_no_stand_in() {
@@ -324,6 +324,6 @@ fn on_the_console_a_replys_context_row_paints_its_emoji_and_keeps_no_stand_in() 
     c.fb.paint();
     let ctx: String = (0..COLS).map(|x| out[(x, 0)].symbol()).collect();
     assert!(!ctx.contains("::"), "{ctx:?}");
-    // "↪@bob: so " is 10 cells: the picture is the next two, on the context row only
-    assert_eq!(c.lit_cells(), [(10, 0), (11, 0)]);
+    // "↪ @bob: so " is 11 cells: the picture is the next two, on the context row only
+    assert_eq!(c.lit_cells(), [(11, 0), (12, 0)]);
 }

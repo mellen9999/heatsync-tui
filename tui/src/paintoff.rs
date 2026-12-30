@@ -36,6 +36,27 @@ pub(crate) fn unpainted<'a>(
     }
 }
 
+/// who a name in a line's words is: whoever of that name this tab has heard. a tag (`@name`, a reply's parent) a
+/// tab never heard is the person another open tab did hear, with the colour and paint the other apps already draw
+/// for them (a bare name stays this room's alone, as the site has it).
+pub(crate) fn heard<'a>(
+    app: &'a App,
+    ch: &'a heatsync_core::Channel,
+    p: heatsync_core::Platform,
+    name: &str,
+    at: bool,
+) -> Option<&'a heatsync_core::namebook::Heard> {
+    ch.names.find(p, name, at).or_else(|| {
+        at.then(|| {
+            app.channels
+                .iter()
+                .filter(|c| !std::ptr::eq(*c, ch))
+                .find_map(|c| c.names.find(p, name, true))
+        })
+        .flatten()
+    })
+}
+
 /// the paint a name inside a line's words wears: the paint of the chatter this tab heard by that name,
 /// unless it is hidden here or is 7tv's with 7tv paints off (the rule `unpainted` applies to their own row).
 /// borrowed from the cache; a name the tab has not heard, or a chatter with no paint (yet), has none.
@@ -46,7 +67,7 @@ pub(crate) fn shown_paint<'a>(
     name: &str,
     at: bool,
 ) -> Option<&'a heatsync_core::paint::Paint> {
-    let uid = ch.names.find(p, name, at)?.uid.as_deref()?;
+    let uid = heard(app, ch, p, name, at)?.uid.as_deref()?;
     let look = app.paints.cached(uid)?;
     if is_hidden(app, Some(uid)) || (!app.show.seventv && look.stv) {
         return None;

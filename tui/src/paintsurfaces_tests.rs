@@ -156,6 +156,28 @@ fn an_at_name_inside_a_line_wears_the_chatters_paint() {
 }
 
 #[test]
+fn an_at_name_a_tab_never_heard_wears_the_paint_of_the_chatter_another_open_tab_heard() {
+    let mut a = app();
+    a.channels
+        .push(heatsync_core::Channel::new("y_8", Platform::Twitch, 50));
+    let other = a.channels.len() - 1;
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "y_8", "mellen", "over here", 1);
+    m.extra.send = None;
+    m.extra.mine = false;
+    m.uid = Some(ID.to_string());
+    a.channels[other].record(m, 1);
+    said(&mut a, "zed", Some("5"), "go go @mellen now");
+    a.paints.insert_for_test(ID, painted());
+    let c = colours(&a, "@mellen");
+    assert_eq!(c, wanted(&painted(), "@mellen"));
+    // a bare name stays this room's alone
+    let ch = &a.channels[0];
+    assert!(crate::paintoff::heard(&a, ch, Platform::Twitch, "mellen", false).is_none());
+    assert!(crate::paintoff::heard(&a, ch, Platform::Twitch, "mellen", true).is_some());
+    crate::layout::pretend_colorterm(false);
+}
+
+#[test]
 fn a_line_you_just_sent_wears_your_paint_before_its_echo_lands() {
     let mut a = app();
     // you spoke here before: the tab knows your id

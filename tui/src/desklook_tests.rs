@@ -203,7 +203,7 @@ fn a_reply_leaves_out_the_leading_name_its_dim_row_already_says() {
     let rows = lay(&m, &Look::default(), 80);
     assert_eq!(rows.len(), 2);
     assert!(
-        text(&rows[0]).starts_with("↪@DeadlockB:"),
+        text(&rows[0]).starts_with("↪ @DeadlockB:"),
         "{:?}",
         text(&rows[0])
     );

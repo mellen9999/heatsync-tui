@@ -326,7 +326,7 @@ mod tests {
         };
         // asked for and still being built: its four cells are held blank, never the `::`
         let loading = layout_message(&m, EmoteSet::none(), mode, 40, &on_stripe);
-        assert_eq!(text(&loading[0]), "↪@tar: so    nice");
+        assert_eq!(text(&loading[0]), "↪ @tar: so    nice");
         assert!(loading[0].places.is_empty());
         // built: a picture in exactly those cells, the black one (the row is never on a stripe)
         fb.test_ready_emoji(&fmt, &key, red());
@@ -340,7 +340,7 @@ mod tests {
         assert_eq!(ready.len(), 2);
         assert_eq!(ready[0].h, 1);
         let p = &ready[0].places[0];
-        assert_eq!((p.col, p.w, p.key.as_str()), (10, 2, key.as_str()));
+        assert_eq!((p.col, p.w, p.key.as_str()), (11, 2, key.as_str()));
         // the words around it stay dim
         assert!(ready[0]
             .line
@@ -369,11 +369,11 @@ mod tests {
             40,
             &Look::default(),
         );
-        assert_eq!(text(&rows[0]), "↪@tar: a :: b");
+        assert_eq!(text(&rows[0]), "↪ @tar: a :: b");
         let store = EmoteStore::test_store(8, 16);
         for mode in [EmoteMode::Term(&store), EmoteMode::Text] {
             let rows = layout_message(&reply("a 🌆"), EmoteSet::none(), mode, 40, &Look::default());
-            assert_eq!(text(&rows[0]), "↪@tar: a 🌆");
+            assert_eq!(text(&rows[0]), "↪ @tar: a 🌆");
             assert!(rows[0].places.is_empty());
         }
     }

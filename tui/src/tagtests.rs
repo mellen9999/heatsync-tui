@@ -556,3 +556,56 @@ fn the_pane_paints_a_tagged_name_unless_that_paint_is_hidden_or_7tvs_with_7tv_of
     assert_eq!(colours(&a), 1, "hidden here");
     crate::layout::pretend_colorterm(false);
 }
+
+#[test]
+fn a_reply_context_names_its_parent_in_their_colour_and_paint_on_a_plain_row_and_a_fill() {
+    use ratatui::style::Modifier;
+    crate::layout::pretend_colorterm(true);
+    let paint = gradient();
+    let b = book();
+    let tag = tagger(&b);
+    let tagger: Tagger = &tag;
+    let pt = |_: Platform, n: &str, _: bool, whole: &str| {
+        (n == "Amy_T").then(|| crate::paintruns::runs(&paint, whole, crate::layout::truecolor()))
+    };
+    let look = Look {
+        tagged: Some(tagger),
+        tag_paint: Some(&pt),
+        ..Look::default()
+    };
+    for fill in [false, true] {
+        let mut m = line(Platform::Twitch, "zed", None, "yes");
+        m.reply_to = Some("Amy_T".into());
+        m.extra.reply_text = "hello".into();
+        m.extra.first = fill;
+        let rows = layout_message(
+            &m,
+            &EmoteSet::new(),
+            crate::layout::EmoteMode::Text,
+            40,
+            &look,
+        );
+        let ctx = &rows[0].line.spans;
+        let text: String = ctx.iter().map(|s| s.content.as_ref()).collect();
+        assert!(text.starts_with("↪ @Amy_T: hello"), "{text:?}");
+        let amy: Vec<_> = ctx
+            .iter()
+            .flat_map(|s| s.content.chars().map(|c| (c, s.style)))
+            .filter(|(c, _)| "Amy_T".contains(*c) && *c != ' ')
+            .take(5)
+            .map(|c| c.1)
+            .collect();
+        assert_ne!(
+            amy[0].fg, amy[4].fg,
+            "the paint runs across the name (fill {fill})"
+        );
+        if fill {
+            assert!(
+                amy.iter()
+                    .all(|s| s.bg == Some(Color::Black) && s.add_modifier.contains(Modifier::BOLD)),
+                "{amy:?}"
+            );
+        }
+    }
+    crate::layout::pretend_colorterm(false);
+}

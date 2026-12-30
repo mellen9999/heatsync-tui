@@ -527,7 +527,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
     // a tagged name wears the colour that chatter's own row does (same lookup, same rule); a
     // stranger's tag takes the steady colour made from the name, and the real one once they speak
     let tagged = |p: Platform, name: &str, at: bool| {
-        let Some(h) = ch.names.find(p, name, at) else {
+        let Some(h) = crate::paintoff::heard(app, ch, p, name, at) else {
             return at.then(|| {
                 let look = app.paints.look_for(None, name, false);
                 crate::layout::name_color(p, name, None, look.as_deref())
