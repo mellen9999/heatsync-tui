@@ -1122,7 +1122,8 @@ fn platform_marks(look: &Look, m: &Message) -> Vec<(Platform, String)> {
             .as_ref()
             .map_or(0, |s| s.legs.len().max(s.copies.len()));
         let seen = seen.max(m.extra.send_legs.len());
-        if !look.marks.platform || on.len() < 2 && !(on.len() == 1 && seen >= 2) {
+        let shows = on.len() >= 2 || (on.len() == 1 && seen >= 2);
+        if !look.marks.platform || !shows {
             return Vec::new();
         }
         return on.into_iter().map(|p| (p, String::new())).collect();
