@@ -1010,9 +1010,9 @@ fn it_draws_at_80x24_with_every_row_reachable_and_the_selection_in_view() {
         let name = tr(r.label);
         assert!(s.iter().any(|l| l.contains(name)), "{name} off screen");
     }
-    assert!(screen(&a, 80, 24)
-        .iter()
-        .any(|l| l.contains(tr("settings.l_update_check"))));
+    // the walk ended on the last row, and it is the one on screen
+    let last = tr(rows::ROWS.last().unwrap().label);
+    assert!(screen(&a, 80, 24).iter().any(|l| l.contains(last)));
     // the selected row is the one in reverse video
     let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
     t.draw(|f| crate::draw::ui(f, &a)).unwrap();
@@ -1027,7 +1027,7 @@ fn it_draws_at_80x24_with_every_row_reachable_and_the_selection_in_view() {
         .collect();
     assert_eq!(reversed.len(), 1, "one reversed row: {reversed:?}");
     let row: String = (0..80).map(|x| b[(x, reversed[0])].symbol()).collect();
-    assert!(row.contains(tr("settings.l_update_check")), "{row}");
+    assert!(row.contains(last), "{row}");
 }
 
 #[test]
