@@ -1386,7 +1386,7 @@ fn run(
     let mut out = sync_gate.out(io::stdout());
     // data cadence: pull chat + decay heat every `tick`. draw cadence: while an
     // animated emote is on screen, wake at its next frame flip (`sched::wait_for`,
-    // at most ~30fps) — ratatui diffs the buffer, so only the changed emote cells
+    // at most ~60fps) — ratatui diffs the buffer, so only the changed emote cells
     // cost anything. text-only / static views stay lazy (redraw only on the tick,
     // new chat or a keypress).
     let tick = Duration::from_millis(200);

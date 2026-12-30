@@ -22,15 +22,19 @@ pub const POLL: Duration = Duration::from_millis(50);
 /// looks; 10ms costs a pass of cheap checks and only while one is out).
 pub const HOT: Duration = Duration::from_millis(10);
 
-/// the fastest the loop repaints for animations (~30fps), whatever the pictures
+/// the fastest the loop repaints for animations (~60fps, what a screen shows), whatever the pictures
 /// ask: every animation flips on its own clock, so with dozens on screen the
 /// soonest flip is always about now and the loop would spin at thousands of
-/// draws a second.
-pub const FRAME_CAP: Duration = Duration::from_millis(33);
+/// draws a second. a file that flips every 20ms plays at its 50fps; it was 33ms
+/// (30fps), which drew such a file 30 times a second and stepped over a third
+/// of its frames. the hard limit past this is the terminal: see [`wait_for`].
+pub const FRAME_CAP: Duration = Duration::from_millis(16);
 
 /// how long the loop sleeps: until the soonest flip, but never under the frame
-/// cap or twice what the last draws cost (keeps the pty at most ~half busy), and
-/// never past the data tick. no animation on screen: just the tick.
+/// cap or twice what the last draws cost (keeps the pty at most ~half busy: a
+/// sixel or kitty frame that takes 40ms to write plays at 12fps whatever the
+/// file says, and tmux's pass-through is the same limit), and never past the
+/// data tick. no animation on screen: just the tick.
 pub fn wait_for(flip: Option<Duration>, draw_cost: Duration, tick_left: Duration) -> Duration {
     match flip {
         Some(flip) => flip.max(draw_cost * 2).max(FRAME_CAP).min(tick_left),
@@ -194,16 +198,53 @@ mod tests {
     fn a_swarm_of_animations_never_wakes_the_loop_faster_than_the_cap() {
         let tick = Duration::from_millis(200);
         let ms = Duration::from_millis;
-        for flip in [0, 1, 5, 20] {
+        for flip in [0, 1, 5, 15] {
             let w = wait_for(Some(ms(flip)), Duration::ZERO, tick);
             assert!(w >= FRAME_CAP, "flip {flip}ms woke at {w:?}");
         }
+        // a 20ms file (HYPER, 50fps) wakes at its own flip, not at the old 33ms cap
+        assert_eq!(wait_for(Some(ms(20)), Duration::ZERO, tick), ms(20));
+        assert_eq!(wait_for(Some(ms(20)), ms(5), tick), ms(20));
+        // the terminal's own limit stays: a draw that costs 15ms holds it to 30, one that costs 40 to 80 (12fps)
+        assert_eq!(wait_for(Some(ms(20)), ms(15), tick), ms(30));
+        assert_eq!(wait_for(Some(ms(20)), ms(40), tick), ms(80));
         // a slow flip still waits its time, a slow draw still stretches it
         assert_eq!(wait_for(Some(ms(100)), Duration::ZERO, tick), ms(100));
         assert_eq!(wait_for(Some(ms(1)), ms(30), tick), ms(60));
         // the data tick is never overslept; nothing animating sleeps to the tick
         assert_eq!(wait_for(Some(ms(100)), Duration::ZERO, ms(40)), ms(40));
         assert_eq!(wait_for(None, Duration::ZERO, tick), tick);
+    }
+
+    /// the repaints a second a file gets, from the loop's own wait, at a given draw cost: HYPER is 20 frames of
+    /// 20ms (50fps). every frame is shown only when the repaint lands on it, so the draws a second is the pace
+    #[test]
+    fn a_20ms_file_is_drawn_at_its_own_pace_and_a_slow_terminal_names_its_limit() {
+        let ms = Duration::from_millis;
+        let tick = ms(200);
+        let fps = |cost: Duration| {
+            let (mut t, mut draws) = (0u64, 0u32);
+            let mut seen = Vec::new();
+            while t < 2000 {
+                let frame = (t / 20 % 20) as u8;
+                seen.push(frame);
+                draws += 1;
+                let flip = ms(20 - t % 20);
+                t += wait_for(Some(flip), cost, tick).as_millis() as u64;
+            }
+            let stepped = seen
+                .windows(2)
+                .filter(|w| (w[1] + 20 - w[0]) % 20 > 1)
+                .count();
+            (f64::from(draws) / 2.0, stepped)
+        };
+        let (free, stepped) = fps(Duration::ZERO);
+        println!("a 20ms file: {free:.0} draws a second, {stepped} frames stepped over in 2s");
+        assert!(free >= 48.0, "{free}");
+        assert_eq!(stepped, 0);
+        let (slow, _) = fps(ms(40));
+        println!("a 20ms file on a terminal where a draw costs 40ms: {slow:.0} draws a second");
+        assert!((11.0..=13.0).contains(&slow), "{slow}");
     }
 
     #[test]
