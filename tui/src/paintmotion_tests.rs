@@ -465,8 +465,6 @@ fn animation_resumes_by_itself_after_typing_and_never_stands_still_for_minutes_i
     end(a);
 }
 
-/// cpu seconds this process has used, user and system.
-#[cfg(unix)]
 /// a chat line from the painted name with a picture on it, and the terminal that draws it: a sixel store, inside
 /// tmux that keeps the sixel itself (`tmux`), or bare.
 fn pictured(hs: &Value, tmux: bool) -> App {
@@ -606,6 +604,8 @@ fn the_paints_hold_still_where_tmux_keeps_the_pictures_and_move_where_it_does_no
     assert!(!moving(true), "tmux keeping the sixel asks for none");
 }
 
+/// cpu seconds this process has used, user and system.
+#[cfg(unix)]
 fn cpu_secs() -> f64 {
     let mut ts = libc::timespec {
         tv_sec: 0,
