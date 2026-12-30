@@ -1080,25 +1080,53 @@ fn unreply<'a>(text: &'a str, to: &str) -> &'a str {
 /// signed in or not, and sent through heatsync or not, never changes the letter. never on a line this app says
 /// about itself. the `[H]` shows with the platform marks switched off too (as the desktop app does); the
 /// platform letters do not.
-fn origin_tag(look: &Look, m: &Message) -> Option<(String, Style)> {
+fn origin_tag(look: &Look, m: &Message) -> Vec<(String, Style)> {
     if m.extra.local {
-        return None;
+        return Vec::new();
     }
     if heatsync_core::sendfold::multi(m) {
-        return Some(("[H] ".to_string(), palette::HS_MARK));
+        return vec![("[H] ".to_string(), palette::HS_MARK)];
+    }
+    // a go-live or switch that more than one platform told is one row wearing a mark each, [T][K], in any tab
+    if !m.extra.also.is_empty() {
+        let marks = heatsync_core::joinrow::marks(m.platform, &m.extra.also);
+        let last = marks.len() - 1;
+        return marks
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| {
+                (
+                    format!("[{}]{}", p.letter(), if i == last { " " } else { "" }),
+                    palette::platform(p),
+                )
+            })
+            .collect();
     }
     if !wears_mark(look, m) {
-        return None;
+        return Vec::new();
     }
     let n = look
         .leg
         .and_then(|f| f(m.platform, &m.extra.channel))
         .map(|n| n.to_string())
         .unwrap_or_default();
-    Some((
+    vec![(
         format!("[{}{n}] ", m.platform.letter()),
         palette::platform(m.platform),
-    ))
+    )]
+}
+
+/// the badge they picked on heatsync, right after the name (a plus member wears the plus mark before it instead)
+fn picked_badge(b: &mut Rows, look: &Look, plus: bool, mode: EmoteMode) {
+    if let Some(hb) = look.user.and_then(|l| l.badge).filter(|_| !plus) {
+        b.prefix(Span::raw(" "), 1);
+        let glyph = Span::styled(hb.glyph.to_string(), palette::hs_badge(hb));
+        match mode {
+            // the console's picture tier draws it (the font has no such shapes), two cells wide
+            EmoteMode::Fb(fb) => b.mark_slot(&crate::emote::emojikey::mark(hb.id), glyph, fb),
+            _ => b.prefix(glyph, 1),
+        }
+    }
 }
 
 /// whether this row wears the `[T]`/`[K]`/`[Y]` mark of the platform it happened on: only in a
@@ -1258,7 +1286,7 @@ fn layout_rows(
         b.prefix(Span::styled(text, palette::STAMP), hang);
     }
     // the mark before the name (`origin_tag`): wrapped rows hang under the text after it.
-    if let Some((tag, style)) = origin_tag(look, m) {
+    for (tag, style) in origin_tag(look, m) {
         let w = tag.len() as u16;
         b.prefix(Span::styled(tag, style), w);
         hang += w;
@@ -1277,7 +1305,17 @@ fn layout_rows(
     // and the stream's title after a go-live as plain text
     if let Some(n) = m.note.as_ref().filter(|_| crate::streamrow::is_row(m)) {
         let (words, hue) = crate::streamrow::parts(n);
+        // the streamer's badges before the name and the badge they picked after it, as a chat line wears them
+        let extra = crate::badgepics::lay(&mut b, m, look, mode);
+        let plus = look.user.and_then(|l| l.plus_months());
+        if let Some(months) = plus {
+            crate::plusmark::lay(&mut b, months, look, mode);
+        }
+        if extra || plus.is_some() {
+            b.prefix(Span::raw(" "), 1);
+        }
         name(&mut b, &m.user, user_color, paint);
+        picked_badge(&mut b, look, plus.is_some(), mode);
         b.prefix(Span::raw(" "), 1);
         for w in words.split(' ').filter(|w| !w.is_empty()) {
             b.word(w, hue);
@@ -1361,16 +1399,7 @@ fn layout_rows(
         b.prefix(Span::raw(" "), 1);
     }
     name(&mut b, &m.user, user_color, paint);
-    // the badge they picked on heatsync, right after the name (a plus member wears the mark above instead)
-    if let Some(hb) = look.user.and_then(|l| l.badge).filter(|_| plus.is_none()) {
-        b.prefix(Span::raw(" "), 1);
-        let glyph = Span::styled(hb.glyph.to_string(), palette::hs_badge(hb));
-        match mode {
-            // the console's picture tier draws it (the font has no such shapes), two cells wide
-            EmoteMode::Fb(fb) => b.mark_slot(&crate::emote::emojikey::mark(hb.id), glyph, fb),
-            _ => b.prefix(glyph, 1),
-        }
-    }
+    picked_badge(&mut b, look, plus.is_some(), mode);
     // a whisper or dm says which way it went with an arrow after the name, in a chat and in the whispers tab
     // alike: `name ► you:` came to you, `you ► name:` you sent it (U+25BA, one solid cell in every monospace
     // font; the thin → is too small to read at a glance)

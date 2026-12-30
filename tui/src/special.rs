@@ -1067,6 +1067,7 @@ pub(crate) mod tests {
             livegifs: Default::default(),
             fev: Default::default(),
             streams: StreamEvents::new(),
+            joins: Default::default(),
             events: Default::default(),
             rooms: RoomModes::new(),
             seen: Default::default(),

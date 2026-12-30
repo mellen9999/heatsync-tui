@@ -561,6 +561,13 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         ..
     } = app;
     let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
+    // a later telling of a go-live or switch this tab already drew takes its mark on that row, in place
+    if l.extra.joins {
+        if channels[i].join_row(&l.extra.row, l.platform) {
+            return;
+        }
+        l.extra.joins = false;
+    }
     // one platform message is one row: the server replays a joined room's backlog
     // on every (re)subscribe, and the relay double-broadcasts some event frames
     // (a usernotice arrives twice with the same id). a seen id is dropped here,
@@ -854,8 +861,13 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
         }
         return Vec::new();
     }
-    let out = app.streams.push(l, now);
-    for l in &out {
+    let mut out = app.streams.push(l, now);
+    // one stream start is one row: another platform telling the same go-live (or switch) inside ten minutes
+    // adds its mark to the row already drawn (`joinrow`), and says nothing more
+    for l in out.iter_mut().filter(|l| app.events.shows(l.extra.event)) {
+        app.joins.tell(l, now);
+    }
+    for l in out.iter().filter(|l| !l.extra.joins) {
         special::went_live(app, l);
     }
     // a switched-off event still went through the guards above (a go-live that is not drawn still
@@ -896,6 +908,8 @@ fn release(app: &mut App, l: ChatLine, now: u64) {
         return;
     }
     if !l.stream.as_ref().is_some_and(|s| s.follow) {
+        let mut l = l;
+        app.joins.tell(&mut l, now);
         deliver_news(app, l, now);
         return;
     }
@@ -903,6 +917,8 @@ fn release(app: &mut App, l: ChatLine, now: u64) {
     if crate::eventhide::is_hidden_here(app, l.platform, &l.channel) {
         return;
     }
+    let mut l = l;
+    app.joins.tell(&mut l, now);
     follow_out(app, &[l], now);
 }
 

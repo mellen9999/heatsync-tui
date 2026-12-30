@@ -44,6 +44,7 @@ pub mod hsbadge;
 pub mod i18n;
 pub mod intern;
 pub mod iso;
+pub mod joinrow;
 pub mod key;
 pub mod kickleg;
 pub mod kickwhy;
@@ -487,6 +488,13 @@ pub struct SendLeg {
 /// only has to carry one field.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extra {
+    /// a went-live or switched row that more than one platform told: the platforms besides the row's own,
+    /// in the order they told it (one row, a mark each; see [`joinrow`]).
+    pub also: Vec<Platform>,
+    /// the id a went-live or switched row answers to, so a later telling of it can find it again.
+    pub row: String,
+    /// this line is a later telling of the open row `row`: it adds its platform there instead of drawing.
+    pub joins: bool,
     /// a hype train line: the start, a standing (which re-words the open start) or the end.
     pub train: Option<Train>,
     /// a mod log row: what the action was, for the tab's filter.
@@ -1383,6 +1391,24 @@ impl Channel {
         let dt = now_ms.saturating_sub(self.last_ms) as f64;
         self.heat = heat::decay(self.heat, dt);
         self.last_ms = now_ms;
+    }
+
+    /// a later telling of a go-live or switch this tab drew: `platform` takes its mark on the row `row` stands
+    /// for, in place (no new row, no unread, no heat). false = the row is not here (it scrolled out, or the tab
+    /// opened after it): the line is drawn as a row of its own.
+    pub fn join_row(&mut self, row: &str, platform: Platform) -> bool {
+        let Some(m) = self
+            .messages
+            .iter_mut()
+            .rev()
+            .find(|m| !row.is_empty() && m.extra.row == row)
+        else {
+            return false;
+        };
+        if m.platform != platform && !m.extra.also.contains(&platform) {
+            m.extra.also.push(platform);
+        }
+        true
     }
 
     /// is this the first time this tab sees the platform message `id` of

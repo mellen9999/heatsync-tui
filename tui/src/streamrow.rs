@@ -499,6 +499,97 @@ mod tests {
         assert!(app.channels.iter().all(|c| c.messages.len() == 1));
     }
 
+    /// one stream start is one row: kick says it first and draws at once, twitch saying it later adds its mark to
+    /// that row in every tab (the first title stays, no second row, no second alert); ten minutes on, the other
+    /// platform's telling is a row of its own
+    #[test]
+    fn a_go_live_told_by_two_platforms_is_one_row_wearing_both_marks_until_ten_minutes_pass() {
+        let said = |p: &str, kind: &str, game: &str, title: &str| {
+            format!(
+                r#"{{"type":"follow:stream:{kind}","platform":"{p}","channel":"peanut","game":"{game}","title":"{title}","prevGame":"Old"}}"#
+            )
+        };
+        let mut app = away();
+        crate::feed::route(
+            &mut app,
+            chat_line(&said("kick", "online", "Chat", "kick title")),
+            0,
+        );
+        assert!(
+            rung(&mut app).contains("peanut went live"),
+            "the first telling rings"
+        );
+        let rows = |app: &App| -> Vec<(Platform, Vec<Platform>, String)> {
+            app.channels[0]
+                .messages
+                .iter()
+                .map(|m| (m.platform, m.extra.also.clone(), m.text.clone()))
+                .collect()
+        };
+        assert_eq!(rows(&app).len(), 1, "drawn at once");
+        crate::feed::route(
+            &mut app,
+            chat_line(&said("twitch", "online", "Chat", "twitch title")),
+            60_000,
+        );
+        assert!(rung(&mut app).is_empty(), "no second alert");
+        let got = rows(&app);
+        assert_eq!(got.len(), 1, "no second row");
+        assert_eq!(
+            (got[0].0, got[0].1.clone()),
+            (Platform::Kick, vec![Platform::Twitch])
+        );
+        assert!(
+            got[0].2.contains("kick title"),
+            "the first title stays: {:?}",
+            got[0].2
+        );
+        assert!(
+            app.channels.iter().all(|c| c
+                .messages
+                .back()
+                .is_some_and(|m| m.extra.also == [Platform::Twitch])),
+            "every tab holding the row got the mark"
+        );
+        // a switch both told is one row; another game is a row of its own
+        crate::feed::route(
+            &mut app,
+            chat_line(&said("kick", "update", "Dune", "")),
+            100_000,
+        );
+        crate::feed::route(
+            &mut app,
+            chat_line(&said("twitch", "update", "Dune", "")),
+            100_500,
+        );
+        crate::feed::route(
+            &mut app,
+            chat_line(&said("twitch", "update", "Stonewards", "")),
+            101_000,
+        );
+        let got = rows(&app);
+        assert_eq!(
+            got.len(),
+            3,
+            "go-live, one joined switch, one other switch: {got:?}"
+        );
+        assert_eq!(got[1].1, vec![Platform::Twitch]);
+        assert!(got[2].1.is_empty());
+        // past the window another platform's telling is its own row
+        let mut late = away();
+        crate::feed::route(
+            &mut late,
+            chat_line(&said("kick", "online", "Chat", "t")),
+            0,
+        );
+        crate::feed::route(
+            &mut late,
+            chat_line(&said("twitch", "online", "Chat", "t")),
+            heatsync_core::joinrow::JOIN_MS,
+        );
+        assert_eq!(late.channels[0].messages.len(), 2);
+    }
+
     #[test]
     fn a_switched_off_event_is_left_out_of_history_too() {
         let mut app = crate::special::tests::app();

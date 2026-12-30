@@ -269,3 +269,75 @@ fn the_plus_mark_leaves_the_gap_the_role_badges_leave_each_other() {
         between[0], between[1]
     );
 }
+
+#[test]
+fn a_row_two_platforms_told_wears_a_mark_each_in_one_order_on_any_tab() {
+    for first in [Platform::Kick, Platform::Twitch] {
+        let mut m = msg("hi");
+        let other = if first == Platform::Kick {
+            Platform::Twitch
+        } else {
+            Platform::Kick
+        };
+        m.platform = first;
+        m.extra.also = vec![other];
+        for merged in [false, true] {
+            let look = Look {
+                tag_platform: merged,
+                ..Look::default()
+            };
+            let rows = lay(&m, &look, 40);
+            assert_eq!(
+                text(&rows[0]),
+                "[T][K] bob: hi",
+                "{first:?} merged={merged}"
+            );
+            assert_eq!(
+                rows[0].line.spans[0].style,
+                palette::platform(Platform::Twitch)
+            );
+            assert_eq!(
+                rows[0].line.spans[1].style,
+                palette::platform(Platform::Kick)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_went_live_row_wears_its_streamers_plus_mark_before_the_name_and_their_picked_badge_after_it() {
+    let row = || {
+        let mut m = msg("");
+        m.note = Some(heatsync_core::Note {
+            kind: heatsync_core::NoteKind::Live,
+            what: "went live — Doom".into(),
+        });
+        m
+    };
+    // nothing known of them: the row is what it was
+    assert_eq!(
+        text(&lay(&row(), &Look::default(), 60)[0]).trim_start(),
+        "bob ● went live — Doom"
+    );
+    let user = member();
+    let look = Look {
+        user: Some(&user),
+        ..Look::default()
+    };
+    assert_eq!(
+        text(&lay(&row(), &look, 60)[0]).trim_start(),
+        "H bob ● went live — Doom"
+    );
+    let picked = UserLook {
+        badge: heatsync_core::hsbadge::by_id("ember"),
+        ..Default::default()
+    };
+    let look = Look {
+        user: Some(&picked),
+        ..Look::default()
+    };
+    assert_eq!(
+        text(&lay(&row(), &look, 60)[0]).trim_start(),
+        "bob ▲ ● went live — Doom"
+    );
+}
