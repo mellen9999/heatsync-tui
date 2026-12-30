@@ -1114,7 +1114,15 @@ fn platform_marks(look: &Look, m: &Message) -> Vec<(Platform, String)> {
     }
     if heatsync_core::sendfold::multi(m) {
         let on = known_legs(m);
-        if on.len() < 2 || !look.marks.platform {
+        // two copies seen on one platform (a send to two rooms of it) is still that platform's line; the server's bare
+        // count of legs, with none seen, names no chat at all
+        let seen = m
+            .extra
+            .sent
+            .as_ref()
+            .map_or(0, |s| s.legs.len().max(s.copies.len()));
+        let seen = seen.max(m.extra.send_legs.len());
+        if !look.marks.platform || on.len() < 2 && !(on.len() == 1 && seen >= 2) {
             return Vec::new();
         }
         return on.into_iter().map(|p| (p, String::new())).collect();
