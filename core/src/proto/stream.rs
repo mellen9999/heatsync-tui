@@ -116,6 +116,12 @@ pub(super) fn held_by(mut l: ChatLine, s: Switch) -> ChatLine {
     l
 }
 
+/// a count as the other apps write it: halves go up (`Math.round`), never to the even one (`{:.0}` made 18.5 an 18
+/// where the extension and the desktop app say 19)
+fn whole(x: f64) -> String {
+    (x.round() as i64).to_string()
+}
+
 fn stream_ev(kind: StreamKind, game: String, prev_game: String, follow: bool) -> StreamEv {
     StreamEv {
         kind,
@@ -448,8 +454,8 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 "proto.spike",
                 &[
                     ("channel", &channel),
-                    ("rate", &format!("{rate:.0}")),
-                    ("avg", &format!("{:.0}", base.max(1.0))),
+                    ("rate", &whole(rate)),
+                    ("avg", &whole(base.max(1.0))),
                 ],
             );
             // no link to the moment's page: the row says it all, as on the site and the ext

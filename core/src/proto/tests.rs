@@ -1976,6 +1976,19 @@ fn a_reply_carries_its_parent_and_thread_ids_and_hostile_ids_are_dropped() {
 }
 
 #[test]
+fn a_spike_counts_round_halves_up_as_the_extension_does() {
+    let spike = r##"{"type":"moment:spike","platform":"twitch","channel":"c",
+        "rate":127.5,"baseline":18.5}"##;
+    match parse(spike) {
+        Event::Chat(l) => assert_eq!(
+            l.note.unwrap().what,
+            "c chat is exploding — 128 msgs/30s (usually ~19)"
+        ),
+        _ => panic!(),
+    }
+}
+
+#[test]
 fn spike_and_raid_frames_read_terse() {
     let spike = r##"{"type":"moment:spike","platform":"twitch","channel":"c",
         "rate":34,"baseline":4.2,"title":"x"}"##;

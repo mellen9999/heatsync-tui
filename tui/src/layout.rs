@@ -901,8 +901,8 @@ fn layout_text_in(
     }
 }
 
-/// a word with `#tags` in it: each tag plain magenta over the line's own look (no underline, no fill,
-/// no bold), and what lies between the tags drawn as the word would be without them.
+/// a word with `#tags` in it: each tag plain magenta over the line's own look (no underline, no bold, a black
+/// cutout only on a filled row), and what lies between the tags drawn as the word would be without them.
 fn tagged_hashtags(
     b: &mut Rows,
     w: &str,
@@ -910,7 +910,12 @@ fn tagged_hashtags(
     hue: Style,
     names: Option<(Platform, Tagger, Option<TagPaint>)>,
 ) {
-    let (cut, tag_style) = (b.cut, Style::new().fg(Color::Magenta));
+    let cut = b.cut;
+    let mut tag_style = Style::new().fg(Color::Magenta);
+    // on a filled row the tag sits on the black cutout, as a name does, so magenta reads on the olive
+    if cut {
+        tag_style = crate::fill::cutout(tag_style);
+    }
     let mut parts: Vec<(&str, Style)> = Vec::new();
     let mut at = 0;
     for r in found {
@@ -1224,7 +1229,7 @@ pub(crate) fn layout_message(
     }
     if let Some(f) = fill {
         // the reply's context row wears the fill too, its text white, as on the extension and the desktop app;
-        // its `↪@name: ` lead is what sets it apart from the line itself
+        // its `↪ @name: ` lead is what sets it apart from the line itself
         crate::fill::paint(&mut rows, f, crate::zebra::console(mode));
     } else if striped {
         crate::zebra::apply(&mut rows, crate::zebra::style(mode), m.reply_to.is_some());
@@ -1348,7 +1353,20 @@ fn layout_rows(
     if let Some(n) = &m.note {
         let (glyph, hue) = palette::note(n.kind);
         // an empty glyph = no mark: the olive fill already says what the row is
-        if !glyph.is_empty() {
+        if n.kind == heatsync_core::NoteKind::Spike {
+            // a volcano like the other apps, drawn as any emoji is; the console without a picture tier keeps its plain mark
+            match mode {
+                EmoteMode::Fb(fb) => b.emoji_word("🌋", hue, fb),
+                _ if crate::zebra::console_now() => {
+                    b.prefix(Span::styled(glyph, hue), 1);
+                    b.prefix(Span::raw(" "), 1);
+                }
+                _ => {
+                    b.prefix(Span::styled("🌋", hue), 2);
+                    b.prefix(Span::raw(" "), 1);
+                }
+            }
+        } else if !glyph.is_empty() {
             b.prefix(Span::styled(glyph, hue), 1);
             b.prefix(Span::raw(" "), 1);
         }
@@ -1550,17 +1568,15 @@ fn layout_rows(
     }
     // a reply shows what it answers on a dim row above, cut to the pane.
     if let Some(r) = &m.reply_to {
+        // the arrow stands in a cell of its own: a terminal font that draws `↪` wider than its cell drew it over the `@`
         let ctx = if m.extra.reply_text.is_empty() {
-            format!("↪@{r}")
+            format!("↪ @{r}")
         } else {
-            format!("↪@{r}: {}", m.extra.reply_text)
+            format!("↪ @{r}: {}", m.extra.reply_text)
         };
-        // on a fill the whole row is white (a name keeps no colour of its own there), as the other apps draw it
-        let spans = if cut {
-            vec![Span::styled(fit(ctx, maxw), palette::DIM_TAG)]
-        } else {
-            reply_spans(fit(ctx, maxw), m.platform, look)
-        };
+        // on a fill the words are white, and the name keeps its colour and paint on a black cutout (the red for-you
+        // row and an event), as the other apps draw it
+        let spans = reply_spans(fit(ctx, maxw), m.platform, look, cut);
         // the console draws an emoji of it as a picture, as the line's own body does
         let plan = match mode {
             EmoteMode::Fb(fb) if spans.iter().any(|s| heatsync_core::emoji::any(&s.content)) => {
@@ -1620,11 +1636,11 @@ fn layout_rows(
     (rows, retry)
 }
 
-/// the dim reply line; a name in it wears its colour like any other tag.
-fn reply_spans(ctx: String, p: Platform, look: &Look) -> Vec<Span<'static>> {
+/// the dim reply line; a name in it wears its colour and paint like any other tag (on a cutout when the row has a fill).
+fn reply_spans(ctx: String, p: Platform, look: &Look, cut: bool) -> Vec<Span<'static>> {
     let parts = look
         .tagged
-        .map(|t| tagged_parts(&ctx, palette::DIM_TAG, p, t, None, false))
+        .map(|t| tagged_parts(&ctx, palette::DIM_TAG, p, t, look.tag_paint, cut))
         .unwrap_or_default();
     if parts.is_empty() {
         return vec![Span::styled(ctx, palette::DIM_TAG)];
@@ -2295,7 +2311,7 @@ mod wrap_tests {
         let rows = layout_message(&m, &set, EmoteMode::Text, 20, &Look::default());
         let t = flat(&rows);
         assert_eq!(t.len(), 2);
-        assert!(t[0].starts_with("↪@tar: a very"));
+        assert!(t[0].starts_with("↪ @tar: a very"));
         assert!(UnicodeWidthStr::width(t[0].as_str()) <= 20);
         assert_eq!(t[1], "u: yes");
         m.extra.reply_text.clear();
@@ -2307,7 +2323,7 @@ mod wrap_tests {
                 20,
                 &Look::default()
             ))[0],
-            "↪@tar"
+            "↪ @tar"
         );
     }
 
@@ -2863,7 +2879,7 @@ mod wrap_tests {
         assert_eq!(rows[0].line.style.bg, Some(palette::FILL_RED));
         assert_eq!(rows[1].line.style.bg, Some(palette::FILL_RED));
         // what sets it apart from a new chat line: the site's arrow and who it answers, then what they said
-        assert_eq!(flat(&rows)[0], "↪@me_own: you there?");
+        assert_eq!(flat(&rows)[0], "↪ @me_own: you there?");
         assert!(
             rows[0]
                 .line
@@ -3443,6 +3459,63 @@ mod wrap_tests {
                 assert_eq!(fg("tear").unwrap().fg, palette::TEXT.fg);
             }
         }
+    }
+
+    #[test]
+    fn a_tag_in_a_go_live_title_is_magenta_on_a_black_cutout_because_the_row_is_filled() {
+        use heatsync_core::{Note, NoteKind};
+        let mut m = msg("");
+        m.user = "c_7".into();
+        m.text = "ranked #BUNGULATE tonight".into();
+        m.note = Some(Note {
+            kind: NoteKind::Live,
+            what: "went live — Doom".into(),
+        });
+        let rows = layout_message(&m, &EmoteSet::new(), EmoteMode::Text, 80, &Look::default());
+        let sp = &rows[0].line.spans;
+        let of = |t: &str| sp.iter().find(|s| s.content.trim() == t).unwrap().style;
+        let tag = of("#BUNGULATE");
+        assert_eq!(tag.fg, Some(Color::Magenta));
+        assert_eq!(tag.bg, Some(Color::Black), "{tag:?}");
+        assert!(!tag.add_modifier.contains(Modifier::UNDERLINED));
+        assert_ne!(of("ranked").fg, Some(Color::Magenta));
+    }
+
+    #[test]
+    fn a_chat_is_exploding_row_leads_with_a_plain_yellow_volcano_and_a_console_keeps_its_plain_mark(
+    ) {
+        use heatsync_core::{Note, NoteKind};
+        let mut m = msg("");
+        m.user = String::new();
+        m.note = Some(Note {
+            kind: NoteKind::Spike,
+            what: "c_7 chat is exploding — 128 msgs/30s (usually ~19)".into(),
+        });
+        let look = || Look::default();
+        let rows = layout_message(&m, &EmoteSet::new(), EmoteMode::Text, 80, &look());
+        let t = flat(&rows).remove(0);
+        assert_eq!(t, "🌋 c_7 chat is exploding — 128 msgs/30s (usually ~19)");
+        for s in rows[0]
+            .line
+            .spans
+            .iter()
+            .filter(|s| !s.content.trim().is_empty())
+        {
+            assert_eq!(s.style.fg, Some(Color::Yellow), "{:?}", s.content);
+            assert!(
+                !s.style.add_modifier.contains(Modifier::BOLD),
+                "{:?}",
+                s.content
+            );
+            assert_eq!(s.style.bg, None);
+        }
+        let _tty = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
+        let rows = layout_message(&m, &EmoteSet::new(), EmoteMode::Text, 80, &look());
+        assert!(
+            flat(&rows)[0].starts_with("▲ c_7 chat"),
+            "{:?}",
+            flat(&rows)
+        );
     }
 
     #[test]

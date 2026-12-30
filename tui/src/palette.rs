@@ -264,7 +264,9 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Offline => ("", s.fg(Color::White)),
         K::Category => ("●", s.fg(Color::Cyan)),
         K::Notice => ("»", s.fg(Color::Cyan)),
-        K::Spike | K::Hype => ("▲", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
+        K::Hype => ("▲", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
+        // "chat is exploding": plain yellow like the other apps; the row draws a volcano, this is its plain stand-in
+        K::Spike => ("▲", s.fg(Color::Yellow)),
         K::Mod => ("×", s.fg(Color::Red)),
         K::Announce(t) => (
             "!",
