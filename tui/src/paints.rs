@@ -1052,6 +1052,28 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_that_moves_lands_as_a_paint_that_moves() {
+        let mut p = Paints::new();
+        p.loader = |u| {
+            assert_eq!(u, STILL);
+            paintswatch::of_bytes(include_bytes!("../tests/fixtures/paint-animated.webp"))
+        };
+        let mut look = UserLook {
+            swatch: Some(STILL.into()),
+            stv: true,
+            ..Default::default()
+        };
+        p.dress(&mut look);
+        p.store("1".into(), look);
+        pump_until_swatched(&mut p);
+        let paint = p.get("1").unwrap().paint.as_ref().unwrap();
+        assert!(
+            paint.animated(),
+            "the whole picture was read, not its first frame"
+        );
+    }
+
+    #[test]
     fn nothing_is_fetched_while_7tv_paints_are_off_and_turning_them_on_reads_what_waited() {
         let mut p = Paints::new();
         p.loader = |_| red_blue();

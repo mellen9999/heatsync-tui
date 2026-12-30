@@ -13,11 +13,11 @@ use std::time::{Duration, Instant};
 use crate::app::{App, InputMode};
 use crate::paints::UserLook;
 
-const ID: &str = "73";
+pub(crate) const ID: &str = "73";
 const COLS: u16 = 80;
 /// a step of the paint clock, far from 0 (0 is the rest frame).
-const T0: u64 = 1_800_000_000_000;
-const STEP: u64 = crate::paintclock::STEP_MS;
+pub(crate) const T0: u64 = 1_800_000_000_000;
+pub(crate) const STEP: u64 = crate::paintclock::STEP_MS;
 
 fn scene_paint() -> Value {
     json!({"paints": {ID: {"v": 2,
@@ -62,6 +62,10 @@ fn look(hs: &Value) -> UserLook {
 }
 
 fn app_with(hs: &Value) -> App {
+    app_with_look(look(hs))
+}
+
+pub(crate) fn app_with_look(look: UserLook) -> App {
     let mut a = crate::special::tests::app();
     a.mode = InputMode::Normal;
     crate::layout::pretend_colorterm(true);
@@ -70,7 +74,7 @@ fn app_with(hs: &Value) -> App {
     m.extra.mine = false;
     m.uid = Some(ID.into());
     a.channels[0].record(m, 1);
-    a.paints.insert_for_test(ID, look(hs));
+    a.paints.insert_for_test(ID, look);
     a
 }
 
@@ -81,7 +85,7 @@ fn screen(a: &App) -> Buffer {
 }
 
 /// one frame at `ms` of the paint clock: the (fg, bg) of each cell of `word`.
-fn frame(a: &App, ms: u64, word: &str) -> Vec<(Color, Color)> {
+pub(crate) fn frame(a: &App, ms: u64, word: &str) -> Vec<(Color, Color)> {
     crate::paintclock::begin_frame_at(ms);
     let b = screen(a);
     crate::paintclock::end_frame();
@@ -96,7 +100,7 @@ fn frame(a: &App, ms: u64, word: &str) -> Vec<(Color, Color)> {
     panic!("{word:?} is not on screen");
 }
 
-fn end(a: App) {
+pub(crate) fn end(a: App) {
     drop(a);
     crate::layout::pretend_colorterm(false);
     crate::paintclock::begin_frame_at(0);

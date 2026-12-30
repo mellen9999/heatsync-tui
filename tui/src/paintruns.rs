@@ -1,6 +1,7 @@
 //! a painted name, cut into the runs of one colour it is drawn in. a paint is a gradient across the name,
 //! a terminal cell has one colour, so the cut is per character; it depends only on the paint, the name, and
 //! how many colours the terminal takes, so it is worked out once and kept (the draw asks every frame).
+//! a picture paint that moves is cut over the colour the name wears under it, so the colour is part of its key.
 //! a paint that moves is cut again for each step of `paintclock` (8 a second), only while it is on screen;
 //! one that does not (a plate behind the name is still) is cut once. nothing here reads the network or the
 //! clock itself (the frame's instant is `paintclock`'s), and nothing runs on a keystroke.
@@ -42,7 +43,8 @@ impl Run {
 /// so this is many screens, and a flood of one-line chatters cannot grow it.
 const CAP: usize = 2048;
 
-type Key = (u64, bool);
+/// the paint, a 24-bit terminal, and the colour under a moving picture paint (black for every other paint).
+type Key = (u64, bool, [u8; 3]);
 
 #[derive(Default)]
 struct Held {
@@ -63,7 +65,18 @@ thread_local! {
 /// the runs of `text` painted with `p`: exact rgb on a 24-bit terminal, the nearest of 256 elsewhere.
 /// the colours are the paint's own, as the desktop app draws them: a dark paint is not lifted.
 pub(crate) fn runs(p: &Paint, text: &str, truecolor: bool) -> Rc<[Run]> {
-    let key = (p.key, truecolor);
+    runs_over(p, text, truecolor, Color::Reset)
+}
+
+/// [`runs`] for a name whose own colour is `under`: a picture paint that is clear in places (a shine sweeping
+/// over the name) shows it there. any other paint is cut the same whatever it is.
+pub(crate) fn runs_over(p: &Paint, text: &str, truecolor: bool, under: Color) -> Rc<[Run]> {
+    let under = if p.film.is_some() {
+        rgb_of(under)
+    } else {
+        [0, 0, 0]
+    };
+    let key = (p.key, truecolor, under);
     // the instant it is drawn at: 0 (the rest frame) for a paint that holds still, or when paints are
     // held still; a moving paint on screen says so, and the loop asks for the next step
     let at = if p.animated() { paintclock::at() } else { 0 };
@@ -86,7 +99,7 @@ pub(crate) fn runs(p: &Paint, text: &str, truecolor: bool) -> Rc<[Run]> {
             h.moving.clear();
             h.count = 0;
         }
-        let r = cut(p, text, truecolor, at);
+        let r = cut(p, text, truecolor, at, under);
         h.made += 1;
         h.count += 1;
         let into = if moving {
@@ -99,10 +112,10 @@ pub(crate) fn runs(p: &Paint, text: &str, truecolor: bool) -> Rc<[Run]> {
     })
 }
 
-fn cut(p: &Paint, text: &str, truecolor: bool, at: u64) -> Rc<[Run]> {
+fn cut(p: &Paint, text: &str, truecolor: bool, at: u64, under: [u8; 3]) -> Rc<[Run]> {
     let n = text.chars().count();
     let mut out: Vec<Run> = Vec::new();
-    for ((i, c), cell) in text.char_indices().zip(p.cells_at(n, at)) {
+    for ((i, c), cell) in text.char_indices().zip(p.cells_over(n, at, under)) {
         let fg = tint(cell.fg, truecolor);
         let bg = cell.bg.map(|b| tint(b, truecolor));
         let end = i + c.len_utf8();
@@ -121,6 +134,24 @@ fn cut(p: &Paint, text: &str, truecolor: bool, at: u64) -> Rc<[Run]> {
         }
     }
     out.into()
+}
+
+/// a name's colour as rgb: exact for a 24-bit one, xterm's own table for an index, white for what names none
+/// (the terminal's default text).
+fn rgb_of(c: Color) -> [u8; 3] {
+    match c {
+        Color::Rgb(r, g, b) => [r, g, b],
+        Color::Indexed(i @ 16..=231) => {
+            let lvl = |n: u8| if n == 0 { 0 } else { 55 + n * 40 };
+            let n = i - 16;
+            [lvl(n / 36), lvl(n / 6 % 6), lvl(n % 6)]
+        }
+        Color::Indexed(i @ 232..=255) => {
+            let v = 8 + (i - 232) * 10;
+            [v, v, v]
+        }
+        _ => [255, 255, 255],
+    }
 }
 
 fn tint([r, g, b]: [u8; 3], truecolor: bool) -> Color {

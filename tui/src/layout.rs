@@ -1052,7 +1052,7 @@ pub(crate) fn name_parts(
     };
     let mut from = 0;
     let mut parts = Vec::new();
-    for run in crate::paintruns::runs(p, user, truecolor()).iter() {
+    for run in crate::paintruns::runs_over(p, user, truecolor(), color).iter() {
         parts.push((
             Span::styled(user[from..run.end].to_string(), run.dress(bold)),
             run.width,

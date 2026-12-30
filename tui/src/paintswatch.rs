@@ -25,19 +25,53 @@ pub(crate) enum Read {
     Offline,
 }
 
-/// fetch and read one picture. 7TV's still first frame is tried first (an animated paint at rest); a paint
-/// that has no still falls back to the picture itself.
+/// fetch and read one picture. the address is 7TV's still first frame (`1x_static.webp`, which only an
+/// animated paint has): the whole picture (`1x.webp`) is read first, and when it moves the paint is its
+/// frames ([`film`]); when it does not, or the whole picture cannot be had, the still stands.
 pub(crate) fn read(url: &str) -> Read {
-    let bytes = crate::http::image_bytes(url).or_else(|| {
-        url.strip_suffix("/1x_static.webp")
-            .and_then(|d| crate::http::image_bytes(&format!("{d}/1x.webp")))
-    });
-    match bytes {
+    let whole = url
+        .strip_suffix("/1x_static.webp")
+        .and_then(|d| crate::http::image_bytes(&format!("{d}/1x.webp")));
+    match whole.or_else(|| crate::http::image_bytes(url)) {
         None => Read::Offline,
-        Some(b) => strip(&b)
-            .and_then(|c| Paint::from_strip(&c))
-            .map_or(Read::Bad, Read::Got),
+        Some(b) => of_bytes(&b),
     }
+}
+
+/// what a picture's bytes make: the frames of one that moves, else the colours across the one still.
+pub(crate) fn of_bytes(bytes: &[u8]) -> Read {
+    if let Some(p) = film(bytes).and_then(|f| Paint::from_film(&f)) {
+        return Read::Got(p);
+    }
+    strip(bytes)
+        .and_then(|c| Paint::from_strip(&c))
+        .map_or(Read::Bad, Read::Got)
+}
+
+/// frames read from a moving picture, at most: the rest of a longer one is not looked at.
+const MAX_READ_FRAMES: usize = 256;
+
+/// the frames of an animated webp: how long each shows (ms) and the colours across it, with how opaque each
+/// is. `None` for a picture that does not move, is not a webp, or is too large to decode.
+pub(crate) fn film(bytes: &[u8]) -> Option<Vec<(u32, Vec<[u8; 4]>)>> {
+    use image::AnimationDecoder;
+    use image::ImageDecoder;
+    let mut dec = image::codecs::webp::WebPDecoder::new(Cursor::new(bytes)).ok()?;
+    let (w, h) = dec.dimensions();
+    if !dec.has_animation() || w == 0 || h == 0 || w > 4096 || h > 4096 {
+        return None;
+    }
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(MAX_DECODE);
+    dec.set_limits(limits).ok()?;
+    let mut out = Vec::new();
+    for f in dec.into_frames().take(MAX_READ_FRAMES) {
+        let f = f.ok()?;
+        let (n, d) = f.delay().numer_denom_ms();
+        let ms = (u64::from(n) / u64::from(d.max(1))).min(u64::from(u32::MAX)) as u32;
+        out.push((ms, columns(f.buffer())?));
+    }
+    Some(out)
 }
 
 /// the strip of colours across an image's bytes: each column's average, weighted by how opaque it is.
@@ -52,6 +86,48 @@ pub(crate) fn strip(bytes: &[u8]) -> Option<Vec<[u8; 3]>> {
     limits.max_image_height = Some(4096);
     reader.limits(limits);
     let img = reader.decode().ok()?.to_rgba8();
+    strip_of(&img)
+}
+
+/// each column of a frame: its average colour (weighted by how opaque it is) and how opaque it is, so a
+/// column that is clear keeps its place, unlike [`strip`], which lets a clear one take its neighbour's colour.
+fn columns(img: &image::RgbaImage) -> Option<Vec<[u8; 4]>> {
+    let (w, h) = img.dimensions();
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let step = (h / ROWS).max(1);
+    let mut sums = [[0u64; 4]; COLS];
+    let mut seen = [0u64; COLS];
+    for x in 0..w {
+        let col = (x as usize * COLS / w as usize).min(COLS - 1);
+        for y in (0..h).step_by(step as usize) {
+            let [r, g, b, a] = img.get_pixel(x, y).0;
+            let a = u64::from(a);
+            sums[col][0] += u64::from(r) * a;
+            sums[col][1] += u64::from(g) * a;
+            sums[col][2] += u64::from(b) * a;
+            sums[col][3] += a;
+            seen[col] += 1;
+        }
+    }
+    Some(
+        sums.iter()
+            .zip(seen)
+            .map(|(s, n)| {
+                let rgb = |c: usize| s[c].checked_div(s[3]).unwrap_or(0) as u8;
+                [
+                    rgb(0),
+                    rgb(1),
+                    rgb(2),
+                    s[3].checked_div(n).unwrap_or(0) as u8,
+                ]
+            })
+            .collect(),
+    )
+}
+
+fn strip_of(img: &image::RgbaImage) -> Option<Vec<[u8; 3]>> {
     let (w, h) = img.dimensions();
     if w == 0 || h == 0 {
         return None;

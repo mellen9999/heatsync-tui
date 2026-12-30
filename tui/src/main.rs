@@ -186,6 +186,8 @@ mod ownact;
 mod pager;
 mod paintclock;
 #[cfg(test)]
+mod paintfilm_tests;
+#[cfg(test)]
 mod paintmotion_tests;
 mod paintoff;
 mod paintruns;

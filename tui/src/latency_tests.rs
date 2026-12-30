@@ -48,9 +48,9 @@ impl Cost {
     }
 }
 
-struct Rig {
-    app: App,
-    term: Terminal<TestBackend>,
+pub(crate) struct Rig {
+    pub(crate) app: App,
+    pub(crate) term: Terminal<TestBackend>,
 }
 
 impl Rig {
@@ -148,7 +148,7 @@ fn fill(c: &mut Channel, who: &str, n: usize) {
 }
 
 /// two full channels, the emote catalogue loaded, the first frame drawn
-fn rig() -> Rig {
+pub(crate) fn rig() -> Rig {
     let mut app = crate::special::tests::app();
     app.channels = vec![
         Channel::new("x_7", Platform::Twitch, ROWS),
