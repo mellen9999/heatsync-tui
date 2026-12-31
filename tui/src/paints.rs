@@ -91,6 +91,9 @@ pub(crate) struct Paints {
     sets_order: VecDeque<String>,
     /// emotes across `sets`, against [`SETS_EMOTES_CAP`].
     sets_emotes: usize,
+    /// ids whose look holds only a live colour: the batch (paint, badge, emote set) is still unread, so a line
+    /// of theirs asks for it. never past [`CACHE_CAP`], and dropped as the batch lands.
+    colour_only: HashSet<String>,
     pending: Vec<String>,
     queued: HashSet<String>,
     inflight: bool,
@@ -125,6 +128,7 @@ impl Paints {
             sets: HashMap::new(),
             sets_order: VecDeque::new(),
             sets_emotes: 0,
+            colour_only: HashSet::new(),
             pending: Vec::new(),
             queued: HashSet::new(),
             inflight: false,
@@ -250,6 +254,18 @@ impl Paints {
         let _ = self.tx.send((ids, Some((HashMap::new(), sets))));
     }
 
+    /// the ids waiting for the next batch.
+    #[cfg(test)]
+    pub(crate) fn pending_for_test(&self) -> &[String] {
+        &self.pending
+    }
+
+    /// a sender's set as the batch would have put it.
+    #[cfg(test)]
+    pub(crate) fn hold_for_test(&mut self, id: &str, set: Vec<Held>) {
+        self.hold_set(id.to_string(), set);
+    }
+
     #[cfg(test)]
     pub(crate) fn insert_for_test(&mut self, id: &str, look: UserLook) {
         self.store(id.to_string(), look);
@@ -257,7 +273,7 @@ impl Paints {
 
     /// ask for an id unless it's cached, queued, or the queue is full.
     pub(crate) fn want(&mut self, id: &str) {
-        if self.known.contains_key(id)
+        if (self.known.contains_key(id) && !self.colour_only.contains(id))
             || self.queued.contains(id)
             || self.pending.len() >= PENDING_CAP
         {
@@ -308,6 +324,9 @@ impl Paints {
                         ..Default::default()
                     },
                 );
+                if self.colour_only.len() < CACHE_CAP {
+                    self.colour_only.insert(id.to_string());
+                }
             }
         }
         for n in names {
@@ -425,6 +444,7 @@ impl Paints {
                         }
                         self.dress(&mut look);
                         self.queued.remove(&id);
+                        self.colour_only.remove(&id);
                         self.store(id, look);
                     }
                 }

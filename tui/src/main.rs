@@ -187,6 +187,8 @@ mod openchan;
 mod openurl;
 mod outbox;
 mod ownact;
+#[cfg(test)]
+mod ownline_tests;
 mod pager;
 mod paintclock;
 #[cfg(test)]
