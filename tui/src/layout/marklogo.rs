@@ -1,6 +1,6 @@
 //! a row's platform mark as the platform's logo, where the terminal can draw pictures: twitch's glitch, kick's K,
 //! youtube's icon (`emote/logo.rs`), one text row tall, the leftmost badge, each at its own width (youtube's wider, never
-//! shrunk), no gap added. everywhere else, and for the `[H]` mark, the letters stay.
+//! shrunk), no gap added. everywhere else the letters stay (heatsync has no mark).
 //!
 //! youtube's icon is drawn only on a line that knows its video (a click on it opens the video); with none the row keeps
 //! the letter `[Y]` in its place, the other marks beside it unchanged.

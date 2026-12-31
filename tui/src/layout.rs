@@ -1115,7 +1115,7 @@ fn known_legs(m: &Message) -> Vec<Platform> {
 /// this app says about itself wears none.
 /// signed in or not, and sent through heatsync or not, never changes them.
 fn platform_marks(look: &Look, m: &Message) -> Vec<(Platform, String)> {
-    if m.extra.local {
+    if m.extra.local || heatsync_only(m) {
         return Vec::new();
     }
     if heatsync_core::sendfold::multi(m) {
@@ -1175,7 +1175,15 @@ fn picked_badge(b: &mut Rows, look: &Look, plus: bool, mode: EmoteMode) {
 /// merged tab, and never for a line this app says about itself (a confirmation, a refusal) —
 /// that did not happen on a platform. the one place that decides.
 fn wears_mark(look: &Look, m: &Message) -> bool {
-    look.tag_platform && look.marks.platform && !m.extra.local
+    look.tag_platform && look.marks.platform && !m.extra.local && !heatsync_only(m)
+}
+
+/// a dm or a group dm line lives on heatsync alone: no platform said it, so it wears no platform mark in any list
+/// (a copy of one told in a merged chat tab, the dm view). a twitch whisper did happen on twitch and keeps its mark.
+fn heatsync_only(m: &Message) -> bool {
+    m.tags
+        .iter()
+        .any(|t| matches!(t.kind, TagKind::Dm | TagKind::Group))
 }
 
 /// a whisper or dm line, in the whispers tab or copied into a chat

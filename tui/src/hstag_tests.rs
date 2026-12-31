@@ -227,3 +227,46 @@ fn a_line_born_after_the_server_counted_two_legs_wears_the_one_chat_it_was_seen_
         .expect("a row of its own");
     assert_eq!(tag(&row, true), "[K]");
 }
+
+/// a dm or a group dm line lives on heatsync alone: no platform said it, so a merged chat tab that shows a copy of it
+/// draws no `[T]`, and the nowhere-drawn `[H]` is not back either. a twitch whisper happened on twitch and keeps its
+/// mark. the mentions tab's one mark (its own platform tag) stays one mark.
+#[test]
+fn a_dm_or_group_line_wears_no_platform_mark_in_a_merged_tab() {
+    use heatsync_core::TagKind;
+    let row = |kind| {
+        crate::special::row(
+            Platform::Twitch,
+            "bob",
+            &None,
+            "hi",
+            vec![heatsync_core::Tag::new("", kind)],
+            0.0,
+            None,
+            None,
+        )
+    };
+    for kind in [TagKind::Dm, TagKind::Group] {
+        let text = first_row(&row(kind), true).0;
+        assert!(
+            !text.contains("[T]") && !text.contains("[H]"),
+            "{kind:?}: {text:?}"
+        );
+        assert!(text.starts_with("bob"), "{kind:?}: {text:?}");
+    }
+    // a send folded from two legs is not a dm: it keeps wearing each chat's mark
+    assert_eq!(
+        first_row(&row(TagKind::Whisper), true).0,
+        "[T] bob ► you: hi"
+    );
+    let mut m = row(TagKind::Dm);
+    m.extra.sent = Some(heatsync_core::sendfold::Sent {
+        id: "s".into(),
+        legs: vec![Platform::Twitch, Platform::Kick],
+        copies: Vec::new(),
+        told: 0,
+        named: 0,
+    });
+    let text = first_row(&m, true).0;
+    assert!(!text.contains("[T]") && !text.contains("[K]"), "{text:?}");
+}

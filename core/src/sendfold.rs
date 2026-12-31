@@ -182,7 +182,7 @@ pub fn legs_of(m: &Message) -> usize {
     held.max(feeds).max(copies).max(told).max(named)
 }
 
-/// the row is one message sent to two or more chats: what wears `[H]`.
+/// the row is one message sent to two or more chats: what wears each chat's mark.
 pub fn multi(m: &Message) -> bool {
     legs_of(m) >= 2
 }

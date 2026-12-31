@@ -264,7 +264,7 @@ made for dark terminals: chat is light text on your terminal's own background. e
 
 ## the marks on a line
 
-an orange `[H]` before the name is a line sent through heatsync.
+a line wears the mark of the chat it is in, `[T]` `[K]` `[Y]` (their logos where the terminal draws pictures). a line sent to several chats wears each chat's mark side by side. a line that lives only on heatsync wears none.
 
 on the linux console every name ends in a plain white `:` (a line that said your name still has its red row).
 
