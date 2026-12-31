@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# once per push, however many commits go: fmt, clippy and the full test run. the exit code decides, nothing is
-# filtered. windows and macos are ci's job.
+# once per push, however many commits go. a push to main is gated by ci (fmt, clippy over every target, the full test
+# run on github's runners, about two minutes), so here it runs only fmt. a push to any other branch gets no ci run, so
+# it keeps fmt, clippy and the full test run here. HS_FULL_PREPUSH=1 forces the full run for main too. the exit code
+# decides, nothing is filtered. windows and macos are ci's job.
 set -euo pipefail
 zero=0000000000000000000000000000000000000000
 files=""
-while read -r _ local_sha _ remote_sha; do
+only_main=1
+while read -r _ local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue # a branch delete: nothing to test
+  [ "$remote_ref" = refs/heads/main ] || only_main=0
   if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     range="$remote_sha..$local_sha"
   else
@@ -28,5 +32,9 @@ fi
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 # first: it takes under a second, and a commit made without pre-commit reaches here unformatted
 cargo fmt --all --check
+if [ "$only_main" = 1 ] && [ "${HS_FULL_PREPUSH:-}" != 1 ]; then
+  echo "pre-push: a push to main: ci runs clippy and the tests (HS_FULL_PREPUSH=1 runs them here)"
+  exit 0
+fi
 cargo clippy --workspace --all-targets --locked -q -- -D warnings
 cargo test --workspace --locked -q

@@ -57,6 +57,9 @@ jobs:
 
       - run: cargo fmt --check
       - run: cargo clippy --workspace --locked -- -D warnings
+      # the test code too (what the pre-push used to check on every push); linux alone, so the windows nightly leg keeps its scope
+      - if: runner.os == 'Linux'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - run: cargo test --workspace --locked
 
