@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick 找不到该频道或用户
 hsauth.err_link_first=请先在 {platform} 上{what} — 打开 {url}
 hsauth.err_login_ended={prefix} 此登录已结束（在网站上退出、已过期或账号被封禁）— 请运行：heatsync-tui login
 hsauth.err_not_mod=你不是此频道的 mod
+hsauth.err_thread_locked=此帖已锁定
 hsauth.err_not_web={s} 不是网址（请以 https:// 开头）
 hsauth.err_odd_answer=heatsync 返回了异常响应 — 请重试
 hsauth.err_odd_answer_login=heatsync 返回了异常响应 — 请重新登录

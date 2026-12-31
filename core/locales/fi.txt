@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick ei löydä sitä kanavaa tai käyttäjää
 hsauth.err_link_first={what} palvelussa {platform} ensin — avaa {url}
 hsauth.err_login_ended={prefix} tämä kirjautuminen päätettiin (uloskirjaus sivustolla, vanhentuminen tai tili estettiin) — aja: heatsync-tui login
 hsauth.err_not_mod=et ole moderaattori tällä kanavalla
+hsauth.err_thread_locked=tämä ketju on lukittu
 hsauth.err_not_web={s} ei ole web-osoite (aloita se https://)
 hsauth.err_odd_answer=heatsync vastasi oudosti — yritä uudelleen
 hsauth.err_odd_answer_login=heatsync vastasi oudosti — yritä kirjautua uudelleen

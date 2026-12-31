@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick 找不到該頻道或使用者
 hsauth.err_link_first=請先在 {platform} 上{what} — 開啟 {url}
 hsauth.err_login_ended={prefix} 此登入已結束（在網站上登出、已過期或帳號被封鎖）— 請執行：heatsync-tui login
 hsauth.err_not_mod=你不是此頻道的 mod
+hsauth.err_thread_locked=此串已鎖定
 hsauth.err_not_web={s} 不是網址（請以 https:// 開頭）
 hsauth.err_odd_answer=heatsync 回傳了異常回應 — 請重試
 hsauth.err_odd_answer_login=heatsync 回傳了異常回應 — 請重新登入

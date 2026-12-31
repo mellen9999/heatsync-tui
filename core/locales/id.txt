@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick tidak menemukan kanal atau pengguna itu
 hsauth.err_link_first={what} di {platform} dulu — buka {url}
 hsauth.err_login_ended={prefix} login ini sudah berakhir (logout di situs, kedaluwarsa, atau akun diblokir) — jalankan: heatsync-tui login
 hsauth.err_not_mod=kamu bukan moderator di channel ini
+hsauth.err_thread_locked=utas ini terkunci
 hsauth.err_not_web={s} bukan alamat web (mulai dengan https://)
 hsauth.err_odd_answer=heatsync mengirim jawaban aneh — coba lagi
 hsauth.err_odd_answer_login=heatsync mengirim jawaban aneh — coba login lagi

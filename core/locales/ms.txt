@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick tidak menjumpai saluran atau pengguna itu
 hsauth.err_link_first={what} di {platform} dahulu — buka {url}
 hsauth.err_login_ended={prefix} log masuk ini telah ditamatkan (log keluar di laman, tamat tempoh, atau akaun disekat) — jalankan: heatsync-tui login
 hsauth.err_not_mod=anda bukan moderator di saluran ini
+hsauth.err_thread_locked=bebenang ini dikunci
 hsauth.err_not_web={s} bukan alamat web (mulakan dengan https://)
 hsauth.err_odd_answer=heatsync beri jawapan pelik — cuba lagi
 hsauth.err_odd_answer_login=heatsync beri jawapan pelik — cuba log masuk semula

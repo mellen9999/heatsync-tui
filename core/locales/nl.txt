@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick kan dat kanaal of die gebruiker niet vinden
 hsauth.err_link_first={what} op {platform} eerst — open {url}
 hsauth.err_login_ended={prefix} deze login is beëindigd (uitgelogd op de site, verlopen of het account is geblokkeerd) — voer uit: heatsync-tui login
 hsauth.err_not_mod=je bent geen moderator in dit kanaal
+hsauth.err_thread_locked=deze thread is vergrendeld
 hsauth.err_not_web={s} is geen webadres (begin met https://)
 hsauth.err_odd_answer=heatsync gaf een vreemd antwoord — probeer het opnieuw
 hsauth.err_odd_answer_login=heatsync gaf een vreemd antwoord — probeer opnieuw in te loggen

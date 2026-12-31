@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick nu găsește canalul sau utilizatorul acela
 hsauth.err_link_first={what} pe {platform} mai întâi — deschide {url}
 hsauth.err_login_ended={prefix} această autentificare a fost încheiată (deconectat pe site, expirată sau contul a fost blocat) — rulează: heatsync-tui login
 hsauth.err_not_mod=nu ești moderator pe acest canal
+hsauth.err_thread_locked=acest fir este blocat
 hsauth.err_not_web={s} nu e o adresă web (începe-o cu https://)
 hsauth.err_odd_answer=heatsync a trimis un răspuns ciudat — încearcă din nou
 hsauth.err_odd_answer_login=heatsync a trimis un răspuns ciudat — încearcă să te autentifici din nou

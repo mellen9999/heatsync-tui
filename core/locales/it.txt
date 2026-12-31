@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick non trova quel canale o utente
 hsauth.err_link_first={what} su {platform} prima — apri {url}
 hsauth.err_login_ended={prefix} questo login è terminato (disconnesso dal sito, scaduto o account bloccato) — esegui: heatsync-tui login
 hsauth.err_not_mod=non sei moderatore in questo canale
+hsauth.err_thread_locked=questo thread è bloccato
 hsauth.err_not_web={s} non è un indirizzo web (deve iniziare con https://)
 hsauth.err_odd_answer=heatsync ha inviato una risposta strana — riprova
 hsauth.err_odd_answer_login=heatsync ha inviato una risposta strana — riprova ad accedere

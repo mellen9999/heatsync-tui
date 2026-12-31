@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick tenhle kanál nebo uživatele nenašel
 hsauth.err_link_first={what} na {platform} nejdřív — otevři {url}
 hsauth.err_login_ended={prefix} toto přihlášení skončilo (odhlášení na webu, vypršení nebo zablokovaný účet) — spusť: heatsync-tui login
 hsauth.err_not_mod=v tomto kanálu nejsi moderátor
+hsauth.err_thread_locked=toto vlákno je zamčené
 hsauth.err_not_web={s} není webová adresa (začni ji https://)
 hsauth.err_odd_answer=heatsync poslal divnou odpověď — zkus to znovu
 hsauth.err_odd_answer_login=heatsync poslal divnou odpověď — zkus se přihlásit znovu

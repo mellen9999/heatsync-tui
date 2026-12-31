@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick không tìm thấy kênh hoặc người dùng đó
 hsauth.err_link_first={what} trên {platform} trước — mở {url}
 hsauth.err_login_ended={prefix} login này đã kết thúc (đăng xuất trên web, hết hạn, hoặc tài khoản bị chặn) — chạy: heatsync-tui login
 hsauth.err_not_mod=bạn không phải moderator của kênh này
+hsauth.err_thread_locked=chủ đề này đã bị khóa
 hsauth.err_not_web={s} không phải địa chỉ web (phải bắt đầu bằng https://)
 hsauth.err_odd_answer=heatsync trả lời lạ — thử lại
 hsauth.err_odd_answer_login=heatsync trả lời lạ — thử đăng nhập lại

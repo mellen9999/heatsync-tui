@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=קיק לא מוצא את הערוץ או המשתמש �
 hsauth.err_link_first={what} ב-{platform} קודם — פתח {url}
 hsauth.err_login_ended={prefix} ההתחברות הזו הסתיימה (נותקת באתר, פגה, או שהחשבון נחסם) — הרץ: heatsync-tui login
 hsauth.err_not_mod=אתה לא מודרטור בערוץ הזה
+hsauth.err_thread_locked=השרשור הזה נעול
 hsauth.err_not_web={s} אינה כתובת אינטרנט (חייבת להתחיל ב-https://)
 hsauth.err_odd_answer=heatsync שלח תשובה מוזרה — נסה שוב
 hsauth.err_odd_answer_login=heatsync שלח תשובה מוזרה — נסה להתחבר שוב

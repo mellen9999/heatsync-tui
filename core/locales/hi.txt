@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick को वह चैनल या यूज़र �
 hsauth.err_link_first=पहले {platform} पर {what} — {url} खोलो
 hsauth.err_login_ended={prefix} यह login खत्म हो गया (साइट पर logout हुआ, expire हुआ, या अकाउंट ब्लॉक हुआ) — चलाओ: heatsync-tui login
 hsauth.err_not_mod=तुम इस चैनल में moderator नहीं हो
+hsauth.err_thread_locked=यह थ्रेड बंद है
 hsauth.err_not_web={s} वेब address नहीं है (https:// से शुरू करो)
 hsauth.err_odd_answer=heatsync ने अजीब जवाब दिया — फिर कोशिश करो
 hsauth.err_odd_answer_login=heatsync ने अजीब जवाब दिया — फिर से login करके देखो

@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick can't find that channel or user
 hsauth.err_link_first={what} on {platform} first — open {url}
 hsauth.err_login_ended={prefix} this login was ended (logged out on the site, expired, or the account was blocked) — run: heatsync-tui login
 hsauth.err_not_mod=you're not a moderator in this channel
+hsauth.err_thread_locked=this thread is locked
 hsauth.err_not_web={s} is not a web address (start it with https://)
 hsauth.err_odd_answer=heatsync sent an odd answer — try again
 hsauth.err_odd_answer_login=heatsync sent an odd answer — try logging in again

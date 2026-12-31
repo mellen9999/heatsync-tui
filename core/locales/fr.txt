@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick ne trouve pas cette chaîne ou cet utilisateur
 hsauth.err_link_first={what} sur {platform} d'abord — ouvre {url}
 hsauth.err_login_ended={prefix} cette connexion a pris fin (déconnectée sur le site, expirée, ou compte bloqué) — lance : heatsync-tui login
 hsauth.err_not_mod=tu n'es pas modérateur dans cette chaîne
+hsauth.err_thread_locked=ce fil est verrouillé
 hsauth.err_not_web={s} n'est pas une adresse web (commence par https://)
 hsauth.err_odd_answer=heatsync a envoyé une réponse étrange — réessaie
 hsauth.err_odd_answer_login=heatsync a envoyé une réponse étrange — réessaie de te connecter

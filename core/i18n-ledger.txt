@@ -442,6 +442,7 @@ hsauth.err_odd_answer_login	0b4e25ff	d9d61084
 hsauth.err_offline	24cc2375	6035b4d1
 hsauth.err_scope	bfd092ad	44972006
 hsauth.err_server	802d7d6e	57ea262f
+hsauth.err_thread_locked	e6f4c3dd	a66933ca
 hsauth.err_too_fast	28582655	7ebd5ae5
 hsauth.err_too_fast_wait	bbafd8dd	3eb9bbc8
 hsauth.link_account	89c21ec7	8c9bc390

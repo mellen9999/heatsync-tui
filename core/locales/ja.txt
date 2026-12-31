@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick でそのチャンネルまたはユーザーが見
 hsauth.err_link_first=先に {platform} の {what} — {url} を開く
 hsauth.err_login_ended={prefix} このログインは終了しました (サイトでログアウト、期限切れ、またはアカウントがブロックされた) — 実行: heatsync-tui login
 hsauth.err_not_mod=このチャンネルの mod ではありません
+hsauth.err_thread_locked=このスレッドはロックされています
 hsauth.err_not_web={s} は web アドレスではありません (https:// で始めてください)
 hsauth.err_odd_answer=heatsync の応答が変です — もう一度お試しください
 hsauth.err_odd_answer_login=heatsync の応答が変です — もう一度ログインしてください

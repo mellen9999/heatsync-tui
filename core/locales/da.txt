@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick kan ikke finde den kanal eller bruger
 hsauth.err_link_first={what} på {platform} først — åbn {url}
 hsauth.err_login_ended={prefix} dette login blev afsluttet (logget ud på siden, udløbet, eller kontoen blev blokeret) — kør: heatsync-tui login
 hsauth.err_not_mod=du er ikke moderator i denne kanal
+hsauth.err_thread_locked=denne tråd er låst
 hsauth.err_not_web={s} er ikke en webadresse (den skal starte med https://)
 hsauth.err_odd_answer=heatsync sendte et mærkeligt svar — prøv igen
 hsauth.err_odd_answer_login=heatsync sendte et mærkeligt svar — prøv at logge ind igen
