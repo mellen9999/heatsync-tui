@@ -1,4 +1,4 @@
-//! the dim label at the right end of the message box: where the emote under the cursor comes from, in core's
+//! the label at the right end of the message box: where the emote under the cursor comes from, in core's
 //! words (`emote::source`). the text wins: a box too narrow for both loses the label.
 
 use crate::app::{App, InputMode};
@@ -6,6 +6,7 @@ use crate::draw::draw_footer;
 use heatsync_core::emote::{Emote, EmoteSet};
 use heatsync_core::key::{KeyCode, KeyEvent};
 use ratatui::backend::TestBackend;
+use ratatui::style::Color;
 use ratatui::Terminal;
 
 fn emote(name: &str, provider: &str) -> Emote {
@@ -120,4 +121,46 @@ fn a_tab_walk_says_where_the_candidate_in_the_box_comes_from() {
         row.contains("Pepe") && row.trim_end().ends_with("7tv"),
         "{row:?}"
     );
+}
+
+/// the (fg, bg) of the last filled cell of the box's row: the label's padding, in the plate's own style.
+fn plate_of(a: &App) -> (Color, Color) {
+    let mut t = Terminal::new(TestBackend::new(60, 1)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), a, 1, &[])).unwrap();
+    let b = t.backend().buffer();
+    let end = (0..60u16).rev().find(|x| b[(*x, 0)].bg != Color::Reset);
+    let c = &b[(end.expect("a filled cell"), 0)];
+    (c.fg, c.bg)
+}
+
+#[test]
+fn each_source_label_is_a_plate_in_its_sources_colour_with_black_text() {
+    use crate::palette::{HS_ORANGE, TWITCH};
+    for (word, fill) in [
+        ("Pepe", Color::Cyan),
+        ("Wide", Color::Cyan),
+        ("Pog", Color::Red),
+        ("Wob", Color::Blue),
+        ("SubHype", TWITCH),
+        ("Kappa", TWITCH),
+        ("Rooms", Color::Green),
+        ("Saved", Color::White),
+        ("\u{1F306}", Color::Yellow),
+    ] {
+        let (fg, bg) = plate_of(&app(word));
+        assert_eq!((fg, bg), (Color::Black, fill), "{word}");
+    }
+    // a heatsync upload not in your own set is the brand orange, and youtube's own emote is white
+    for (word, fill) in [("Up", HS_ORANGE), ("Tube", Color::White)] {
+        let mut a = app(word);
+        a.emotes[0] = EmoteSet::from_list([
+            Emote {
+                url: "https://cdn.heatsync.org/e/hs/up".into(),
+                ..emote("Up", "heatsync")
+            },
+            emote("Tube", "youtube"),
+        ])
+        .into();
+        assert_eq!(plate_of(&a), (Color::Black, fill), "{word}");
+    }
 }

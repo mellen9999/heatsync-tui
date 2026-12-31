@@ -31,19 +31,19 @@ impl Menu {
         &self.emotes[self.at]
     }
 
-    /// `name (provider)`, for the footer: the provider the emote really is, and no parens when nothing says.
+    /// `name 1/2` for the footer: the emote and, when the line has several, which of them.
     pub(crate) fn head(&self) -> String {
-        let e = self.current();
         let n = self.emotes.len();
-        let which = if n > 1 {
-            format!(" {}/{n}", self.at + 1)
+        if n > 1 {
+            format!("{} {}/{n}", self.current().name, self.at + 1)
         } else {
-            String::new()
-        };
-        match heatsync_core::emote::source::provider_of(e) {
-            Some(p) => format!("{} ({p}){which}", e.name),
-            None => format!("{}{which}", e.name),
+            self.current().name.clone()
         }
+    }
+
+    /// where it comes from, in the words the box's label uses (`EmoteSet::source_of`); empty when nothing says.
+    pub(crate) fn source(&self, app: &App) -> String {
+        app.set_here().source_of(self.current(), &app.inventory)
     }
 }
 
@@ -119,9 +119,15 @@ fn act(app: &mut App, what: char, e: Emote) {
     }
 }
 
-/// the footer while the menu is up: whose emote it is, and what each key does.
-pub(crate) fn footer(menu: &Menu) -> Vec<Span<'static>> {
+/// the footer while the menu is up: which emote, its source as a plate in the source's colour, and what each key
+/// does. the words are the line's own (`source_of`).
+pub(crate) fn footer(app: &App, menu: &Menu) -> Vec<Span<'static>> {
     let mut spans = vec![Span::styled(format!(" {} ", menu.head()), palette::TAG)];
+    let word = menu.source(app);
+    if !word.is_empty() {
+        spans.push(Span::raw(" "));
+        spans.push(crate::boxpics::source_plate(&word));
+    }
     spans.push(Span::raw("  "));
     spans
 }

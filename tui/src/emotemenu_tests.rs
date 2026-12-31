@@ -80,11 +80,11 @@ fn e_opens_the_menu_on_the_emotes_of_the_line_and_h_l_pick_between_them() {
     let mut a = app("hi PogU Kappa PogU");
     menu(&mut a);
     let m = a.emote_menu.as_ref().expect("a menu");
-    assert_eq!(m.head(), "PogU (7tv) 1/2");
+    assert_eq!(m.head(), "PogU 1/2");
     press(&mut a, 'l');
-    assert_eq!(a.emote_menu.as_ref().unwrap().head(), "Kappa (twitch) 2/2");
+    assert_eq!(a.emote_menu.as_ref().unwrap().head(), "Kappa 2/2");
     press(&mut a, 'l');
-    assert_eq!(a.emote_menu.as_ref().unwrap().head(), "PogU (7tv) 1/2");
+    assert_eq!(a.emote_menu.as_ref().unwrap().head(), "PogU 1/2");
     press(&mut a, 'h');
     assert!(a.emote_menu.as_ref().unwrap().head().starts_with("Kappa"));
     press(&mut a, 'x');
@@ -265,4 +265,33 @@ fn b_blocks_the_one_the_menu_points_at() {
         "7tv",
         "01F6MQ33FG000FFJ97ZB8MWDB1"
     )));
+}
+
+/// the footer's source plate: the words of `source_of`, a solid fill in the source's colour, black text.
+#[test]
+fn the_footer_says_the_source_as_a_filled_plate_in_its_colour() {
+    use ratatui::backend::TestBackend;
+    use ratatui::style::Color;
+    use ratatui::Terminal;
+    let mut a = app("hi PogU Kappa");
+    menu(&mut a);
+    let row = |a: &App| {
+        let mut t = Terminal::new(TestBackend::new(100, 1)).unwrap();
+        t.draw(|f| crate::draw::draw_footer(f, f.area(), a, 1, &[]))
+            .unwrap();
+        t.backend().buffer().clone()
+    };
+    // the cell of the plate's first letter, found by its words
+    let plate = |a: &App, word: &str| {
+        let b = row(a);
+        let text: String = (0..100).map(|x| b[(x, 0)].symbol()).collect();
+        let at = text.find(&format!(" {word} ")).expect(&text) + 1;
+        (b[(at as u16, 0)].fg, b[(at as u16, 0)].bg, text)
+    };
+    let (fg, bg, text) = plate(&a, "7tv");
+    assert_eq!((fg, bg), (Color::Black, Color::Cyan), "{text}");
+    assert!(text.contains("PogU 1/2"), "{text}");
+    press(&mut a, 'l');
+    let (fg, bg, text) = plate(&a, "twitch");
+    assert_eq!((fg, bg), (Color::Black, crate::palette::TWITCH), "{text}");
 }

@@ -3,7 +3,7 @@
 //! truecolor on a truecolor terminal: `depth::settle` lowers every other frame to the
 //! nearest xterm-256 (the console tier has its own fold in `conpaint`).
 //! non-ansi colors allowed, exactly these and no others (a test pins the list):
-//! the twitch marker, heatsync's orange (the `[H]` mark only), the read-tab gray, the zebra stripe, and the brand's six dim row fills (olive, purple, navy, green, teal, dim red) —
+//! the twitch marker, heatsync's orange (the heatsync source label only), the read-tab gray, the zebra stripe, and the brand's six dim row fills (olive, purple, navy, green, teal, dim red) —
 //! solid backgrounds for notification rows, never text colors.
 
 use crate::zebra::STRIPE_PX;
@@ -164,6 +164,33 @@ pub fn cheer_amount(amount: u32) -> Style {
 
 pub const TWITCH: Color = Color::Rgb(200, 168, 255);
 
+/// heatsync's brand orange, the heatsync source label's fill alone (the one place it is drawn).
+pub const HS_ORANGE: Color = Color::Rgb(255, 135, 0);
+
+/// the plate of an emote's source label, from its words (`emote::source`): a solid fill in the source's colour with
+/// black text, as the extension and the desktop app draw it. yours is white (a state of the emote, whoever
+/// made it), heatsync the brand orange, twitch its purple, 7tv cyan, bttv red, ffz blue, kick green, youtube
+/// white (its red is trade dress, and red is bttv's), emoji yellow. no fill for words that name no source.
+/// reads the words in place: nothing allocated, nothing looked up.
+pub fn source(word: &str) -> Style {
+    let fill = if word.contains("yours") {
+        Color::White
+    } else {
+        match word.split(' ').next().unwrap_or("") {
+            "heatsync" => HS_ORANGE,
+            "twitch" => TWITCH,
+            "7tv" => Color::Cyan,
+            "bttv" => Color::Red,
+            "ffz" => Color::Blue,
+            "kick" => Color::Green,
+            "youtube" => Color::White,
+            "emoji" => Color::Yellow,
+            _ => return DIM,
+        }
+    };
+    Style::new().fg(Color::Black).bg(fill)
+}
+
 fn color(h: Hue) -> Color {
     match h {
         Hue::Black => Color::Black,
@@ -308,6 +335,7 @@ mod tests {
             (128, 128, 128), // read gray
             (188, 188, 188), // read gray on a zebra stripe
             (200, 168, 255), // twitch
+            (255, 135, 0),   // heatsync orange, the heatsync source label
             (128, 128, 0),   // olive
             (128, 0, 128),   // purple
             (0, 0, 128),     // navy
@@ -320,6 +348,7 @@ mod tests {
             READ,
             READ_STRIPE,
             TWITCH,
+            HS_ORANGE,
             FILL_OLIVE,
             FILL_PURPLE,
             FILL_NAVY,
@@ -346,6 +375,30 @@ mod tests {
         ] {
             assert!(matches!(f.bg(), Color::Rgb(..)));
         }
+    }
+
+    #[test]
+    fn each_source_label_is_a_solid_fill_of_its_colour_with_black_text() {
+        for (word, fill) in [
+            ("heatsync", HS_ORANGE),
+            ("twitch global", TWITCH),
+            ("twitch sub", TWITCH),
+            ("7tv", Color::Cyan),
+            ("7tv global", Color::Cyan),
+            ("bttv", Color::Red),
+            ("ffz global", Color::Blue),
+            ("kick", Color::Green),
+            ("youtube", Color::White),
+            ("emoji", Color::Yellow),
+            ("yours", Color::White),
+            ("7tv \u{b7} yours", Color::White),
+        ] {
+            let s = source(word);
+            assert_eq!((s.fg, s.bg), (Some(Color::Black), Some(fill)), "{word}");
+        }
+        assert_eq!(HS_ORANGE, Color::Rgb(255, 135, 0));
+        // a word that names no source gets no plate
+        assert_eq!(source("elsewhere"), DIM);
     }
 
     #[test]

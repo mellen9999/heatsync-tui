@@ -375,9 +375,10 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
         }
         if r + 1 == last {
             let mut right: Vec<Span<'static>> = Vec::new();
-            // where the emote under the cursor comes from, dim: the text wins when there is no room for both
+            // where the emote under the cursor comes from, a plate in its source's colour: the text wins when
+            // there is no room for both
             if let Some(word) = crate::boxpics::source_label(app) {
-                right.push(Span::styled(word, palette::DIM));
+                right.push(crate::boxpics::source_plate(&word));
                 right.push(Span::raw(" "));
             }
             if let Some(c) = &p.counter {

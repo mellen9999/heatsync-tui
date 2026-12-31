@@ -89,8 +89,10 @@ fn fg_slot(c: Color, t: Tier) -> Option<usize> {
 /// black (the zebra stripe; 8 and up are drawn with blink, the console's bright background).
 fn bg_slot(c: Color, t: Tier) -> Option<usize> {
     match c {
-        // the brand's [H] mark: black on the console's own brown, the nearest of its colours to the orange
+        // yellow, and heatsync's orange (its source label): the console's own brown is the nearest of its
+        // colours to the orange, and the bright yellow with heatsync's palette
         Color::Yellow => Some(if t.exact { 11 } else { 3 }),
+        c if c == crate::palette::HS_ORANGE => Some(if t.exact { 11 } else { 3 }),
         c if NAMED.contains(&c) => raw(c, t),
         c => raw(c, t).map(|i| if i == 8 { 8 } else { i & 7 }),
     }

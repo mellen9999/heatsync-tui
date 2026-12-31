@@ -256,6 +256,12 @@ fn cursor_word(app: &App) -> Option<String> {
     Some(chars[lo..hi].iter().collect())
 }
 
+/// an emote's source as a plate: its words in one cell of room each side, a solid fill in the source's colour
+/// with black text (`palette::source`). the one look of the label, in the box and in the emote menu.
+pub(crate) fn source_plate(word: &str) -> ratatui::text::Span<'static> {
+    ratatui::text::Span::styled(format!(" {word} "), crate::palette::source(word))
+}
+
 /// where the emote under the cursor comes from, in the words of core's table (`emote::source`): `None` when
 /// the word under the cursor is no emote (or an emoji: `emoji`).
 pub(crate) fn source_label(app: &App) -> Option<String> {
@@ -272,7 +278,7 @@ pub(crate) fn source_label(app: &App) -> Option<String> {
     // `name0` is the overlay of `name` unless an emote is really named so
     let emote = named(&word).or_else(|| word.strip_suffix('0').and_then(named));
     if let Some(e) = emote {
-        return Some(set.source_of(&e, &app.inventory));
+        return Some(set.source_of(&e, &app.inventory)).filter(|w| !w.is_empty());
     }
     let bare = word.strip_suffix('0').unwrap_or(&word);
     let one_emoji = |w: &str| {

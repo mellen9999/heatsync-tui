@@ -1792,15 +1792,15 @@ pub(crate) fn draw_footer(
                 (area.width as usize).saturating_sub(spans.iter().map(|s| s.content.width()).sum());
             spans.push(Span::styled(crate::picker::clip(&t, room), style));
         }
-        // where the emote under the cursor comes from, dim at the box's right end: the text wins, the label
-        // goes first when there is no room for both
+        // where the emote under the cursor comes from, a plate in its source's colour at the box's right end: the
+        // text wins, the label goes first when there is no room for both
         if let Some(word) = crate::boxpics::source_label(app) {
+            let plate = crate::boxpics::source_plate(&word);
             let used: usize = spans.iter().map(|s| s.content.width()).sum();
             let room = (area.width as usize).saturating_sub(used);
-            if room > word.width() + 1 {
-                let gap = room - word.width();
-                spans.push(Span::raw(" ".repeat(gap)));
-                spans.push(Span::styled(word, palette::DIM));
+            if room > plate.content.width() + 1 {
+                spans.push(Span::raw(" ".repeat(room - plate.content.width())));
+                spans.push(plate);
             }
         }
         if let Some(c) = crate::composer::counter(app, here) {
@@ -1871,7 +1871,7 @@ pub(crate) fn draw_footer(
     }
     // the emote menu of the line under the cursor: whose emote, and what each key does
     if let (InputMode::Cursor, Some(menu)) = (app.mode, &app.emote_menu) {
-        spans.extend(crate::emotemenu::footer(menu));
+        spans.extend(crate::emotemenu::footer(app, menu));
         spans.extend(hint("hl", "draw.h_move"));
         for (k, d, id) in EMOTE_ACTS {
             spans.extend(act_hint(k, d, id));
