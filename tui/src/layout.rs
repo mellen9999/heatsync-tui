@@ -643,6 +643,15 @@ impl Rows {
         }
     }
 
+    /// a stack with no picture to show, as words: its base and then the overlay words typed after it, so a
+    /// line with no pictures reads as it was said.
+    fn name_words(&mut self, s: &heatsync_core::emote::Stack) {
+        self.word(&s.base, palette::TEXT);
+        for w in &s.overlays {
+            self.word(w, palette::TEXT);
+        }
+    }
+
     /// one emote stack: reserve its cells (image or placeholder), wrapping
     /// when it doesn't fit; one too wide for any row falls back to its name.
     fn stack(&mut self, s: heatsync_core::emote::Stack, mode: EmoteMode) -> bool {
@@ -665,8 +674,8 @@ impl Rows {
             None => square.map(|w| (if s.wide() { (w * 2).min(cap) } else { w }, false)),
         };
         let Some((w, ready)) = sized else {
-            // text tier — the name is just a word on the line.
-            self.word(&s.base, palette::TEXT);
+            // text tier — the name is just a word on the line, and the overlay words typed after it.
+            self.name_words(&s);
             return false;
         };
         // one space before it, as before a word: an emote never sits against the text it follows
@@ -680,7 +689,7 @@ impl Rows {
         let lead = u16::from(!self.at_row_start());
         if self.col + lead + w > self.maxw {
             self.big_miss |= self.big;
-            self.word(&s.base, palette::TEXT);
+            self.name_words(&s);
             return false;
         }
         if lead == 1 {

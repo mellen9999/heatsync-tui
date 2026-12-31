@@ -256,17 +256,25 @@ fn emoji_size_1x_keeps_the_text_and_a_failed_picture_is_the_text() {
 }
 
 #[test]
-fn with_no_pictures_the_emoji_stays_text_and_the_overlay_is_the_emote_text_tier_as_before() {
+fn with_no_pictures_the_emoji_stays_text_and_the_overlay_words_follow_it() {
     let set = set();
     let r = rows(LINE, &set, EmoteMode::Text, 80, &Look::default());
     let text = flat(&r);
-    assert!(text.contains("Praying"), "{text:?}");
     assert!(
-        text.contains(DESERT) || text.contains('\u{1F3DC}'),
-        "{text:?}"
+        text.ends_with("Praying \u{1F3DC}\u{FE0F} RainTime fog0"),
+        "the line reads as it was said: {text:?}"
     );
     assert!(pics(&r).is_empty());
     assert_eq!(r[0].h, 1);
+    // the same on an emote: the base, then the overlay words
+    let r = rows(
+        "hi Praying RainTime fog0",
+        &set,
+        EmoteMode::Text,
+        80,
+        &Look::default(),
+    );
+    assert_eq!(flat(&r), "u: hi Praying RainTime fog0");
 }
 
 /// the real path: the system's emoji font, the real loaders and builders. no font on the machine = nothing

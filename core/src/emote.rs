@@ -1452,6 +1452,9 @@ impl Layer {
 pub struct Stack {
     pub base: String, // base emote name — the text fallback while loading
     pub layers: Vec<Layer>,
+    /// the overlay words typed after the base, as typed (`RainTime`, `fog0`), in order: what a screen with no
+    /// pictures says after the base so the line still reads whole. never part of the key.
+    pub overlays: Vec<String>,
 }
 
 impl Stack {
@@ -1459,6 +1462,7 @@ impl Stack {
         Stack {
             base: base.to_string(),
             layers: vec![layer],
+            overlays: Vec::new(),
         }
     }
 
@@ -2135,6 +2139,7 @@ fn read_ranged(
         if r.overlay && text.is_empty() {
             if let Some((Segment::Stack(s), span)) = out.last_mut() {
                 s.layers.push(layer);
+                s.overlays.push(word.to_string());
                 *span = span.start.min(here.start)..span.end.max(here.end);
                 continue;
             }
@@ -2151,6 +2156,7 @@ fn read_ranged(
                 }
                 let mut stack = Stack::new(&base, Layer::new(crate::emoji::layer_url(&base)));
                 stack.layers.push(layer);
+                stack.overlays.push(word.to_string());
                 let span = emoji_at.start.min(here.start)..emoji_at.end.max(here.end);
                 out.push((Segment::Stack(stack), span));
                 continue;
@@ -3305,6 +3311,43 @@ mod tests {
         );
         // an emote base is untouched
         assert_eq!(on("GAMBA notL"), ["GAMBA+notL"]);
+    }
+
+    /// a screen with no pictures says the overlay words after the base, as typed: `notL`, and `notL0` with the 0.
+    #[test]
+    fn a_stack_keeps_its_overlay_words_as_typed() {
+        let set = cast();
+        let words = |msg: &str| -> Vec<Vec<String>> {
+            segments(msg, &set)
+                .into_iter()
+                .filter_map(|s| match s {
+                    Segment::Stack(st) => Some(st.overlays),
+                    Segment::Text(_) => None,
+                })
+                .collect()
+        };
+        assert_eq!(words("GAMBA notL notL0"), [["notL", "notL0"]]);
+        assert_eq!(words("\u{1F306} notL0"), [["notL0"]]);
+        assert_eq!(words("GAMBA KEKW"), [Vec::<String>::new(), vec![]]);
+        // an overlay with nothing before it is the base, not an overlay
+        assert_eq!(words("notL"), [Vec::<String>::new()]);
+        // the words are no part of the picture's key
+        assert_eq!(
+            segments("GAMBA notL", &set)
+                .into_iter()
+                .map(|s| match s {
+                    Segment::Stack(st) => st.key(),
+                    Segment::Text(t) => t,
+                })
+                .collect::<Vec<_>>(),
+            segments("GAMBA notL0", &set)
+                .into_iter()
+                .map(|s| match s {
+                    Segment::Stack(st) => st.key(),
+                    Segment::Text(t) => t,
+                })
+                .collect::<Vec<_>>()
+        );
     }
 
     /// the box draws a stack in place of the words it stands on: base, bound modifiers, overlays.
