@@ -2016,6 +2016,103 @@ mod wrap_tests {
         );
     }
 
+    /// the blank cells between a row's platform mark and its first badge are one thing on every row: a went-live
+    /// or switched-to notice (olive fill, the name on a black cutout) leaves the same cells there as a plain chat
+    /// line and a filled one, whether the mark is the letters `[T]` or the logo picture
+    #[test]
+    fn a_notice_row_leaves_the_chat_row_gap_between_its_mark_and_its_first_badge() {
+        use crate::emote::{logo, render::mark_key};
+        use heatsync_core::{Badge, BadgeKind, Note, NoteKind};
+        let set = EmoteSet::new();
+        let pics = crate::badgepics::BadgePics::new(true);
+        let ch = heatsync_core::Channel::new("x_7", Platform::Twitch, 10);
+        let look = Look {
+            tag_platform: true,
+            badges: Some(crate::badgepics::BadgeView {
+                pics: &pics,
+                ch: &ch,
+                held: false,
+            }),
+            ..Look::default()
+        };
+        let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
+        store.test_ready(
+            &mark_key(logo::url(Platform::Twitch)),
+            logo::cells(Platform::Twitch, 8, 16),
+            &[100],
+        );
+        let badge = || Badge {
+            kind: BadgeKind::Moderator,
+            ver: 0,
+            set: "",
+            wire_ver: "",
+            count: 0,
+        };
+        // the cells before the first badge, after the mark: what is blank between them
+        let blank = |m: &Message, mode: EmoteMode| {
+            let rows = layout_message(m, &set, mode, 60, &look);
+            // the row with the name (a first message's label is the row above it)
+            let named = rows
+                .iter()
+                .position(|r| r.line.spans.iter().any(|s| s.content == "bob"))
+                .expect("the name is drawn");
+            let text: String = rows[named]
+                .line
+                .spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect();
+            let (at, mark_w) = match &mode {
+                EmoteMode::Term(_) => (0, rows[named].places[0].w as usize),
+                _ => (text.find(']').expect("the platform mark is drawn") + 1, 0),
+            };
+            let rest = &text[at + mark_w..];
+            let gap = rest.len() - rest.trim_start_matches(' ').len();
+            assert!(
+                !rest.trim_start().starts_with("bob"),
+                "a badge sits between the mark and the name: {text:?}"
+            );
+            gap
+        };
+        let mut plain = msg("hi");
+        plain.user = "bob".into();
+        plain.badges = vec![badge()];
+        let mut filled = plain.clone();
+        filled.extra.first = true;
+        let mut live = plain.clone();
+        live.text = "rated blitz".into();
+        live.note = Some(Note {
+            kind: NoteKind::Live,
+            what: "went live — Chess".into(),
+        });
+        let mut switched = plain.clone();
+        switched.note = Some(Note {
+            kind: NoteKind::Category,
+            what: "switched to Chess".into(),
+        });
+        for pictured in [false, true] {
+            let mode = || {
+                if pictured {
+                    EmoteMode::Term(&store)
+                } else {
+                    EmoteMode::Text
+                }
+            };
+            let want = blank(&plain, mode());
+            for (name, m) in [
+                ("filled chat row", &filled),
+                ("went live", &live),
+                ("switched to", &switched),
+            ] {
+                assert_eq!(
+                    blank(m, mode()),
+                    want,
+                    "{name}: cells after the platform mark (logo picture: {pictured})"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_link_word_is_blue_and_underlined_and_the_rest_is_not() {
         let set = EmoteSet::new();
