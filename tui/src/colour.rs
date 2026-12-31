@@ -173,6 +173,7 @@ fn is_fill(c: Color) -> bool {
     use crate::palette as p;
     [
         p::FILL_OLIVE,
+        p::FILL_STREAM,
         p::FILL_PURPLE,
         p::FILL_NAVY,
         p::FILL_GREEN,

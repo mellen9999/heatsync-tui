@@ -225,7 +225,7 @@ fn a_twitch_login_that_may_read_follows_gets_went_live_and_switched_to_rows_in_t
     poll(&mut a, t + EVERY);
     assert_eq!(
         words(&a),
-        ["amy_7 switched to Heretic", "new_7 went live — Myst"]
+        ["amy_7 switched — Heretic", "new_7 went live — Myst"]
     );
     assert!(
         !a.status
@@ -253,7 +253,7 @@ fn polled_rows_stay_in_chat_and_never_land_in_the_mentions_tab() {
     poll(&mut a, t + EVERY + EVERY);
     assert_eq!(
         words(&a),
-        ["amy_7 switched to Heretic", "new_7 went live — Myst"],
+        ["amy_7 switched — Heretic", "new_7 went live — Myst"],
         "the rows are in chat"
     );
     assert!(
@@ -282,7 +282,7 @@ fn a_first_game_waits_for_the_go_live_it_rides_with_then_lands() {
         "held, as the server's first game is"
     );
     assert!(crate::feed::release_held(&mut a, 3_600_000));
-    assert_eq!(words(&a), ["new_7 went live", "new_7 switched to Doom"]);
+    assert_eq!(words(&a), ["new_7 went live", "new_7 switched — Doom"]);
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn a_switched_off_row_is_not_drawn_and_nothing_is_polled_when_all_are_off() {
     let mut t = start(&mut a, Instant::now());
     t += every(&a);
     poll(&mut a, t);
-    assert_eq!(words(&a), ["amy_7 switched to Quake"]);
+    assert_eq!(words(&a), ["amy_7 switched — Quake"]);
     a.events.set(Switch::Game, false);
     a.events.set(Switch::Offline, false);
     for k in 1..4 {
@@ -348,7 +348,7 @@ fn with_a_login_open_tabs_get_rows_from_the_read_and_one_event_is_one_row() {
     poll(&mut a, t);
     assert_eq!(
         words(&a),
-        ["x_7 switched to Heretic"],
+        ["x_7 switched — Heretic"],
         "the read's row, in every room tab"
     );
     // the room says the next switch first; the read minutes later says the same game: not a second row
@@ -479,7 +479,7 @@ fn follows_kept_here_with_no_login_say_went_live_for_twitch_and_kick_but_never_s
     assert_eq!(a.channels[0].messages[1].uid.as_deref(), Some("123"));
     t += every(&a);
     poll(&mut a, t);
-    assert_eq!(words(&a).len(), 2, "no game, so nothing says switched to");
+    assert_eq!(words(&a).len(), 2, "no game, so nothing says switched");
 }
 
 // a kick channel put on the list by the pasted /kickfollows line is a follow kept here like any other: the rows ask
@@ -580,7 +580,7 @@ fn a_server_that_names_the_game_puts_it_on_the_went_live_row_and_a_change_of_it_
     poll(&mut a, t);
     assert_eq!(
         words(&a)[2..],
-        ["amy_7 switched to Heretic"],
+        ["amy_7 switched — Heretic"],
         "a change of game says it; a game that did not change says nothing"
     );
 }
@@ -658,7 +658,7 @@ fn a_game_that_arrives_after_the_go_live_is_filled_in_never_a_switch() {
     poll(&mut a, t);
     assert_eq!(
         words(&a)[2..],
-        ["amy_7 switched to Heretic"],
+        ["amy_7 switched — Heretic"],
         "a change from one known game to another is a switch"
     );
 }
@@ -832,7 +832,7 @@ fn open_tabs_that_nobody_follows_get_went_live_and_switched_to_rows() {
         words(&a),
         [
             "ex_p5 went live — Just Chatting",
-            "x_7 switched to Diablo II: Resurrected"
+            "x_7 switched — Diablo II: Resurrected"
         ]
     );
 }
@@ -876,14 +876,14 @@ fn a_switch_the_room_already_told_is_not_told_again_by_the_read() {
     crate::feed::take_line(&mut a, l, 1_000);
     assert_eq!(
         room_rows(&a, 0),
-        ["x_7 switched to Heretic"],
+        ["x_7 switched — Heretic"],
         "the room's own row"
     );
     t += every(&a);
     poll(&mut a, t);
     // 90 seconds on: past the 60s text dedupe, so only the game memory can stop the repeat
     let held: Vec<_> = (0..a.channels.len()).map(|i| room_rows(&a, i)).collect();
-    assert_eq!(held[0], ["x_7 switched to Heretic"], "{held:?}");
+    assert_eq!(held[0], ["x_7 switched — Heretic"], "{held:?}");
     assert_eq!(
         held[1], held[0],
         "the news is in every room tab, once: {held:?}"
@@ -903,7 +903,7 @@ fn a_followed_list_from_twitch_also_reads_the_tabs_it_does_not_name() {
     let mut t = start(&mut a, Instant::now());
     t += every(&a);
     poll(&mut a, t);
-    assert_eq!(words(&a), ["x_7 switched to Heretic"]);
+    assert_eq!(words(&a), ["x_7 switched — Heretic"]);
     assert_eq!(
         asked.lock().unwrap()[0],
         (vec!["x_7".to_string()], vec!["ex_p5".to_string()]),
@@ -932,12 +932,12 @@ fn a_followed_channel_with_no_tab_is_heard_by_the_accounts_list_alone_and_once_w
     // list only: the switch and the go-live
     t += every(&a);
     poll(&mut a, t);
-    assert_eq!(words(&a), ["burke_7 switched to Heretic"]);
+    assert_eq!(words(&a), ["burke_7 switched — Heretic"]);
     t += every(&a);
     poll(&mut a, t);
     assert_eq!(
         words(&a),
-        ["burke_7 switched to Heretic", "new_7 went live — Myst"]
+        ["burke_7 switched — Heretic", "new_7 went live — Myst"]
     );
     // the frame first, then the list says the same: still one row
     let frame = |g: &str, prev: &str| {
@@ -985,7 +985,7 @@ fn a_login_whose_list_cannot_be_read_falls_to_this_machines_own_follows() {
     assert!(words(&a).is_empty(), "the first read starts the book");
     t += every(&a);
     poll(&mut a, t);
-    assert_eq!(words(&a), ["amy_7 switched to Heretic"]);
+    assert_eq!(words(&a), ["amy_7 switched — Heretic"]);
     assert!(
         asked
             .lock()
@@ -1064,7 +1064,7 @@ fn a_category_set_before_going_live_is_a_switched_to_row_read_from_the_channels_
     assert!(words(&a).is_empty());
     assert_eq!(calls(&seen, "/channels?"), 1);
     poll(&mut a, t + GAMES);
-    assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
+    assert_eq!(words(&a), ["dansgaming switched — Elden Ring"]);
     assert_eq!(
         (
             calls(&seen, "/channels/followed"),
@@ -1076,7 +1076,7 @@ fn a_category_set_before_going_live_is_a_switched_to_row_read_from_the_channels_
     // told once
     poll(&mut a, t + GAMES + FAST);
     poll(&mut a, t + GAMES + GAMES);
-    assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
+    assert_eq!(words(&a), ["dansgaming switched — Elden Ring"]);
 }
 
 /// the same switch heard from the list of live streams and from the channel's page in one round is one row
@@ -1109,13 +1109,14 @@ fn a_switch_both_the_live_list_and_the_channels_page_say_is_one_row() {
     let t = start(&mut a, Instant::now());
     *game.lock().unwrap() = "Elden Ring".into();
     poll(&mut a, t + EVERY);
-    assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
+    assert_eq!(words(&a), ["dansgaming switched — Elden Ring"]);
 }
 
-/// heller, 12-29: Dune -> Stonewards while not live, live on Stonewards 22s later. both are found on one round: the
-/// switch is told first, then the go-live, as the extension tells them
+/// heller, 12-29: Dune -> Stonewards while not live, live on Stonewards 22s later. both are found on one round. 12-31: the
+/// switch into the game the stream then went live with is that go-live's own echo, one line (it was two, the switch told
+/// first), and a real switch after it still gets its row
 #[test]
-fn a_switch_set_before_going_live_is_told_ahead_of_the_go_live_it_led_into() {
+fn a_switch_set_before_going_live_is_the_go_lives_echo_and_a_later_real_switch_still_shows() {
     let game = Arc::new(Mutex::new("Dune".to_string()));
     let live = Arc::new(Mutex::new(false));
     let (base, _) = {
@@ -1151,22 +1152,15 @@ fn a_switch_set_before_going_live_is_told_ahead_of_the_go_live_it_led_into() {
     *game.lock().unwrap() = "Stonewards".into();
     *live.lock().unwrap() = true;
     poll(&mut a, t + FAST);
-    assert_eq!(
-        words(&a),
-        [
-            "dansgaming switched to Stonewards",
-            "dansgaming went live — Stonewards"
-        ]
-    );
+    assert_eq!(words(&a), ["dansgaming went live — Stonewards"]);
     // and a switch after the go-live is one row after it
     *game.lock().unwrap() = "WARDOGS".into();
     poll(&mut a, t + FAST + FAST);
     assert_eq!(
         words(&a),
         [
-            "dansgaming switched to Stonewards",
             "dansgaming went live — Stonewards",
-            "dansgaming switched to WARDOGS"
+            "dansgaming switched — WARDOGS"
         ]
     );
 }

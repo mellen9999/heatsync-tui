@@ -277,6 +277,7 @@ fn every_backdrop_is_the_pixel_the_settled_cells_show() {
     let rows = std::iter::once((Under::Stripe, stripe.bg.unwrap(), stripe.add_modifier)).chain(
         [
             Fill::Olive,
+            Fill::Stream,
             Fill::Purple,
             Fill::Navy,
             Fill::Green,

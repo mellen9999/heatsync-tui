@@ -1383,7 +1383,7 @@ fn layout_rows(
         b.indent = hang.min(b.maxw - 1);
     }
     // went live / switched / went offline: `name ● went live — game · title` — the name like chat's (bold,
-    // colour, paint), the words in the event's hue (green go-live, cyan switch, white offline), the dim `·`
+    // colour, paint), the words in the event's hue (green go-live, cyan switch, white offline), the white `·`
     // and the stream's title after a go-live as plain text
     if let Some(n) = m.note.as_ref().filter(|_| crate::streamrow::is_row(m)) {
         let (words, hue) = crate::streamrow::parts(n);
@@ -1404,7 +1404,7 @@ fn layout_rows(
         }
         // only a go-live carries the stream's title: a switch is the streamer and the game
         if n.kind == heatsync_core::NoteKind::Live && !m.text.is_empty() {
-            b.word("·", palette::DIM);
+            b.word("·", palette::TEXT);
             layout_text_in(
                 &mut b,
                 &m.text,
@@ -2118,7 +2118,7 @@ mod wrap_tests {
         let mut switched = plain.clone();
         switched.note = Some(Note {
             kind: NoteKind::Category,
-            what: "switched to Chess".into(),
+            what: "switched — Chess".into(),
         });
         for pictured in [false, true] {
             let mode = || {
@@ -2132,7 +2132,7 @@ mod wrap_tests {
             for (name, m) in [
                 ("filled chat row", &filled),
                 ("went live", &live),
-                ("switched to", &switched),
+                ("switched", &switched),
             ] {
                 assert_eq!(
                     blank(m, mode()),
@@ -3597,17 +3597,17 @@ mod wrap_tests {
             ),
             (
                 NoteKind::Category,
-                "switched to Doom",
+                "switched — Doom",
                 "",
-                "c_7 ● switched to Doom",
+                "c_7 ● switched — Doom",
                 Color::Cyan,
             ),
             // a switch row that somehow holds a title still draws none
             (
                 NoteKind::Category,
-                "switched to Doom",
+                "switched — Doom",
                 "rip and tear",
-                "c_7 ● switched to Doom",
+                "c_7 ● switched — Doom",
                 Color::Cyan,
             ),
             (
@@ -3652,7 +3652,7 @@ mod wrap_tests {
                 assert!(!st.add_modifier.contains(Modifier::ITALIC), "{w}");
             }
             if !title.is_empty() && kind == NoteKind::Live {
-                assert_eq!(fg("·").unwrap().fg, palette::DIM.fg);
+                assert_eq!(fg("·").unwrap().fg, palette::TEXT.fg);
                 assert_eq!(fg("rip").unwrap().fg, palette::TEXT.fg);
                 assert_eq!(fg("tear").unwrap().fg, palette::TEXT.fg);
             }

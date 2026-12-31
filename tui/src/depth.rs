@@ -56,6 +56,7 @@ mod tests {
             palette::READ,
             palette::TWITCH,
             palette::FILL_OLIVE,
+            palette::FILL_STREAM,
             palette::FILL_PURPLE,
             palette::FILL_NAVY,
             palette::FILL_GREEN,

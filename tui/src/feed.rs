@@ -527,7 +527,16 @@ fn fan_out(app: &mut App, l: &ChatLine, now: u64) {
 
 /// land `l` in tab `i`. `own` = the line belongs to this tab (it counts as chat
 /// activity); otherwise it is only shown. `live` = it just happened (a replay never rings).
-fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, live: bool) {
+fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: bool) {
+    // a go-live and the switch into its game are one stream start: only the went-live row stays, whichever came first
+    let echo = crate::streamrow::beat_of(&l).map(|_| (l.platform, l.user.clone()));
+    deliver_row(app, i, l, now, own, live);
+    if let Some((platform, user)) = echo {
+        crate::streamrow::drop_echoes(&mut app.channels[i], platform, &user);
+    }
+}
+
+fn deliver_row(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, live: bool) {
     let App {
         channels,
         emotes,
@@ -593,6 +602,11 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
             .names
             .find(l.platform, &l.user, false)
             .and_then(|h| h.uid.clone());
+    }
+    // a went-live and a switch of one channel name the streamer alike: the id either frame carried is the id of both
+    // rows (look() reads it back for a row whose own frame had none)
+    if l.stream.is_some() {
+        seen.note(l.platform, &l.user, None, l.uid.as_deref());
     }
     if let Some(u) = &l.uid {
         paints.want(u);
@@ -665,6 +679,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         );
     }
     let evented = l.stream.is_some();
+    let beat = crate::streamrow::beat_of(&l);
     let mine = l.note.is_none() && is_me(names, l.platform, &l.user);
     let chan = l.channel.clone();
     // a replayed line that says when it was said goes in by that time, cold. youtube says it in ms
@@ -688,6 +703,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         extra: Extra {
             ts: said.unwrap_or_else(crate::clock::now_secs),
             channel: chan.clone(),
+            beat,
             mine,
             // when the platform did not say, the line was said as it arrived (a replay that only gave
             // seconds was said at them, not now)
@@ -880,7 +896,7 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
         special::went_live(app, l);
     }
     // a switched-off event still went through the guards above (a go-live that is not drawn still
-    // swallows its "switched to" twin), and it is gone here
+    // swallows its "switched" twin), and it is gone here
     let out: Vec<ChatLine> = out
         .into_iter()
         .filter(|l| app.events.shows(l.extra.event))

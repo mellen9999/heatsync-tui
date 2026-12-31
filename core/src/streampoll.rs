@@ -329,7 +329,7 @@ impl Games {
 
 /// the changes of one round in the order they are told: the live list's, and the channels' own pages' ahead of a go-live
 /// they led into. a category set before going live is read on the round that finds the stream, and it came first
-/// (the extension's order: "switched to X", then "went live — X"), so a switch to the game a channel went live with
+/// (the extension's order: "switched — X", then "went live — X"), so a switch to the game a channel went live with
 /// comes before that go-live; every other change keeps its place.
 pub fn in_order(live: &[Change], pages: Vec<Change>) -> Vec<Change> {
     let led = |c: &Change| {
@@ -526,7 +526,7 @@ mod tests {
         );
         // told as the line the server's frame makes
         let l = line(&fed[0]).unwrap();
-        assert_eq!(l.note.unwrap().what, "switched to Elden Ring");
+        assert_eq!(l.note.unwrap().what, "switched — Elden Ring");
     }
 
     #[test]
@@ -724,7 +724,7 @@ mod tests {
             prev: "Doom".into(),
         })
         .unwrap();
-        assert_eq!(sw.note.as_ref().unwrap().what, "switched to Quake");
+        assert_eq!(sw.note.as_ref().unwrap().what, "switched — Quake");
         let s = sw.stream.as_ref().unwrap();
         assert_eq!((s.game.as_str(), s.prev_game.as_str()), ("Quake", "Doom"));
         let off = line(&Change::Offline(live("a_7", ""))).unwrap();

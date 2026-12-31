@@ -1,6 +1,6 @@
 //! the front of a row, cell by cell: the stamp, the platform mark, the badges, the name, then its colon.
 //! one cell between groups, none between the badges, and no cell kept empty for a picture that is not
-//! coming. every row kind (chat, /me, whisper, mention, sub, went live, switched to) is asserted exactly,
+//! coming. every row kind (chat, /me, whisper, mention, sub, went live, switched) is asserted exactly,
 //! on the text tier and on a picture tier whose frame gave the line no picture (tmux past its cap).
 //! `_` stands for a blank cell and `#` for a cell a picture covers, so a gap can be counted by eye.
 
@@ -237,10 +237,10 @@ fn a_went_live_row_and_a_switched_row_are_the_name_then_the_mark_one_cell_apart(
             stamp()
         ))]
     );
-    let cat = noted(NoteKind::Category, "switched to Doom", "");
+    let cat = noted(NoteKind::Category, "switched — Doom", "");
     assert_eq!(
         rows(&cat, 60),
-        [under(&format!("{}[T] bob ● switched to Doom", stamp()))]
+        [under(&format!("{}[T] bob ● switched — Doom", stamp()))]
     );
 }
 

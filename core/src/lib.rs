@@ -499,6 +499,9 @@ pub struct Extra {
     pub also: Vec<Platform>,
     /// the id a went-live or switched row answers to, so a later telling of it can find it again.
     pub row: String,
+    /// a went-live (true) or switched (false) row of a stream, with the game it names in lowercase: what tells a
+    /// switch that only echoes the go-live beside it (`streamev::echoed`).
+    pub beat: Option<(bool, String)>,
     /// this line is a later telling of the open row `row`: it adds its platform there instead of drawing.
     pub joins: bool,
     /// a hype train line: the start, a standing (which re-words the open start) or the end.

@@ -1,5 +1,5 @@
 //! `f` on the `s` screen: which followed channels show their event lines (went live, switched game, went
-//! offline), and for which games a "switched to" line shows. the account holds both
+//! offline), and for which games a "switched" line shows. the account holds both
 //! (`followEventChannels`, `followEventGames`, the site's names and defaults: `heatsync_core::followevents`)
 //! and heatsync's server applies them before a line is sent, so the terminal filters nothing itself: this
 //! only edits them, one change at a time, through the same write the settings screen uses (`acctwrite`).

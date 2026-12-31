@@ -69,7 +69,7 @@ fn filled() -> Vec<(&'static str, Message)> {
     let mut all = vec![
         ("live", note(K::Live, "went live")),
         ("offline", note(K::Offline, "went offline")),
-        ("category", note(K::Category, "switched to Elden Ring")),
+        ("category", note(K::Category, "switched — Elden Ring")),
         ("hype", note(K::Hype, "hype train level 2")),
         ("raid", raid),
         ("ritual", note(K::Ritual, "is new here")),
@@ -760,7 +760,9 @@ const EXACT_T: Tier = TIERS[2];
 /// console's own colours and with heatsync's. one table, the whole law.
 #[test]
 fn the_mapping_table() {
-    use crate::palette::{FILL_GREEN, FILL_NAVY, FILL_OLIVE, FILL_RED, FILL_TEAL, STRIPE, TWITCH};
+    use crate::palette::{
+        FILL_GREEN, FILL_NAVY, FILL_OLIVE, FILL_RED, FILL_STREAM, FILL_TEAL, STRIPE, TWITCH,
+    };
     // (colour, text slot with the console's colours, text slot with heatsync's)
     let text = [
         (Color::White, 15, 15),
@@ -806,6 +808,8 @@ fn the_mapping_table() {
         (FILL_RED, 1),
         (FILL_GREEN, 2),
         (FILL_OLIVE, 3),
+        // the stream fill folds to the same dark yellow slot: the console has eight dark backdrops
+        (FILL_STREAM, 3),
         (FILL_NAVY, 4),
         (FILL_PURPLE, 5),
         (FILL_TEAL, 6),

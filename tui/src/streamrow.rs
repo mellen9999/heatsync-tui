@@ -7,8 +7,8 @@
 use std::collections::{HashMap, VecDeque};
 
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::proto::ChatLine;
-use heatsync_core::streamev::StreamEvents;
+use heatsync_core::proto::{ChatLine, StreamKind};
+use heatsync_core::streamev::{echoed, Beat, StreamEvents};
 use heatsync_core::{Channel, Extra, Message, Note, NoteKind, Platform, TabKind};
 use ratatui::style::{Color, Style};
 
@@ -91,7 +91,7 @@ pub(crate) fn is_row(m: &Message) -> bool {
 }
 
 /// the row's words after the name, and the colour they wear: a go-live is `● went live — Doom` and a game
-/// switch `● switched to Doom`, the dot and the words in green for a go-live and cyan for a switch (red does not
+/// switch `● switched — Doom`, the dot and the words in green for a go-live and cyan for a switch (red does not
 /// read on the olive fill), anything else the plain `◆ went offline`. the stream's title follows a go-live as chat text (layout.rs).
 pub(crate) fn parts(n: &Note) -> (String, Style) {
     let s = Style::new();
@@ -102,7 +102,7 @@ pub(crate) fn parts(n: &Note) -> (String, Style) {
             let verb = tr("streamrow.switched_to");
             let game = n
                 .what
-                .strip_prefix("switched to ")
+                .strip_prefix("switched — ")
                 .or_else(|| n.what.strip_prefix(verb).map(str::trim_start))
                 .unwrap_or("");
             (
@@ -159,6 +159,7 @@ pub(crate) fn look(m: &Message, paints: &Paints, follow: &FollowLog, seen: &Seen
 
 /// a stream line as a tab message stamped `ts` seconds.
 pub(crate) fn message(l: ChatLine, ts: u64) -> Message {
+    let beat = beat_of(&l);
     Message {
         platform: l.platform,
         user: l.user,
@@ -173,6 +174,7 @@ pub(crate) fn message(l: ChatLine, ts: u64) -> Message {
         tags: Vec::new(),
         extra: Extra {
             ts,
+            beat,
             ..Default::default()
         },
         uid: l.uid,
@@ -208,12 +210,73 @@ fn already(ch: &Channel, m: &Message) -> bool {
                 && e.extra.ts.abs_diff(m.extra.ts) <= START_DUP_SECS;
         }
         e.note == m.note && e.extra.ts.abs_diff(m.extra.ts) <= DUP_SECS
-    })
+    }) || told_already(ch, m)
+}
+
+/// a switched row for the game the channel was last told to be on (its newest went-live or switched row here) is that
+/// row's news again, however far apart the live row and the replay's clocks say they are: one dedupe for both paths
+fn told_already(ch: &Channel, m: &Message) -> bool {
+    let Some((false, game)) = m.extra.beat.as_ref().map(|(on, g)| (*on, g)) else {
+        return false;
+    };
+    ch.messages
+        .iter()
+        .rev()
+        .find(|e| e.platform == m.platform && e.user == m.user && e.extra.beat.is_some())
+        .and_then(|e| e.extra.beat.as_ref())
+        .is_some_and(|(_, g)| g == game)
 }
 
 /// slot a history row into a tab by its own time. quiet: no heat, no unread, no light.
 pub(crate) fn place(ch: &mut Channel, m: Message) -> bool {
-    !already(ch, &m) && ch.insert_by_ts(m)
+    let who = (m.platform, m.user.clone());
+    let put = !already(ch, &m) && ch.insert_by_ts(m);
+    if put {
+        drop_echoes(ch, who.0, &who.1);
+    }
+    put
+}
+
+/// the switched rows of one stream start that only echo its go-live leave the tab (`streamev::echoed`): one
+/// line, the went-live one, whichever came first. how many went.
+pub(crate) fn drop_echoes(ch: &mut Channel, platform: Platform, user: &str) -> usize {
+    let mine: Vec<usize> = (0..ch.messages.len())
+        .filter(|&i| {
+            let m = &ch.messages[i];
+            m.platform == platform && m.user.eq_ignore_ascii_case(user) && m.extra.beat.is_some()
+        })
+        .collect();
+    if mine.len() < 2 {
+        return 0;
+    }
+    let beats: Vec<Beat> = mine
+        .iter()
+        .filter_map(|&i| {
+            let m = &ch.messages[i];
+            let (online, game) = m.extra.beat.clone()?;
+            Some(Beat {
+                at: m.extra.ts,
+                online,
+                game,
+            })
+        })
+        .collect();
+    let gone = echoed(&beats);
+    // from the back, so the numbers still to take out stay right
+    for &k in gone.iter().rev() {
+        ch.remove_line(mine[k]);
+    }
+    gone.len()
+}
+
+/// a stream line's beat, for the row it becomes: went live (true) or switched (false) and the game, lowercase.
+pub(crate) fn beat_of(l: &ChatLine) -> Option<(bool, String)> {
+    let s = l.stream.as_ref()?;
+    match s.kind {
+        StreamKind::Online => Some((true, s.game.to_lowercase())),
+        StreamKind::Update => Some((false, s.game.to_lowercase())),
+        StreamKind::Offline => None,
+    }
 }
 
 /// `follow:history`: switched / offline rows younger than the replay window
@@ -221,6 +284,19 @@ pub(crate) fn place(ch: &mut Channel, m: Message) -> bool {
 /// stream-start row covers it).
 pub(crate) fn replay(app: &mut App, events: &[(ChatLine, u64)], now_secs: u64) {
     let now_ms = now_secs.saturating_mul(1000);
+    // what the channel is on now, as the replay knows it: the newest switch, so a live frame for that game that
+    // comes after it is the same news (the oldest first would leave the game the channel left)
+    let mut newest: Vec<&(ChatLine, u64)> = events.iter().collect();
+    newest.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
+    for (l, at_ms) in newest {
+        if let Some(s) = l.stream.as_ref().filter(|s| s.kind == StreamKind::Update) {
+            if app.events.shows(l.extra.event)
+                && StreamEvents::replay_keeps(l, Some(now_ms.saturating_sub(*at_ms)))
+            {
+                app.streams.learn_game(l.platform, &l.channel, &s.game);
+            }
+        }
+    }
     for (l, at_ms) in events {
         let ts = (at_ms / 1000).min(now_secs);
         let m = message(l.clone(), ts);
@@ -265,6 +341,7 @@ pub(crate) fn went_live(login: &str, start: u64, game: &str) -> Message {
         tags: Vec::new(),
         extra: Extra {
             ts: start,
+            beat: Some((true, game.to_lowercase())),
             ..Default::default()
         },
         uid: None,
@@ -490,7 +567,7 @@ mod tests {
                 (
                     "mrlammasc",
                     NoteKind::Category,
-                    "switched to Diablo II: Resurrected"
+                    "switched — Diablo II: Resurrected"
                 )
             );
         }
@@ -590,6 +667,142 @@ mod tests {
         assert_eq!(late.channels[0].messages.len(), 2);
     }
 
+    /// the stream-row words of every row of tab `i`
+    fn row_words(app: &App, i: usize) -> Vec<String> {
+        app.channels[i]
+            .messages
+            .iter()
+            .filter(|m| is_row(m))
+            .map(|m| m.note.as_ref().unwrap().what.clone())
+            .collect()
+    }
+
+    /// itsaident 12-31: a stream start told as a go-live and as a switch into the same game is one row, the
+    /// go-live's, whichever the app hears first; a real switch later, or into another game, is a row of its own
+    #[test]
+    fn a_go_live_and_the_switch_into_its_game_are_one_row_either_way_and_a_real_switch_shows() {
+        let live = |g: &str| {
+            format!(
+                r#"{{"type":"stream:online","platform":"twitch","channel":"x_7","game":"{g}"}}"#
+            )
+        };
+        let sw = |g: &str, prev: &str| {
+            format!(
+                r#"{{"type":"stream:update","platform":"twitch","channel":"x_7","game":"{g}","prevGame":"{prev}"}}"#
+            )
+        };
+        for live_first in [true, false] {
+            let mut app = crate::special::tests::app();
+            let (a, b) = (live("Just Chatting"), sw("just chatting", "Valorant"));
+            let order = if live_first { [&a, &b] } else { [&b, &a] };
+            for (n, raw) in order.into_iter().enumerate() {
+                crate::feed::take_line(&mut app, chat_line(raw), n as u64);
+            }
+            assert_eq!(
+                row_words(&app, 0),
+                ["went live — Just Chatting"],
+                "live_first {live_first}"
+            );
+            // a real switch later is its own row, and so is the switch back to the go-live's game after it
+            crate::feed::take_line(
+                &mut app,
+                chat_line(&sw("Elden Ring", "Just Chatting")),
+                20_000,
+            );
+            crate::feed::take_line(
+                &mut app,
+                chat_line(&sw("Just Chatting", "Elden Ring")),
+                40_000,
+            );
+            assert_eq!(
+                row_words(&app, 0),
+                [
+                    "went live — Just Chatting",
+                    "switched — Elden Ring",
+                    "switched — Just Chatting"
+                ],
+                "live_first {live_first}"
+            );
+        }
+    }
+
+    /// the stream-start row a channel's history gets and the switch the server replays for the same minute are one
+    /// row, in either arrival order
+    #[test]
+    fn a_replayed_switch_at_the_stream_start_is_the_go_lives_echo_either_way_round() {
+        let start = NOW - 200;
+        let raw = r#"{"type":"follow:stream:update","platform":"twitch","channel":"x_7","game":"Chess","prevGame":"Go"}"#;
+        for row_first in [true, false] {
+            let mut app = crate::special::tests::app();
+            let put = |app: &mut App| {
+                app.channels[0].messages.clear();
+                place(&mut app.channels[0], went_live("x_7", start, "Chess"));
+            };
+            let h = hist(&[(raw, (start + 30) * 1000)]);
+            if row_first {
+                put(&mut app);
+                replay(&mut app, &h, NOW);
+            } else {
+                replay(&mut app, &h, NOW);
+                // the history reaches the start, so the row goes in beside what the replay put there
+                place(&mut app.channels[0], went_live("x_7", start, "Chess"));
+            }
+            assert_eq!(
+                row_words(&app, 0),
+                ["went live — Chess"],
+                "row_first {row_first}"
+            );
+        }
+    }
+
+    /// the went-live row and the switched row of one channel draw the same streamer: an id only one frame carried
+    /// is the id of both, so the paint and badges match
+    #[test]
+    fn a_went_live_and_a_switched_row_of_one_channel_read_the_same_streamer_id() {
+        let mut app = crate::special::tests::app();
+        let live = r#"{"type":"stream:online","platform":"twitch","channel":"x_7","game":"Chess","userId":"41234"}"#;
+        let sw = r#"{"type":"stream:update","platform":"twitch","channel":"x_7","game":"Go","prevGame":"Chess"}"#;
+        crate::feed::take_line(&mut app, chat_line(live), 0);
+        crate::feed::take_line(&mut app, chat_line(sw), 20_000);
+        let rows: Vec<&Message> = app.channels[0]
+            .messages
+            .iter()
+            .filter(|m| is_row(m))
+            .collect();
+        assert_eq!(rows.len(), 2);
+        let id = |m: &Message| {
+            m.uid
+                .clone()
+                .or_else(|| app.seen.uid(m.platform, &m.user).map(str::to_string))
+        };
+        assert_eq!(id(rows[0]).as_deref(), Some("41234"));
+        assert_eq!(
+            id(rows[1]),
+            id(rows[0]),
+            "the switch row reads the go-live's id"
+        );
+    }
+
+    /// venalis, desktop 12-31: a switch drawn live and the same switch replayed from history (a minute or more apart
+    /// by the clocks) is one row, whichever comes first; another game's replay is its own row
+    #[test]
+    fn a_live_switch_and_its_replay_are_one_row_whatever_the_clocks_say() {
+        let raw = r#"{"type":"follow:stream:update","platform":"twitch","channel":"x_7","game":"Just Chatting","prevGame":"Valorant"}"#;
+        let other = r#"{"type":"follow:stream:update","platform":"twitch","channel":"x_7","game":"Elden Ring","prevGame":"Just Chatting"}"#;
+        // live first, the replay three minutes older
+        let mut app = crate::special::tests::app();
+        crate::feed::take_line(&mut app, chat_line(raw), 0);
+        replay(&mut app, &hist(&[(raw, (NOW - 200) * 1000)]), NOW);
+        assert_eq!(row_words(&app, 0), ["switched — Just Chatting"]);
+        replay(&mut app, &hist(&[(other, (NOW - 100) * 1000)]), NOW);
+        assert_eq!(row_words(&app, 0).len(), 2, "another game is its own row");
+        // the replay first, then the live frame for the same switch
+        let mut app = crate::special::tests::app();
+        replay(&mut app, &hist(&[(raw, (NOW - 200) * 1000)]), NOW);
+        crate::feed::take_line(&mut app, chat_line(raw), 0);
+        assert_eq!(row_words(&app, 0), ["switched — Just Chatting"]);
+    }
+
     #[test]
     fn a_switched_off_event_is_left_out_of_history_too() {
         let mut app = crate::special::tests::app();
@@ -646,7 +859,7 @@ mod tests {
             ),
             (
                 r#"{"type":"stream:update","platform":"twitch","channel":"c","game":"B","prevGame":"A"}"#,
-                "● switched to B",
+                "● switched — B",
                 Color::Cyan,
             ),
             (
@@ -871,7 +1084,7 @@ mod tests {
                 [
                     (
                         NOW - 600,
-                        "switched to B".to_string(),
+                        "switched — B".to_string(),
                         Some("55".to_string())
                     ),
                     (
@@ -977,12 +1190,7 @@ mod tests {
             "its wait ran out"
         );
         for ch in app.channels.iter().filter(|c| c.kind == TabKind::Channel) {
-            assert_eq!(
-                words(ch),
-                ["gdq_7 switched to Super Metroid"],
-                "{}",
-                ch.name
-            );
+            assert_eq!(words(ch), ["gdq_7 switched — Super Metroid"], "{}", ch.name);
             assert_eq!((ch.unread(), ch.heat), (Unread::None, 0.0));
         }
         assert_eq!(
@@ -1015,12 +1223,7 @@ mod tests {
             .iter()
             .filter(|c| c.kind == TabKind::Channel)
         {
-            assert_eq!(
-                words(ch),
-                ["gdq_7 switched to Super Metroid"],
-                "{}",
-                ch.name
-            );
+            assert_eq!(words(ch), ["gdq_7 switched — Super Metroid"], "{}", ch.name);
         }
         // with no login the poll's row lands, tab or not
         let mut bare = crate::special::tests::app();
@@ -1028,7 +1231,7 @@ mod tests {
         assert!(bare
             .channels
             .iter()
-            .any(|c| words(c) == ["gdq_7 switched to Super Metroid"]));
+            .any(|c| words(c) == ["gdq_7 switched — Super Metroid"]));
     }
 
     // heatsync sends a followed channel's line to every device, the one reading that channel's chat too: the room's
@@ -1060,14 +1263,14 @@ mod tests {
             crate::feed::take_line(&mut app, chat_line(&room("B", "A")), 1_000);
             // the room's frame first, then the line
             crate::feed::take_line(&mut app, chat_line(&line("B", "A")), 1_500);
-            let one = vec!["x_7 switched to B".to_string()];
+            let one = vec!["x_7 switched — B".to_string()];
             assert_eq!(rows(&app), [one.clone(), one.clone()], "login {login}");
             // the line first, then the room's frame (with no previous game: held, then dropped as said)
             crate::feed::take_line(&mut app, chat_line(&line("C", "B")), 2_000);
             crate::feed::take_line(&mut app, chat_line(&room("C", "")), 2_100);
             crate::feed::release_held(&mut app, 9_000);
             crate::feed::take_line(&mut app, chat_line(&room("C", "B")), 9_500);
-            let two = vec![one[0].clone(), "x_7 switched to C".to_string()];
+            let two = vec![one[0].clone(), "x_7 switched — C".to_string()];
             assert_eq!(rows(&app), [two.clone(), two.clone()], "login {login}");
             // and back to the game it left, inside the minute: news again
             crate::feed::take_line(&mut app, chat_line(&room("B", "C")), 10_000);

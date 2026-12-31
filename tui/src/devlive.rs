@@ -15,7 +15,7 @@
 //!   read follows                went live, switched to, went offline, for every follow
 //!   follows kept on this        heatsync's public live-status for those names (no login): went live and went
 //!   machine (`localfollow`)     offline, twitch and kick. a newer server names the game each is playing, and the
-//!                               went-live row shows it (and a change of it is a "switched to"); an older one names none
+//!                               went-live row shows it (and a change of it is a "switched"); an older one names none
 //! a twitch login without the follows permission says nothing and falls to the third source: a fresh `login twitch`
 //! asks for the permission from the start, and the feed tab's I import still gives it to an older login.
 //!

@@ -1,5 +1,5 @@
 //! which followed channels show their event lines (went live, switched game, went offline), and for which
-//! games a "switched to" line shows: the editing half of the site's `shared/follow-event-filters.ts`. the
+//! games a "switched" line shows: the editing half of the site's `shared/follow-event-filters.ts`. the
 //! account holds two settings and heatsync's server applies them before a line is sent, so no app filters
 //! anything itself; this only edits them, by the rules the site's list and row menu use, so "shown" and
 //! "hidden" mean one thing everywhere.
@@ -7,7 +7,7 @@
 //!   `followEventChannels` = `{ mode, list }`   mode `all`: every follow shows except the listed channels (a new
 //!                                              follow shows); `only`: just the listed ones show (a new follow stays
 //!                                              hidden). the list is always the minority
-//!   `followEventGames` = `[names]`             empty = every game; else a "switched to X" line shows only for these
+//!   `followEventGames` = `[names]`             empty = every game; else a "switched — X" line shows only for these
 //!
 //! a channel's key: a twitch login stays bare, any other platform is `platform/login`, always lowercase.
 

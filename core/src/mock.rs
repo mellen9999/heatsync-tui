@@ -25,7 +25,7 @@ pub fn showcase(channels: &mut [Channel]) {
     let notes: [(K, &str); 20] = [
         (K::Live, "went live — Just Chatting"),
         (K::Offline, "went offline"),
-        (K::Category, "switched to Elden Ring"),
+        (K::Category, "switched — Elden Ring"),
         (K::Hype, "hype train level 2"),
         (K::Raid, "12 raiders from a_streamer have joined!"),
         (K::Ritual, "is new here"),

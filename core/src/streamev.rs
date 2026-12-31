@@ -5,7 +5,7 @@
 //! `ChatLine`; lines without stream facts pass straight through.
 //!
 //! twitch announces one go-live as two events: a first-game `stream:update`
-//! ("switched to X") and `stream:online`. an update with no previous game is
+//! ("switched — X") and `stream:online`. an update with no previous game is
 //! held `HOLD_MS`; a went-live for the same game swallows it.
 
 use std::collections::{HashMap, HashSet};
@@ -13,9 +13,9 @@ use std::collections::{HashMap, HashSet};
 use crate::proto::{ChatLine, StreamKind};
 use crate::Platform;
 
-/// how long a first "switched to" waits for the "went live" riding with it.
+/// how long a first "switched" waits for the "went live" riding with it.
 pub const HOLD_MS: u64 = 2_000;
-/// a "switched to" for the game a channel just went live with, inside this, is the same news.
+/// a "switched" for the game a channel just went live with, inside this, is the same news.
 pub const ECHO_MS: u64 = 30_000;
 /// one hot-chat callout per channel per this long (the server's own cooldown; the extension keeps it too).
 pub const SPIKE_GAP_MS: u64 = 10 * 60 * 1000;
@@ -25,6 +25,41 @@ const SPIKE_KEYS: usize = 200;
 pub const DEDUPE_MS: u64 = 60_000;
 /// a reload only brings back stored events this young (`replayKeeps`).
 pub const REPLAY_WINDOW_MS: u64 = 15 * 60 * 1000;
+
+/// a switch into the game a go-live named, this close to it (either order), is the go-live's own echo.
+pub const START_ECHO_SECS: u64 = 2 * 60;
+
+/// one went-live or switched row of a channel: when (seconds), which kind (true = went live), its game in lowercase.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Beat {
+    pub at: u64,
+    pub online: bool,
+    pub game: String,
+}
+
+/// the switches among one channel's `beats` (any order) that only echo a go-live: the same game, inside
+/// [`START_ECHO_SECS`], and no other went-live or switched row between the two. the line the channel last
+/// announced already says that game, so a switch away and back, or into any other game, is never one.
+/// indexes into `beats`.
+pub fn echoed(beats: &[Beat]) -> Vec<usize> {
+    (0..beats.len())
+        .filter(|&i| {
+            let sw = &beats[i];
+            !sw.online
+                && !sw.game.is_empty()
+                && beats.iter().enumerate().any(|(j, live)| {
+                    let (lo, hi) = (live.at.min(sw.at), live.at.max(sw.at));
+                    live.online
+                        && live.game == sw.game
+                        && hi - lo <= START_ECHO_SECS
+                        && !beats
+                            .iter()
+                            .enumerate()
+                            .any(|(k, b)| k != i && k != j && (lo..=hi).contains(&b.at))
+                })
+        })
+        .collect()
+}
 
 type Key = (Platform, String);
 
@@ -110,7 +145,11 @@ impl StreamEvents {
                 if !ev.prev_game.is_empty() {
                     // a switch to the game this channel is already told to be on (the room said it, then a poll
                     // of the follows did, or the other way round) is not a second row
-                    if self.game.get(&k).is_some_and(|g| *g == ev.game) {
+                    if self
+                        .game
+                        .get(&k)
+                        .is_some_and(|g| g.eq_ignore_ascii_case(&ev.game))
+                    {
                         return Vec::new();
                     }
                     self.online.remove(&k);
@@ -118,7 +157,7 @@ impl StreamEvents {
                     return self.show(line, now_ms);
                 }
                 if let Some((g, at)) = self.online.get(&k) {
-                    if *g == ev.game && now_ms.saturating_sub(*at) <= ECHO_MS {
+                    if g.eq_ignore_ascii_case(&ev.game) && now_ms.saturating_sub(*at) <= ECHO_MS {
                         return Vec::new();
                     }
                 }
@@ -132,11 +171,11 @@ impl StreamEvents {
                 Vec::new()
             }
             StreamKind::Online => {
-                if self
-                    .held
-                    .get(&k)
-                    .is_some_and(|(h, _)| h.stream.as_ref().is_some_and(|s| s.game == ev.game))
-                {
+                if self.held.get(&k).is_some_and(|(h, _)| {
+                    h.stream
+                        .as_ref()
+                        .is_some_and(|s| s.game.eq_ignore_ascii_case(&ev.game))
+                }) {
                     self.held.remove(&k);
                 }
                 if !self.seen.insert(k.clone()) {
@@ -194,8 +233,13 @@ impl StreamEvents {
 
     /// the game was told by a switch, not by the go-live's own game.
     fn told_by_switch(&self, k: &Key, game: &str) -> bool {
-        self.game.get(k).is_some_and(|g| g == game)
-            && self.online.get(k).is_none_or(|(g, _)| g != game)
+        self.game
+            .get(k)
+            .is_some_and(|g| g.eq_ignore_ascii_case(game))
+            && self
+                .online
+                .get(k)
+                .is_none_or(|(g, _)| !g.eq_ignore_ascii_case(game))
     }
 
     fn note_game(&mut self, k: Key, game: String) {
@@ -259,6 +303,47 @@ mod tests {
             r#"{{"type":"stream:update","platform":"twitch","channel":"{c}","game":"{g}","prevGame":"{prev}"}}"#
         ))
     }
+    fn beat(at: u64, online: bool, game: &str) -> Beat {
+        Beat {
+            at,
+            online,
+            game: game.to_lowercase(),
+        }
+    }
+    #[test]
+    fn a_switch_beside_its_go_live_is_the_echo_in_either_order_and_only_then() {
+        assert_eq!(
+            echoed(&[
+                beat(0, true, "Just Chatting"),
+                beat(2, false, "just chatting")
+            ]),
+            [1]
+        );
+        assert_eq!(
+            echoed(&[
+                beat(2, false, "Just Chatting"),
+                beat(0, true, "Just Chatting")
+            ]),
+            [0]
+        );
+        // another game, past the window, a go-live that named no game: a real switch
+        assert!(echoed(&[beat(0, true, "Just Chatting"), beat(2, false, "Elden Ring")]).is_empty());
+        assert!(echoed(&[
+            beat(0, true, "Just Chatting"),
+            beat(START_ECHO_SECS + 1, false, "Just Chatting")
+        ])
+        .is_empty());
+        assert!(echoed(&[beat(0, true, ""), beat(2, false, "Just Chatting")]).is_empty());
+        // away and back: the back-to-it switch has another row between it and the go-live
+        let rows = [
+            beat(0, true, "Just Chatting"),
+            beat(30, false, "Elden Ring"),
+            beat(60, false, "Just Chatting"),
+        ];
+        assert!(echoed(&rows).is_empty());
+        assert!(echoed(&[]).is_empty());
+    }
+
     fn offline(c: &str) -> ChatLine {
         line(&format!(
             r#"{{"type":"stream:offline","platform":"twitch","channel":"{c}"}}"#
@@ -282,7 +367,7 @@ mod tests {
     #[test]
     fn real_switch_is_shown_at_once() {
         let mut s = StreamEvents::new();
-        assert_eq!(whats(&s.push(update("c", "B", "A"), 0)), ["switched to B"]);
+        assert_eq!(whats(&s.push(update("c", "B", "A"), 0)), ["switched — B"]);
     }
 
     #[test]
@@ -294,29 +379,29 @@ mod tests {
         // another real switch still shows, and a read never overrides what a row told
         assert_eq!(
             whats(&s.push(update("c", "C", "B"), 1_000)),
-            ["switched to C"]
+            ["switched — C"]
         );
         s.learn_game(Platform::Twitch, "c", "B");
         assert!(s.push(update("c", "C", "B"), 120_000).is_empty());
         // nothing learned for a game that is empty
         s.learn_game(Platform::Twitch, "d", "");
-        assert_eq!(whats(&s.push(update("d", "B", "A"), 0)), ["switched to B"]);
+        assert_eq!(whats(&s.push(update("d", "B", "A"), 0)), ["switched — B"]);
     }
 
     #[test]
     fn a_switch_told_twice_by_two_sources_minutes_apart_is_one_row() {
         let mut s = StreamEvents::new();
         // the room says it at once; a poll of the follows says it again past the 60s text dedupe
-        assert_eq!(whats(&s.push(update("c", "B", "A"), 0)), ["switched to B"]);
+        assert_eq!(whats(&s.push(update("c", "B", "A"), 0)), ["switched — B"]);
         assert!(s.push(update("c", "B", "A"), 90_000).is_empty());
         // another real switch, and switching back, still show
         assert_eq!(
             whats(&s.push(update("c", "C", "B"), 91_000)),
-            ["switched to C"]
+            ["switched — C"]
         );
         assert_eq!(
             whats(&s.push(update("c", "B", "C"), 92_000)),
-            ["switched to B"]
+            ["switched — B"]
         );
         // a go-live names the game too: a poll's switch to it is the same news
         let mut s = StreamEvents::new();
@@ -326,7 +411,7 @@ mod tests {
         s.push(offline("c"), 130_000);
         assert_eq!(
             whats(&s.push(update("c", "X", "W"), 400_000)),
-            ["switched to X"]
+            ["switched — X"]
         );
     }
 
@@ -335,7 +420,7 @@ mod tests {
         let mut s = StreamEvents::new();
         assert!(s.push(update("c", "X", ""), 1_000).is_empty());
         assert!(s.tick(2_999).is_empty());
-        assert_eq!(whats(&s.tick(3_000)), ["switched to X"]);
+        assert_eq!(whats(&s.tick(3_000)), ["switched — X"]);
         assert!(s.tick(9_000).is_empty(), "released once");
     }
 
@@ -352,7 +437,7 @@ mod tests {
         let mut s = StreamEvents::new();
         s.push(update("c", "X", ""), 0);
         assert_eq!(whats(&s.push(online("c", "Y"), 500)), ["went live — Y"]);
-        assert_eq!(whats(&s.tick(2_000)), ["switched to X"]);
+        assert_eq!(whats(&s.tick(2_000)), ["switched — X"]);
     }
 
     #[test]
@@ -363,7 +448,7 @@ mod tests {
         assert!(s.tick(40_000).is_empty());
         // past the echo window it is held like any first-game update
         assert!(s.push(update("c", "X", ""), 30_001).is_empty());
-        assert_eq!(whats(&s.tick(32_001)), ["switched to X"]);
+        assert_eq!(whats(&s.tick(32_001)), ["switched — X"]);
     }
 
     #[test]
@@ -416,7 +501,7 @@ mod tests {
         let mut s = StreamEvents::new();
         s.push(update("c", "X", ""), 0);
         s.push(update("c", "Y", ""), 1_000);
-        assert_eq!(whats(&s.tick(3_000)), ["switched to Y"]);
+        assert_eq!(whats(&s.tick(3_000)), ["switched — Y"]);
     }
 
     #[test]

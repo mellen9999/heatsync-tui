@@ -1052,7 +1052,7 @@ proto.superchat	68a4efd2	d1f14071
 proto.superchat_amount	b35c9fea	c883e46b
 proto.supersticker	30ca5193	dc13a8c4
 proto.supersticker_amount	c1d835d5	36a03630
-proto.switched_to	c1fb8505	1837beef
+proto.switched_to	d8b26e68	0aa2671a
 proto.timed_out	38808277	c2a2bbb9
 proto.unbanned	1ef98562	abd1a341
 proto.untimedout	90e93a74	678ab5db
@@ -1472,7 +1472,7 @@ special.say_who	51162cd3	9e969112
 special.streamer_held	e5eff1ff	7ddd447a
 special.suspended	7884759c	9ae466cd
 special.warned	cc35060c	214c6e20
-streamrow.switched_to	07128c91	81515189
+streamrow.switched_to	6206a05a	b69a32ae
 streamrow.went_live	7559e1eb	56988e94
 streamrow.went_live_game	eac16669	6eb66d10
 stvlive.added	3c5bc65b	94e14109

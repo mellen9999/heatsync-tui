@@ -97,11 +97,13 @@ pub fn tab(kind: TabKind, u: Unread) -> Style {
 pub const TAB_SEP: Style = TEXT;
 
 /// a notification row's solid fill: the dim twin of the row's meaning.
-/// olive = stream events, purple = new people, navy = support, green = mod anniversaries, teal = channel
+/// olive = stream notes (offline, hype, polls), stream = went live / switched (a darker yellow, so the green and
+/// cyan words read), purple = new people, navy = support, green = mod anniversaries, teal = channel
 /// points + announcements, red = aimed at you.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fill {
     Olive,
+    Stream,
     Purple,
     Navy,
     Green,
@@ -112,6 +114,8 @@ pub enum Fill {
 }
 
 pub const FILL_OLIVE: Color = Color::Rgb(128, 128, 0);
+/// went live / switched (the brand token fills.stream, #5f5f00: the same xterm step as the dim red)
+pub const FILL_STREAM: Color = Color::Rgb(95, 95, 0);
 pub const FILL_PURPLE: Color = Color::Rgb(128, 0, 128);
 pub const FILL_NAVY: Color = Color::Rgb(0, 0, 128);
 pub const FILL_GREEN: Color = Color::Rgb(0, 128, 0);
@@ -136,6 +140,7 @@ impl Fill {
     pub fn bg(self) -> Color {
         match self {
             Fill::Olive => FILL_OLIVE,
+            Fill::Stream => FILL_STREAM,
             Fill::Purple => FILL_PURPLE,
             Fill::Navy => FILL_NAVY,
             Fill::Green => FILL_GREEN,
@@ -285,7 +290,7 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Cheer => ("◆", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
         K::Raid => ("⚑", s.fg(Color::Magenta).add_modifier(Modifier::BOLD)),
         K::Redeem => ("◇", s.fg(Color::Cyan)),
-        // a went-live row's dot is green and a switch's cyan, with their words (red does not read on the olive fill)
+        // a went-live row's dot is green and a switch's cyan, with their words (red does not read on the stream fill)
         K::Live => ("●", s.fg(Color::Green)),
         // no mark: the stream-event fill says it (the desktop draws none either)
         K::Offline => ("", s.fg(Color::White)),
@@ -337,6 +342,7 @@ mod tests {
             (200, 168, 255), // twitch
             (255, 135, 0),   // heatsync orange, the heatsync source label
             (128, 128, 0),   // olive
+            (95, 95, 0),     // stream
             (128, 0, 128),   // purple
             (0, 0, 128),     // navy
             (0, 128, 0),     // green
@@ -350,6 +356,7 @@ mod tests {
             TWITCH,
             HS_ORANGE,
             FILL_OLIVE,
+            FILL_STREAM,
             FILL_PURPLE,
             FILL_NAVY,
             FILL_GREEN,
@@ -367,6 +374,7 @@ mod tests {
         assert_eq!(code.matches("Color::Rgb(").count(), allowed.len());
         for f in [
             Fill::Olive,
+            Fill::Stream,
             Fill::Purple,
             Fill::Navy,
             Fill::Green,

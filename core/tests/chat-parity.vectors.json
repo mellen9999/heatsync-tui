@@ -955,15 +955,15 @@
       "name": "probechan",
       "headline": "went live — Just Chatting",
       "body": "big day",
-      "fill": "olive"
+      "fill": "stream"
     },
     {
       "mark": "T",
       "kind": "event",
       "what": "switch",
       "name": "probechan",
-      "headline": "switched to Elden Ring",
-      "fill": "olive"
+      "headline": "switched — Elden Ring",
+      "fill": "stream"
     }
   ],
   "whispers": [

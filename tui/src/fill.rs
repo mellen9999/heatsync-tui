@@ -1,5 +1,5 @@
 //! filled notification rows: which dim fill a line wears, and painting it.
-//! olive = stream events, purple = new people, navy = support, green = mod anniversaries, teal = channel
+//! olive = stream notes (offline, hype, polls), stream = went live / switched, purple = new people, navy = support, green = mod anniversaries, teal = channel
 //! points + the broadcaster's voice, red = aimed at you. the fill is the dim
 //! twin of the row's meaning; body text goes white and the name sits on a black
 //! cutout. a filled row is never zebra-striped (see zebra.rs): it keeps its turn in
@@ -26,7 +26,14 @@ pub(crate) fn of(m: &Message, pinged: bool, first: bool) -> Option<Fill> {
         return Some(Fill::of_ink(heatsync_core::filter::mark_ink(m.extra.look)));
     }
     if streamrow::is_row(m) {
-        return Some(Fill::Olive);
+        // went live and switched wear the stream fill; the offline row stays olive
+        return Some(
+            if m.note.as_ref().is_some_and(|n| n.kind != NoteKind::Offline) {
+                Fill::Stream
+            } else {
+                Fill::Olive
+            },
+        );
     }
     // a twitch line that carried bits is a said line with its art, as the site draws it: no fill. kick's kicks and
     // a youtube super chat are the paid rows of their rooms (no bits on them) and stay navy
@@ -38,9 +45,8 @@ pub(crate) fn of(m: &Message, pinged: bool, first: bool) -> Option<Fill> {
     {
         use NoteKind as K;
         return match n.kind {
-            K::Live | K::Offline | K::Category | K::Hype | K::Emotes | K::Shout => {
-                Some(Fill::Olive)
-            }
+            K::Live | K::Category => Some(Fill::Stream),
+            K::Offline | K::Hype | K::Emotes | K::Shout => Some(Fill::Olive),
             K::Raid | K::Ritual => Some(Fill::Purple),
             K::Sub | K::Gift | K::Cheer | K::Streak | K::Milestone | K::Charity => Some(Fill::Navy),
             K::ModAnniv => Some(Fill::Green),
@@ -136,7 +142,8 @@ mod tests {
 
     #[test]
     fn each_family_wears_its_dim_twin() {
-        assert_eq!(of(&note(NoteKind::Live), false), Some(Fill::Olive));
+        assert_eq!(of(&note(NoteKind::Live), false), Some(Fill::Stream));
+        assert_eq!(of(&note(NoteKind::Offline), false), Some(Fill::Olive));
         assert_eq!(of(&note(NoteKind::Raid), false), Some(Fill::Purple));
         assert_eq!(of(&note(NoteKind::Sub), false), Some(Fill::Navy));
         assert_eq!(of(&note(NoteKind::Cheer), false), Some(Fill::Navy));
@@ -158,21 +165,22 @@ mod tests {
     }
 
     #[test]
-    fn a_went_live_row_is_olive_with_a_green_dot_and_words_and_a_switched_row_the_same_in_cyan() {
+    fn a_went_live_row_is_the_stream_fill_with_a_green_dot_and_words_and_a_switched_row_the_same_in_cyan(
+    ) {
         for (k, ink) in [
             (NoteKind::Live, Color::Green),
             (NoteKind::Category, Color::Cyan),
         ] {
             let named = note(k);
             assert!(streamrow::is_row(&named));
-            assert_eq!(of(&named, false), Some(Fill::Olive), "{k:?}");
+            assert_eq!(of(&named, false), Some(Fill::Stream), "{k:?}");
             let (words, style) = streamrow::parts(named.note.as_ref().unwrap());
             assert!(words.starts_with("● "), "{words}");
             assert_eq!(style.fg, Some(ink), "{k:?}");
             // a row with no name still wears the fill and its dot
             let mut nameless = note(k);
             nameless.user = String::new();
-            assert_eq!(of(&nameless, false), Some(Fill::Olive), "{k:?} nameless");
+            assert_eq!(of(&nameless, false), Some(Fill::Stream), "{k:?} nameless");
             assert_eq!(palette::note(k), ("●", Style::new().fg(ink)), "{k:?}");
         }
     }
@@ -205,7 +213,7 @@ mod tests {
     fn on_the_console_every_span_of_a_filled_row_is_bold_elsewhere_nothing_changes() {
         let spans = || {
             vec![
-                Span::styled("◆ switched to", Style::new().fg(Color::Yellow)),
+                Span::styled("◆ switched —", Style::new().fg(Color::Yellow)),
                 Span::styled("◈", Style::new().fg(Color::Cyan)),
                 Span::raw("body"),
             ]

@@ -1693,7 +1693,7 @@ fn a_go_live_keeps_the_streams_title_and_a_switch_never_does() {
         );
         match parse(&sw) {
             Event::Chat(l) => {
-                assert_eq!(l.note.unwrap().what, "switched to Quake", "{ty}");
+                assert_eq!(l.note.unwrap().what, "switched — Quake", "{ty}");
                 assert_eq!(l.content, "", "{ty}");
             }
             _ => panic!("{ty}"),
@@ -1722,7 +1722,7 @@ fn stream_frames_route_by_platform_and_channel() {
         Event::Chat(l) => {
             let n = l.note.unwrap();
             assert_eq!(n.kind, NoteKind::Category);
-            assert_eq!(n.what, "switched to Elden Ring");
+            assert_eq!(n.what, "switched — Elden Ring");
             assert_eq!(l.content, "", "unchanged title not repeated");
         }
         _ => panic!(),
@@ -1810,7 +1810,7 @@ fn online_without_game_and_first_game_update() {
         "game":"X","prevGame":""}"#;
     match parse(up) {
         Event::Chat(l) => {
-            assert_eq!(l.note.unwrap().what, "switched to X");
+            assert_eq!(l.note.unwrap().what, "switched — X");
             let s = l.stream.unwrap();
             assert_eq!(
                 (s.kind, s.game.as_str(), s.prev_game.as_str()),
@@ -1846,7 +1846,7 @@ fn follow_events_carry_flag_and_color() {
     match parse(
         r#"{"type":"follow:stream:update","platform":"twitch","channel":"c","game":"B","prevGame":"A"}"#,
     ) {
-        Event::Chat(l) => assert_eq!(l.note.unwrap().what, "switched to B"),
+        Event::Chat(l) => assert_eq!(l.note.unwrap().what, "switched — B"),
         _ => panic!(),
     }
 }
@@ -1881,7 +1881,7 @@ fn follow_history_becomes_ordered_follow_lines() {
                 got,
                 vec![
                     ("a", "went live — Doom", 1_000_000, true),
-                    ("a", "switched to Quake", 1_500_000, true),
+                    ("a", "switched — Quake", 1_500_000, true),
                     ("b", "went offline", 2_000_000, true),
                 ]
             );
