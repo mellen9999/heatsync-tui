@@ -428,6 +428,20 @@ pub fn scene(channels: &mut Vec<Channel>) {
     }
     channels.push(wide);
 
+    // overlay emotes: on an emote, on an emoji, an emoji alone, and a name with the 0 convention
+    let mut over = Channel::new("overlays", Platform::Twitch, 200);
+    for (who, text) in [
+        ("emote", "MockSquare MockBand"),
+        (
+            "emoji",
+            "deliver us to the promised land MockSquare \u{1F3DC}\u{FE0F} MockBand MockBand0",
+        ),
+        ("alone", "a lone \u{1F3DC}\u{FE0F} in a line"),
+    ] {
+        over.record(plain(Platform::Twitch, who, text), 1);
+    }
+    channels.push(over);
+
     let mut yt = Channel::new("@quietlofi", Platform::Youtube, 200);
     let mut off = plain(Platform::Youtube, "", "");
     off.note = Some(Note {

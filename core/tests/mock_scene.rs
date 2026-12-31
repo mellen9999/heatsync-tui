@@ -120,3 +120,29 @@ fn the_mock_has_a_room_with_a_wide_name_and_wide_lines() {
         .expect("the wide room");
     assert_eq!(w.messages.len(), 4);
 }
+
+#[test]
+fn the_overlays_room_stacks_an_overlay_on_an_emote_and_on_an_emoji_with_no_word_left() {
+    let mut c = mock::channels();
+    mock::scene(&mut c);
+    let room = c.iter().find(|c| c.name == "overlays").expect("the room");
+    let set = EmoteSet::from_list(mock::scene_emotes());
+    let read = |i: usize| segments(&room.messages[i].text, &set);
+    // an emote and its overlay: one stack of two layers
+    let [Segment::Stack(s)] = &read(0)[..] else {
+        panic!("one stack")
+    };
+    assert_eq!(s.layers.len(), 2);
+    // the emoji: text before it, the emote, then the emoji with both overlays on it (`MockBand0` too)
+    let segs = read(1);
+    assert_eq!(segs.len(), 3, "{segs:?}");
+    assert!(matches!(&segs[0], Segment::Text(t) if t.ends_with("promised land")));
+    assert!(matches!(&segs[1], Segment::Stack(s) if s.layers.len() == 1));
+    let Segment::Stack(on_emoji) = &segs[2] else {
+        panic!("the emoji stack")
+    };
+    assert_eq!(on_emoji.layers.len(), 3, "emoji, MockBand, MockBand0");
+    assert!(heatsync_core::emoji::layer_cluster(&on_emoji.layers[0].url).is_some());
+    // an emoji with no overlay is text
+    assert!(read(2).iter().all(|s| matches!(s, Segment::Text(_))));
+}
