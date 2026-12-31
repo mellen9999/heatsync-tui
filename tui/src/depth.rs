@@ -56,7 +56,6 @@ mod tests {
             palette::READ,
             palette::TWITCH,
             palette::FILL_OLIVE,
-            palette::FILL_STREAM,
             palette::FILL_PURPLE,
             palette::FILL_NAVY,
             palette::FILL_GREEN,
@@ -64,6 +63,7 @@ mod tests {
             palette::FILL_RED,
             palette::STRIPE,
             palette::HS_ORANGE,
+            palette::FILL_STREAM,
         ];
         let mut buf = Buffer::empty(Rect::new(0, 0, all.len() as u16, 1));
         for (i, c) in all.iter().enumerate() {
