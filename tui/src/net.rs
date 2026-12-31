@@ -54,6 +54,9 @@ pub enum Outbound {
     Feed(bool),
     /// ask the account for the tab list it has saved (answered with `multichat:config` or `multichat:none`).
     TabPull,
+    /// a login made in another terminal (or none any more): the socket signs in with this one from here on, and
+    /// dials again at once.
+    Token(Option<String>),
 }
 
 /// the app's handle for sending outbound frames.
@@ -504,6 +507,13 @@ fn run(
                 }
                 thread::sleep(backoff.wait(began.elapsed()));
             }
+            // a login made in another terminal: straight back in with it, nothing to wait out
+            SessionEnd::Login(t) => {
+                token = t;
+                if tx.send(ChatEvent::Disconnected).is_err() {
+                    return;
+                }
+            }
             // the server said the login is over: the same token would be turned away every time,
             // so come back as a guest (rooms and feed still read) and say so once
             SessionEnd::LoginEnded(why) => {
@@ -545,6 +555,8 @@ enum SessionEnd {
     ReceiverGone,
     Dropped,
     LoginEnded(Ended),
+    /// the app took a login from another terminal: dial again with it.
+    Login(Option<String>),
 }
 
 /// a chat line the socket could not write: it never left, so it is said plainly (the stand-in row says "not sent"
@@ -883,6 +895,7 @@ fn session(
                     }
                 }
                 Outbound::TabPull => vec![proto::tab_pull(true)],
+                Outbound::Token(t) => return SessionEnd::Login(t),
                 Outbound::Feed(on) => {
                     *feed = on;
                     vec![if on {

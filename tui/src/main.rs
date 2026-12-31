@@ -154,7 +154,9 @@ mod liststore;
 mod listsync;
 mod livecat;
 mod livegif;
+mod livelogin;
 mod livepick;
+mod liveswap;
 mod livetabs;
 #[cfg(test)]
 mod loadtime_tests;
@@ -624,6 +626,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             twitch_notes: None,
             kick_tx: None,
             kick_notes: None,
+            logins: None,
             hs: None,
             hs_tx,
             hs_notes: hs_rx,
@@ -972,6 +975,8 @@ fn build_live(
 
     // the heatsync login signs the socket in (whispers, dms, mention hits ride
     // it); HEATSYNC_TOKEN, when set, wins.
+    // looked at first: a login made while the rest starts is still seen
+    let logins = livelogin::watch();
     let hs = hsauth::load_client();
     let env_token = std::env::var("HEATSYNC_TOKEN")
         .ok()
@@ -1055,6 +1060,7 @@ fn build_live(
         kick_tx,
         kick_notes,
         hs,
+        logins,
         hs_tx,
         hs_notes: hs_rx,
         tab_pos,
@@ -1439,6 +1445,7 @@ fn run(
         input::drain_open_fails(&mut app);
         drain_twitch(&mut app);
         drain_hs(&mut app);
+        liveswap::drain(&mut app);
         mutesync::drain(&mut app);
         drain_picker(&mut app);
         // a settings file left alone, or a save that failed: said, not swallowed

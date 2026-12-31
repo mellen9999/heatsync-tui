@@ -112,6 +112,8 @@ pub(crate) struct App {
     pub(crate) kick_notes: Option<Receiver<twitch::Note>>,
     /// the heatsync login: sends and mod actions go through heatsync.org with it.
     pub(crate) hs: Option<hsauth::Client>,
+    /// logins made in another terminal while this runs (see `livelogin.rs`); none in the demo.
+    pub(crate) logins: Option<Receiver<crate::livelogin::Change>>,
     /// finished sends / mod actions come back here, from their own threads.
     pub(crate) hs_tx: Sender<hsauth::Note>,
     pub(crate) hs_notes: Receiver<hsauth::Note>,

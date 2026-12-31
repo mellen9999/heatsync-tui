@@ -25,6 +25,8 @@ const READ_TIMEOUT: Duration = Duration::from_millis(400);
 /// our own goes out each third of it and its pong keeps the line alive.
 const QUIET: Duration = Duration::from_secs(180);
 const BACKOFF_MAX: Duration = Duration::from_secs(15);
+/// how often a connection that gave up looks for a login taken from the file.
+const SWAP_LOOK: Duration = Duration::from_secs(1);
 
 /// (channel, text, reply-parent message id).
 pub type Send = (String, String, Option<String>);
@@ -204,9 +206,11 @@ fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
     let mut gate = Gate::default();
     // twitch turned the token down once and a fresh one is being tried: a second refusal is final
     let mut renewed = false;
-    loop {
+    'dial: loop {
         gate.close();
         let began = Instant::now();
+        // a login taken from the file after this point ends the connection made with the one before it
+        let at = src.epoch();
         // a token near its end is renewed before it is used; a login that cannot be renewed is over
         let ended = src.ensure(clock::now_secs() as i64) == Fate::Dropped;
         let (user, oauth) = src.creds();
@@ -220,11 +224,16 @@ fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
                 &notes,
                 &mut gate,
                 &mut stamper,
-                (IRC_URL, QUIET),
+                (IRC_URL, QUIET, &|| src.epoch() != at),
             )
         };
         match end {
             End::Closed => return, // app dropped the sender
+            // a new login was taken from the file: straight back in with it, nothing to wait out
+            End::Swapped => {
+                renewed = false;
+                stamper = Stamper::new(src.made_here());
+            }
             End::AuthFailed => {
                 if !ended && !renewed {
                     renewed = true;
@@ -252,11 +261,19 @@ fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
                 for (chan, _, _) in gate.fail() {
                     lost(&notes, &chan);
                 }
-                // anything typed from now on is refused the same way.
-                while let Ok((chan, ..)) = rx.recv() {
-                    lost(&notes, &chan);
+                // anything typed from now on is refused the same way, until a login is taken from the file
+                loop {
+                    match rx.recv_timeout(SWAP_LOOK) {
+                        Ok((chan, ..)) => lost(&notes, &chan),
+                        Err(RecvTimeoutError::Timeout) if src.epoch() != at => {
+                            renewed = false;
+                            stamper = Stamper::new(src.made_here());
+                            continue 'dial;
+                        }
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Err(RecvTimeoutError::Disconnected) => return,
+                    }
                 }
-                return;
             }
             End::Dropped => {
                 renewed = false;
@@ -272,6 +289,8 @@ enum End {
     Closed,
     Dropped,
     AuthFailed,
+    /// the login changed under the connection (a login made in another terminal): dial again with the new one.
+    Swapped,
 }
 
 fn session(
@@ -281,7 +300,7 @@ fn session(
     notes: &Sender<Note>,
     gate: &mut Gate,
     stamper: &mut Stamper,
-    (url, quiet): (&str, Duration),
+    (url, quiet, swapped): (&str, Duration, &dyn Fn() -> bool),
 ) -> End {
     let Ok(mut ws) = dial::dial(url, None, dial::DIAL) else {
         return End::Dropped;
@@ -312,6 +331,9 @@ fn session(
         // the machine slept: twitch let go of this line long ago, whatever its quiet timer says
         if wake.slept() {
             return End::Dropped;
+        }
+        if swapped() {
+            return End::Swapped;
         }
         match ws.read() {
             Ok(WsMsg::Text(t)) => {
@@ -758,11 +780,51 @@ mod tests {
                 &notes,
                 &mut gate,
                 &mut stamper,
-                (&url, quiet),
+                (&url, quiet, &|| false),
             );
             let _ = end_tx.send(e);
         });
         (end, ask_tx, notes_rx)
+    }
+
+    #[test]
+    fn a_login_taken_from_the_file_ends_the_connection_made_with_the_old_one() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/", l.local_addr().unwrap());
+        thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            while ws.read().is_ok() {}
+        });
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (ask_tx, ask) = mpsc::channel();
+        let (notes, _notes_rx) = mpsc::channel();
+        let (end_tx, end) = mpsc::channel();
+        let seen = flag.clone();
+        thread::spawn(move || {
+            let (mut gate, mut stamper) = (Gate::default(), Stamper::new(false));
+            let swapped = || seen.load(std::sync::atomic::Ordering::SeqCst);
+            let e = session(
+                "me",
+                "tok",
+                &ask,
+                &notes,
+                &mut gate,
+                &mut stamper,
+                (&url, Duration::from_secs(30), &swapped),
+            );
+            let _ = end_tx.send(e);
+        });
+        assert!(
+            end.recv_timeout(Duration::from_millis(1200)).is_err(),
+            "open until told"
+        );
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(matches!(
+            end.recv_timeout(Duration::from_secs(2)),
+            Ok(End::Swapped)
+        ));
+        drop(ask_tx);
     }
 
     #[test]

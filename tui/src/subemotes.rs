@@ -271,6 +271,16 @@ impl State {
         }
     }
 
+    /// the login changed (made in another terminal): what was asked and kept under the old one is not the
+    /// new one's, and the thread that asked with it is let go.
+    pub(crate) fn relogin(&mut self, twitch: Option<Arc<Source>>) {
+        *self = State {
+            twitch,
+            gen: self.gen + 1,
+            ..State::default()
+        };
+    }
+
     fn held(&self, room: &str) -> Option<&(String, u64, Arc<[Emote]>)> {
         self.rooms.iter().find(|r| r.0 == room)
     }

@@ -120,7 +120,7 @@ fn expires_of(v: &Value) -> &str {
     v.get("expires_at").and_then(Value::as_str).unwrap_or("")
 }
 
-fn session_path() -> Option<PathBuf> {
+pub(crate) fn session_path() -> Option<PathBuf> {
     Some(config::dir()?.join("session"))
 }
 
@@ -183,17 +183,37 @@ pub fn load_session() -> Option<Session> {
 }
 
 fn load_session_at(path: &std::path::Path) -> Option<Session> {
+    if loose(path) {
+        let p = path.display().to_string();
+        eprintln!("{}", trf("hsauth.warn_perms", &[("path", &p)]));
+        return None;
+    }
+    parse_session(&fs::read_to_string(path).ok()?)
+}
+
+/// is the file readable by anyone else (or not there to look at)?
+fn loose(path: &std::path::Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = fs::metadata(path).ok()?.permissions().mode();
-        if mode & 0o077 != 0 {
-            let p = path.display().to_string();
-            eprintln!("{}", trf("hsauth.warn_perms", &[("path", &p)]));
-            return None;
-        }
+        fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o077 != 0)
     }
-    parse_session(&fs::read_to_string(path).ok()?)
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        false
+    }
+}
+
+/// the session file as it is now, for the running app's look at a login made in another terminal: the same
+/// reading as [`load_session`], and silent (the screen is the app's). `Err` = there is a file this cannot use.
+pub(crate) fn peek_session(path: &std::path::Path) -> Result<Option<Session>, ()> {
+    match fs::read_to_string(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(()),
+        Ok(_) if loose(path) => Err(()),
+        Ok(text) => parse_session(&text).map(Some).ok_or(()),
+    }
 }
 
 pub fn delete_session() -> bool {
@@ -582,6 +602,11 @@ impl Client {
             t,
             device: false,
         }
+    }
+
+    /// this client was made from `s` (the same login, the same server).
+    pub(crate) fn holds(&self, s: &Session) -> bool {
+        self.token == s.token && self.base == s.base
     }
 
     /// the token for the relay socket, which only ever talks to heatsync.org —

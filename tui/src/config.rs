@@ -885,15 +885,17 @@ pub fn load_auth() -> Auth {
     let file = crate::tokens::path()
         .and_then(|p| crate::tokens::read_at(&p))
         .unwrap_or_default();
-    auth_of(
-        &file,
-        [
-            env("TWITCH_USER"),
-            env("TWITCH_OAUTH"),
-            env("KICK_TOKEN"),
-            env("HEATSYNC_ADMIN_TOKEN"),
-        ],
-    )
+    auth_of(&file, auth_env())
+}
+
+/// what the environment says of the logins (`[twitch_user, twitch_oauth, kick_token, admin]`): it wins over the file.
+pub(crate) fn auth_env() -> [Option<String>; 4] {
+    [
+        env("TWITCH_USER"),
+        env("TWITCH_OAUTH"),
+        env("KICK_TOKEN"),
+        env("HEATSYNC_ADMIN_TOKEN"),
+    ]
 }
 
 /// the creds the file and the environment (`[twitch_user, twitch_oauth, kick_token, admin]`) make.

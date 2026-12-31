@@ -1002,6 +1002,7 @@ pub(crate) mod tests {
             twitch_notes: None,
             kick_tx: None,
             kick_notes: None,
+            logins: None,
             hs: None,
             hs_tx,
             hs_notes,

@@ -795,6 +795,8 @@ named.pending	71198d83	2d7d5718
 named.setting_up	452d6d2e	0fce7443
 named.title	6e94081e	0553a716
 named.unread	8446a11f	0ad2dd98
+newlogin.signed_in	1d93044f	d9a17015
+newlogin.signed_in_bare	5b4afbe6	e128453e
 note.file_refused	6eb9b125	4e8e40ce
 note.full	cb881f13	80adf495
 note.none	88179fdd	5da586c9

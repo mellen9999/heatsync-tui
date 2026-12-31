@@ -8,7 +8,7 @@
 
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -100,34 +100,38 @@ pub fn plain(user: &str, access: &str) -> Held {
 
 /// the login the config makes for twitch: a name and a token. one with a refresh token was made by `login`
 /// and is kept up to date; one without was pasted and is used as it is.
-pub fn twitch_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
+pub fn twitch_held(a: &crate::config::Auth) -> Option<Held> {
     let (user, token) = (a.twitch_user.clone()?, a.twitch_oauth.clone()?);
-    Some(Source::standard(
-        Platform::Twitch,
-        held_for(
-            &user,
-            &token,
-            a.twitch_refresh.clone(),
-            a.twitch_expires.clone(),
-            a.twitch_base.clone(),
-        ),
+    Some(held_for(
+        &user,
+        &token,
+        a.twitch_refresh.clone(),
+        a.twitch_expires.clone(),
+        a.twitch_base.clone(),
     ))
 }
 
 /// the same for kick (kick's name is only known to a login made here).
-pub fn kick_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
+pub fn kick_held(a: &crate::config::Auth) -> Option<Held> {
     let token = a.kick_token.clone()?;
     let user = a.kick_user.clone().unwrap_or_default();
-    Some(Source::standard(
-        Platform::Kick,
-        held_for(
-            &user,
-            &token,
-            a.kick_refresh.clone(),
-            a.kick_expires.clone(),
-            a.kick_base.clone(),
-        ),
+    Some(held_for(
+        &user,
+        &token,
+        a.kick_refresh.clone(),
+        a.kick_expires.clone(),
+        a.kick_base.clone(),
     ))
+}
+
+/// [`twitch_held`], kept and renewed on disk.
+pub fn twitch_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
+    Some(Source::standard(Platform::Twitch, twitch_held(a)?))
+}
+
+/// [`kick_held`], kept and renewed on disk.
+pub fn kick_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
+    Some(Source::standard(Platform::Kick, kick_held(a)?))
 }
 
 fn held_for(
@@ -560,6 +564,9 @@ pub struct Source {
     net: Arc<dyn Net>,
     store: Option<Box<dyn Store>>,
     gone: AtomicBool,
+    /// counts the logins taken from the file (`take`): a thread holding a connection made with the old one
+    /// looks at it and lets go.
+    epoch: AtomicU64,
     /// when this copy last asked for a renewal because the clock said it was due: never twice within `MIN_WAIT`.
     last_try: Mutex<Option<std::time::Instant>>,
     /// where a thing worth saying goes (the sender's status line); set once at start.
@@ -580,6 +587,7 @@ impl Source {
             net,
             store,
             gone: AtomicBool::new(false),
+            epoch: AtomicU64::new(0),
             last_try: Mutex::new(None),
             say: Mutex::new(None),
         })
@@ -645,6 +653,11 @@ impl Source {
 
     fn held(&self) -> std::sync::MutexGuard<'_, Held> {
         self.held.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// the whole login as it is held right now.
+    pub fn current(&self) -> Held {
+        self.held().clone()
     }
 
     /// (name, token) to sign in with right now.
@@ -762,9 +775,37 @@ impl Source {
         Ok(())
     }
 
-    fn renew_held(&self, mut h: Held) -> Fate {
-        let fate = self.renew(&mut h);
+    /// where this login's own news goes, for a thread started later on its behalf.
+    pub fn voice(&self) -> Option<Sender<crate::twitch::Note>> {
+        self.say.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// how many logins were taken from the file: a connection made at another count is out of date.
+    pub fn epoch(&self) -> u64 {
+        self.epoch.load(Ordering::SeqCst)
+    }
+
+    /// a login made in another terminal (the file already says so, so nothing is written): used from the
+    /// next call on, and a connection made with the old one is told to start over. `renewed` = the same
+    /// person's token renewed there: used from the next call on, no connection has to start over.
+    pub fn take(&self, h: Held, renewed: bool) {
         *self.held() = h;
+        self.gone.store(false, Ordering::SeqCst);
+        if !renewed {
+            self.epoch.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    fn renew_held(&self, mut h: Held) -> Fate {
+        let was = h.access.clone();
+        let fate = self.renew(&mut h);
+        let mut now = self.held();
+        if now.access == was {
+            *now = h;
+        } else {
+            // a login was taken from the file while the platform was asked: it stays, and stays signed in
+            self.gone.store(false, Ordering::SeqCst);
+        }
         fate
     }
 
@@ -845,7 +886,12 @@ pub fn watch_twitch(src: Arc<Source>, say: Sender<crate::twitch::Note>) {
     if !src.managed() {
         return;
     }
+    let at = src.epoch();
     std::thread::spawn(move || loop {
+        // a login taken from the file has its own watcher
+        if src.epoch() != at {
+            return;
+        }
         let now = crate::clock::now_secs() as i64;
         if src.check(now) == Fate::Dropped {
             let _ = say.send(crate::twitch::Note {
@@ -942,6 +988,50 @@ pub(crate) mod tests {
         let store = FileStore(p.to_path_buf());
         store.save(Platform::Twitch, &h).unwrap();
         Source::new(Platform::Twitch, h, net.clone(), Some(Box::new(store)))
+    }
+
+    /// a platform whose answer to a renewal arrives after another terminal's login was taken.
+    struct Late(Mutex<Option<Arc<Source>>>);
+
+    impl Net for Late {
+        fn refresh(&self, _: Platform, _: &str, _: &str) -> Refreshed {
+            let src = self.0.lock().unwrap().take().unwrap();
+            src.take(plain("bob", "B1"), false);
+            Refreshed::Down
+        }
+        fn validate(&self, _: &str) -> Check {
+            Check::Down
+        }
+        fn revoke(&self, _: &str, _: &str) -> bool {
+            false
+        }
+        fn revoke_kick(&self, _: &str, _: &str, _: &str) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_login_taken_from_the_file_while_a_renewal_is_out_is_not_written_over() {
+        let net = Arc::new(Late(Mutex::new(None)));
+        let s = Source::new(Platform::Twitch, held(END), net.clone(), None);
+        *net.0.lock().unwrap() = Some(s.clone());
+        assert_eq!(s.ensure(end()), Fate::Offline);
+        assert_eq!(s.creds(), ("bob".to_string(), "B1".to_string()));
+        assert_eq!(s.epoch(), 1);
+    }
+
+    #[test]
+    fn taking_a_login_brings_back_one_that_ended_and_a_renewal_does_not_start_a_connection_over() {
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(Refreshed::Refused);
+        let s = Source::new(Platform::Twitch, held(END), net, None);
+        assert_eq!(s.ensure(end()), Fate::Dropped);
+        assert!(s.is_gone());
+        s.take(plain("amy", "A9"), false);
+        assert!(!s.is_gone());
+        assert_eq!((s.creds().1, s.epoch()), ("A9".to_string(), 1));
+        s.take(plain("amy", "A10"), true);
+        assert_eq!((s.creds().1, s.epoch()), ("A10".to_string(), 1));
     }
 
     #[test]
