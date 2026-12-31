@@ -37,6 +37,18 @@ fn app() -> App {
     a
 }
 
+/// the account's pins, as a pull of its settings brings them
+fn account_pins(a: &mut App, names: &[&str]) {
+    let rows: Vec<serde_json::Value> = names
+        .iter()
+        .map(|n| heatsync_core::favorites::account_record(&em(n, "7tv")).unwrap())
+        .collect();
+    let answer = serde_json::json!({"settings": {"emoteFavorites": rows}});
+    a.shelf
+        .favs
+        .pulled(heatsync_core::favorites::from_account(&answer), 5);
+}
+
 fn press(a: &mut App, code: KeyCode) {
     handle_key(a, crossterm::event::KeyEvent::new(code, KeyModifiers::NONE));
 }
@@ -98,7 +110,7 @@ fn enter_puts_the_name_in_the_box_and_goes_back_to_typing() {
 #[test]
 fn an_emote_this_room_does_not_hold_goes_in_with_its_picture() {
     let mut a = app();
-    a.shelf.account = vec![em("Away", "7tv")];
+    a.shelf.favs.toggle(&em("Away", "7tv"), 1, false);
     open(&mut a);
     assert!(shown(&a)[1].contains("favorites (1)"));
     press(&mut a, KeyCode::Enter);
@@ -112,35 +124,31 @@ fn f_pins_and_unpins_and_the_pin_leads_the_list() {
     open(&mut a);
     press(&mut a, KeyCode::Char('f'));
     assert_eq!(a.status.as_deref(), Some("pinned PogU"));
-    assert!(a.shelf.device.has("7tv:PogU"));
+    assert!(a.shelf.favs.has("7tv:PogU", false));
     let lines = shown(&a);
     assert!(lines[1].contains("favorites (1)"), "{lines:?}");
     assert!(lines[2].contains("*PogU"), "{lines:?}");
     press(&mut a, KeyCode::Char('f'));
     assert_eq!(a.status.as_deref(), Some("unpinned PogU"));
-    assert!(a.shelf.device.is_empty());
+    assert!(a.shelf.favs.is_empty());
     assert!(!shown(&a)[1].contains("favorites"));
 }
 
 #[test]
-fn a_pin_the_account_holds_is_the_accounts_to_change() {
+fn with_no_login_the_accounts_pins_are_not_shown_and_pinning_one_takes_it_over_for_this_machine() {
     let mut a = app();
-    a.shelf.account = vec![em("PogU", "7tv")];
+    account_pins(&mut a, &["PogU"]);
     open(&mut a);
+    assert!(!shown(&a)[1].contains("favorites"), "{:?}", shown(&a));
     press(&mut a, KeyCode::Char('f'));
-    assert!(
-        a.status
-            .as_deref()
-            .is_some_and(|s| s.contains("on your account")),
-        "{:?}",
-        a.status
-    );
-    assert!(a.shelf.device.is_empty(), "nothing was kept here");
+    assert_eq!(a.status.as_deref(), Some("pinned PogU"));
+    assert!(shown(&a)[1].contains("favorites (1)"));
+    assert!(a.shelf.favs.has("7tv:PogU", false));
 }
 
 #[test]
 fn the_accounts_pins_arrive_with_its_settings_and_the_last_sent_lead_recent() {
-    let mut a = app();
+    let (mut a, _f) = logged_in(vec![]);
     let answer = serde_json::json!({"settings": {"emoteFavorites": [
         {"name": "Away", "url": "https://cdn.example/7tv/Away.webp", "provider": "7tv", "id": "Away"}]}});
     a.sync
@@ -150,7 +158,7 @@ fn the_accounts_pins_arrive_with_its_settings_and_the_last_sent_lead_recent() {
         ))
         .unwrap();
     crate::mutesync::drain(&mut a);
-    assert_eq!(a.shelf.account.len(), 1);
+    assert_eq!(a.shelf.favs.emotes(true).len(), 1);
     crate::input::send::record_use(
         &mut a,
         &["7tv:PogU".to_string(), "bttv:PogChamp".to_string()],
@@ -212,7 +220,9 @@ fn the_account_answer_carries_its_pinned_emotes_and_an_old_server_has_none() {
     let (flags, favs, _, _, _) = c.settings().expect("an answer");
     assert_eq!(flags, [("zebra", 1)]);
     assert_eq!(
-        favs.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        favs.iter()
+            .map(|e| e.emote.name.as_str())
+            .collect::<Vec<_>>(),
         ["Away"]
     );
     let (flags, favs, _, _, _) = c.settings().expect("an old server is no error");
@@ -263,11 +273,13 @@ fn with_a_login_a_pin_reaches_the_account_and_keeps_what_another_app_pinned_sinc
     ]);
     open(&mut a);
     press(&mut a, KeyCode::Char('f'));
-    // it shows at once, on the account's side, and nothing is kept on this machine
-    assert!(a.shelf.account.iter().any(|e| e.name == "PogU"));
-    assert!(a.shelf.device.is_empty());
-    settle(&mut a, |a| a.shelf.account.iter().any(|e| e.name == "Away"));
-    let names: Vec<&str> = a.shelf.account.iter().map(|e| e.name.as_str()).collect();
+    // it shows at once
+    assert!(a.shelf.favs.has("7tv:PogU", true));
+    settle(&mut a, |a| {
+        a.shelf.favs.emotes(true).iter().any(|e| e.name == "Away")
+    });
+    let names = a.shelf.favs.emotes(true);
+    let names: Vec<&str> = names.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
         ["Away", "PogU"],
@@ -309,11 +321,13 @@ fn an_unpin_of_an_account_pin_files_the_removal() {
         Ok(settings(vec![pogu.clone(), away()])),
         Ok((200, json!({"ok": true}))),
     ]);
-    a.shelf.account = vec![em("PogU", "7tv")];
+    account_pins(&mut a, &["PogU"]);
     open(&mut a);
     press(&mut a, KeyCode::Char('f'));
-    assert!(a.shelf.account.is_empty(), "gone at once");
-    settle(&mut a, |a| a.shelf.account.iter().any(|e| e.name == "Away"));
+    assert!(!a.shelf.favs.has("7tv:PogU", true), "gone at once");
+    settle(&mut a, |a| {
+        a.shelf.favs.emotes(true).iter().any(|e| e.name == "Away")
+    });
     let seen = f.seen.lock().unwrap();
     assert_eq!(
         seen[1].3.as_ref().unwrap()["patches"]["emoteFavorites"],
@@ -331,15 +345,14 @@ fn a_pin_the_account_would_not_take_stays_pinned_here_and_is_said_once() {
             .as_deref()
             .is_some_and(|s| s.contains("stays pinned on this machine"))
     });
-    assert!(a.shelf.account.is_empty());
     assert!(
-        a.shelf.device.has(&key_of(&em("PogU", "7tv"))),
+        a.shelf.favs.has(&key_of(&em("PogU", "7tv")), true),
         "kept on this machine"
     );
     // the second failure of the run is not said again
     a.status = None;
     crate::shelf::toggle(&mut a, &em("PogChamp", "bttv"));
-    settle(&mut a, |a| a.shelf.device.list().len() == 2);
+    settle(&mut a, |a| a.shelf.pending == 0);
     assert!(
         a.status.as_deref().is_none_or(|s| !s.contains("couldn't")),
         "{:?}",
@@ -355,41 +368,65 @@ fn a_login_without_the_account_tick_is_told_to_tick_it_and_the_pin_is_kept_here(
     ))]);
     open(&mut a);
     press(&mut a, KeyCode::Char('f'));
-    settle(&mut a, |a| a.status.is_some() && a.shelf.account.is_empty());
+    settle(&mut a, |a| a.status.is_some() && a.shelf.pending == 0);
     let s = a.status.clone().unwrap();
     assert!(
         s.contains("tick account") && s.contains("stays pinned on this machine"),
         "{s}"
     );
-    assert!(a.shelf.device.has(&key_of(&em("PogU", "7tv"))));
+    assert!(a.shelf.favs.has(&key_of(&em("PogU", "7tv")), true));
 }
 
 #[test]
-fn a_full_account_list_and_a_refused_unpin_are_put_right() {
-    // the account's list is full: the pin goes to this machine
-    let rows: Vec<serde_json::Value> = (0..32)
-        .map(|i| heatsync_core::favorites::account_record(&em(&format!("E{i}"), "7tv")).unwrap())
+fn a_full_account_list_never_says_full_and_a_refused_unpin_comes_back_with_the_accounts_list() {
+    // the account holds 32: the pin goes in as the newest, the account is sent its 32 newest, nothing says full
+    let names: Vec<String> = (0..32).map(|i| format!("E{i}")).collect();
+    let rows: Vec<serde_json::Value> = names
+        .iter()
+        .map(|n| heatsync_core::favorites::account_record(&em(n, "7tv")).unwrap())
         .collect();
-    let (mut a, _f) = logged_in(vec![Ok(settings(rows))]);
-    open(&mut a);
-    press(&mut a, KeyCode::Char('f'));
-    settle(&mut a, |a| a.shelf.device.has(&key_of(&em("PogU", "7tv"))));
-    assert!(
-        a.status.as_deref().unwrap().contains("no room"),
-        "{:?}",
-        a.status
+    let (mut a, f) = logged_in(vec![
+        Ok(settings(rows.clone())),
+        Ok((200, json!({"ok": true}))),
+    ]);
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    account_pins(&mut a, &refs);
+    crate::shelf::toggle(&mut a, &em("PogU", "7tv"));
+    assert!(a.shelf.favs.has(&key_of(&em("PogU", "7tv")), true));
+    settle(&mut a, |a| a.shelf.pending == 0);
+    assert_eq!(
+        a.shelf.favs.emotes(true).len(),
+        33,
+        "this machine keeps it all"
     );
-    // an unpin the account does not take puts the pin back in the list
+    let seen = f.seen.lock().unwrap();
+    let sent = seen[1].3.as_ref().unwrap()["patches"]["emoteFavorites"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(sent.len(), 32);
+    assert_eq!(sent[31]["name"], "PogU", "the new pin is last");
+    assert!(
+        !sent.iter().any(|r| r["name"] == "E0"),
+        "the one used longest ago made room"
+    );
+    drop(seen);
+    // an unpin the account does not take: the pin is gone here, and the account's own list brings it back
     let (mut a, _f) = logged_in(vec![Err("no answer".into())]);
-    a.shelf.account = vec![em("PogU", "7tv")];
+    account_pins(&mut a, &["PogU"]);
     open(&mut a);
     press(&mut a, KeyCode::Char('f'));
-    assert!(a.shelf.account.is_empty());
-    settle(&mut a, |a| !a.shelf.account.is_empty());
+    assert!(!a.shelf.favs.has("7tv:PogU", true));
+    settle(&mut a, |a| a.status.is_some() && a.shelf.pending == 0);
     assert!(
         a.status.as_deref().unwrap().contains("couldn't unpin PogU"),
         "{:?}",
         a.status
+    );
+    account_pins(&mut a, &["PogU"]);
+    assert!(
+        a.shelf.favs.has("7tv:PogU", true),
+        "the account still holds it"
     );
 }
 
@@ -403,7 +440,16 @@ fn the_here_chip_holds_the_list_to_what_works_in_this_room_and_goes_to_the_accou
     let mut a = app();
     a.hs = Some(client(&f));
     // a pin nothing here holds, and one the room does
-    a.shelf.account = vec![em("Away", "7tv"), em("PogChamp", "bttv")];
+    let rows: Vec<serde_json::Value> = [em("Away", "7tv"), em("PogChamp", "bttv")]
+        .iter()
+        .map(|e| heatsync_core::favorites::account_record(e).unwrap())
+        .collect();
+    a.shelf.favs.pulled(
+        heatsync_core::favorites::from_account(
+            &serde_json::json!({"settings": {"emoteFavorites": rows}}),
+        ),
+        5,
+    );
     open(&mut a);
     let lines = shown(&a);
     assert!(

@@ -644,6 +644,12 @@ pub fn logout_account() -> Option<bool> {
     // the next login may be another account's: nothing is known to be on it yet
     rulesacked::clear();
     crate::liststore::forget_use();
+    // the account's pins leave with the login; the ones pinned only on this machine stay
+    let mut favs = crate::shelf::device_favorites();
+    if favs.owes_login() {
+        favs.forget_account();
+        crate::shelf::keep_device_favorites(&favs);
+    }
     match (revoked, removed) {
         (revoked, true) => Some(revoked),
         (_, false) => {

@@ -56,7 +56,7 @@ fn pins(favorites: &[Emote]) -> Vec<String> {
 pub(crate) fn code(app: &App) -> (String, usize) {
     let entries = whole(app);
     let n = entries.len();
-    let favs = pins(&app.shelf.favorites());
+    let favs = pins(&crate::shelf::account_favorites(app));
     (list::encode_code(&ListState { entries, favs }), n)
 }
 
@@ -115,7 +115,7 @@ pub(crate) fn load(app: &mut App, text: &str) {
     let (plan, next) = merge(
         &whole(app),
         app.device.entries(),
-        &pins(&app.shelf.favorites()),
+        &pins(&crate::shelf::account_favorites(app)),
         &l,
     );
     if !plan.post.is_empty() && !crate::liststore::replace(app, next) {
@@ -132,9 +132,7 @@ pub(crate) fn load(app: &mut App, text: &str) {
             .and_then(|e| app.device.emote_of(e).or_else(|| account_emote(app, e)));
         match drawn {
             Some(e)
-                if app
-                    .shelf
-                    .favorites()
+                if crate::shelf::favorites(app)
                     .iter()
                     .any(|f| key_of(f) == key_of(&e)) => {}
             Some(e) => {
@@ -187,7 +185,7 @@ fn export_text() -> Option<String> {
     if entries.is_empty() {
         return None;
     }
-    let favs = pins(&crate::shelf::State::load().favorites());
+    let favs = pins(&crate::shelf::State::load().favs.account_emotes(false));
     Some(list::encode_code(&ListState { entries, favs }))
 }
 
@@ -235,7 +233,7 @@ fn import(arg: Option<&str>) -> std::io::Result<()> {
     };
     let mut device = crate::liststore::Device::load();
     let mut favs = crate::shelf::device_favorites();
-    let held_pins = pins(favs.list());
+    let held_pins = pins(&favs.account_emotes(false));
     let (plan, next) = merge(device.entries(), device.entries(), &held_pins, &l);
     if !plan.post.is_empty() {
         device.set(next);
@@ -263,8 +261,9 @@ fn pin_all(favs: &mut Favorites, device: &crate::liststore::Device, plan: &Plan,
         else {
             continue;
         };
-        if !favs.has(&key_of(&e)) {
-            any |= favs.toggle(&e) == heatsync_core::favorites::Toggled::Added;
+        if !favs.has(&key_of(&e), false) {
+            any |= favs.toggle(&e, crate::shelf::now_ms(), false)
+                == heatsync_core::favorites::Toggled::Added;
         }
     }
     if any {

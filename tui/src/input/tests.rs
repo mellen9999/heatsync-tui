@@ -728,7 +728,7 @@ mod send_tests {
             a.line.text().trim_end().to_string()
         };
         assert_eq!(second(&mut a), "PogZed", "unpinned: the shorter name first");
-        a.shelf.device.toggle(&em7("PogChamp"));
+        a.shelf.favs.toggle(&em7("PogChamp"), 1, false);
         assert_eq!(second(&mut a), "PogChamp", "pinned: the pin leads");
         a.tab_list = true;
         a.line

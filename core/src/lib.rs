@@ -31,6 +31,7 @@ pub mod emote;
 pub mod emotesets;
 pub mod entitle;
 pub mod events;
+pub mod fav_lru;
 pub mod favorites;
 pub mod feedact;
 pub mod filter;

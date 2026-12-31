@@ -459,20 +459,10 @@ pub fn poll_once(t: &dyn Transport, base: &str, device_code: &str) -> Poll {
 
 // ---- the signed-in client -------------------------------------------------
 
-/// what pinning on the account came to: the account's list after, or why this one did not go.
-#[derive(Debug, PartialEq)]
-pub enum Pinning {
-    Done(Vec<heatsync_core::emote::Emote>),
-    /// the account's list has no room for it.
-    Full,
-    /// the account would refuse this emote's record.
-    Cannot,
-}
-
 /// what `/api/cli/settings` says that the terminal reads: the flags it has an equal of, and the pinned emotes.
 pub type AcctSettings = (
     Vec<(&'static str, crate::acctset::Pick)>,
-    Vec<heatsync_core::emote::Emote>,
+    Vec<heatsync_core::favorites::Fav>,
     Option<String>,
     Option<Vec<String>>,
     Option<String>,
@@ -973,30 +963,31 @@ impl Client {
         }
     }
 
-    /// pin or unpin one emote on the account: its list is read now, only this emote is added or taken out,
-    /// and the whole list is written back (`PUT /api/cli/settings`), so a pin made in another app since the
-    /// last look is never lost. Err = the words for what went wrong.
-    pub fn pin(&self, e: &heatsync_core::emote::Emote, add: bool) -> Result<Pinning, String> {
-        use heatsync_core::favorites::{edit, from_account, Edit};
+    /// file a change to the pins on the account: its list is read now and taken into `mine` (what was unpinned
+    /// elsewhere goes, what was pinned elsewhere comes, so a pin made in another app since the last look is never
+    /// lost), the change is made on it (`op`: an emote and whether it is pinned; none for a use), and the copy the
+    /// account carries (its 32 most recently used, at most 9000 bytes) is written back when it is not what the
+    /// account holds (`PUT /api/cli/settings`). Err = the words for what went wrong.
+    pub fn settle_favorites(
+        &self,
+        mine: heatsync_core::favorites::Favorites,
+        op: Option<(&heatsync_core::emote::Emote, bool)>,
+        now: u64,
+    ) -> Result<heatsync_core::favorites::Settled, String> {
         let words = |st: u16, v: &Value| Refused::of(st, v, &self.base).words;
         let (st, v) = self.call("GET", "/api/cli/settings", None)?;
         if st != 200 {
             return Err(words(st, &v));
         }
-        let rows = match edit(&v, e, add) {
-            Edit::Same => return Ok(Pinning::Done(from_account(&v))),
-            Edit::Full => return Ok(Pinning::Full),
-            Edit::Cannot => return Ok(Pinning::Cannot),
-            Edit::Write(rows) => rows,
-        };
-        let body = json!({"patches": {"emoteFavorites": rows}});
-        let (st, v) = self.call("PUT", "/api/cli/settings", Some(body))?;
-        if !(200..300).contains(&st) {
-            return Err(words(st, &v));
+        let settled = heatsync_core::favorites::settle(mine, &v, op, now);
+        if let Some(rows) = &settled.write {
+            let body = json!({"patches": {"emoteFavorites": rows}});
+            let (st, v) = self.call("PUT", "/api/cli/settings", Some(body))?;
+            if !(200..300).contains(&st) {
+                return Err(words(st, &v));
+            }
         }
-        Ok(Pinning::Done(from_account(
-            &json!({"settings": {"emoteFavorites": rows}}),
-        )))
+        Ok(settled)
     }
 
     /// stop a followed channel's went-live / game / offline lines on the account (`/api/cli/follow-events/hide`);

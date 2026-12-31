@@ -1,9 +1,11 @@
-//! the emote list's own memory: the emotes you pinned and the last ones you sent. with a heatsync login a
-//! pin goes to the account like the other apps' pins (its list is read, changed by that one emote and written
-//! back, one change at a time); one the account would not take stays pinned on this machine, and the app says
-//! so once. without a login this machine keeps the pins in `favorites` next to the config, and the last 24
-//! sent are in `recent`. both files stay on this machine. only a live run writes (the demo and the tests
-//! never touch the real files).
+//! the emote list's own memory: the emotes you pinned and the last ones you sent. one list of pins lives on this
+//! machine (`favorites`, up to 300, each with the time it was added or last used, never sent anywhere); with a
+//! heatsync login the account carries its 32 most recently used, like the other apps' pins. a pin never says
+//! "full": past the limit the one used longest ago quietly goes. a change is filed on the account behind the
+//! screen: its list is read, taken in, the change is made on it, and its copy is written back, one change at a
+//! time. one the account would not take stays pinned on this machine, and the app says so once. the last 24 sent
+//! are in `recent`. both files stay on this machine. only a live run writes (the demo and the tests never touch
+//! the real files).
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Sender};
@@ -11,8 +13,6 @@ use std::sync::OnceLock;
 
 use heatsync_core::emote::Emote;
 use heatsync_core::favorites::{self, Favorites, Recents, Toggled};
-use heatsync_core::i18n::tr;
-use heatsync_core::law::key_of;
 
 use crate::app::{App, Feed};
 
@@ -23,8 +23,8 @@ fn path(name: &str) -> Option<PathBuf> {
     Some(crate::config::dir()?.join(name))
 }
 
-fn read(p: &Path) -> String {
-    if !std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() as usize <= favorites::MAX_FILE) {
+fn read(p: &Path, cap: usize) -> String {
+    if !std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() as usize <= cap) {
         return String::new();
     }
     std::fs::read(p).map_or_else(
@@ -33,13 +33,20 @@ fn read(p: &Path) -> String {
     )
 }
 
+/// now, in milliseconds: the time a pin is added or used (this machine's own, never sent).
+pub(crate) fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
 #[derive(Default)]
 pub(crate) struct State {
-    /// what the account pinned, read at start and when its settings change.
-    pub(crate) account: Vec<Emote>,
-    /// what this machine pinned.
-    pub(crate) device: Favorites,
+    /// every pin this machine knows, the account's and its own.
+    pub(crate) favs: Favorites,
     pub(crate) recents: Recents,
+    /// changes filed on the account that it has not answered for yet: its older list must not undo them.
+    pub(crate) pending: u32,
     /// a change the account would not take has been said this run.
     said_failed: bool,
 }
@@ -49,38 +56,54 @@ pub(crate) struct State {
 pub(crate) enum Pinned {
     Added,
     Removed,
-    Full,
-    /// the account holds this one and there is no login here to change it.
-    Account,
 }
 
 impl State {
     pub(crate) fn load() -> State {
         State {
-            account: Vec::new(),
-            device: path("favorites")
-                .map_or_else(Favorites::default, |p| Favorites::parse(&read(&p))),
-            recents: path("recent").map_or_else(Recents::default, |p| Recents::parse(&read(&p))),
-            said_failed: false,
+            favs: path("favorites").map_or_else(Favorites::default, |p| {
+                Favorites::parse(&read(&p, favorites::MAX_LIST_FILE))
+            }),
+            recents: path("recent").map_or_else(Recents::default, |p| {
+                Recents::parse(&read(&p, favorites::MAX_FILE))
+            }),
+            ..State::default()
         }
     }
+}
 
-    /// the account's pins, then this machine's.
-    pub(crate) fn favorites(&self) -> Vec<Emote> {
-        favorites::merged(&self.account, &self.device)
-    }
+/// is a heatsync login here: the account's pins are shown, and changes go to it.
+fn signed(app: &App) -> bool {
+    app.hs.is_some()
+}
+
+/// the pins to show: the account's and this machine's with a login here, only this machine's without one.
+pub(crate) fn favorites(app: &App) -> Vec<Emote> {
+    app.shelf.favs.emotes(signed(app))
+}
+
+/// what the account carries of them (a list code holds no more than that): the 32 most recently used.
+pub(crate) fn account_favorites(app: &App) -> Vec<Emote> {
+    app.shelf.favs.account_emotes(signed(app))
 }
 
 /// this machine's pins as the file holds them (the command line has no app to ask).
 pub(crate) fn device_favorites() -> Favorites {
-    path("favorites").map_or_else(Favorites::default, |p| Favorites::parse(&read(&p)))
+    path("favorites").map_or_else(Favorites::default, |p| {
+        Favorites::parse(&read(&p, favorites::MAX_LIST_FILE))
+    })
 }
 
-/// this machine's pins, written (the command line's `emotes import`).
+/// the list, written (the command line's `emotes import`).
 pub(crate) fn keep_device_favorites(f: &Favorites) {
     let Some(p) = path("favorites") else { return };
     let text = f.render();
-    if let Err(e) = crate::usagestore::write_atomic(&p, &text) {
+    let wrote = if text.is_empty() {
+        std::fs::remove_file(&p).or_else(|e| if p.exists() { Err(e) } else { Ok(()) })
+    } else {
+        crate::usagestore::write_atomic(&p, &text)
+    };
+    if let Err(e) = wrote {
         crate::config::save_failed("favorites", &e);
     }
 }
@@ -97,12 +120,15 @@ fn keep(app: &App, name: &str, text: &str) {
     }
 }
 
-/// one change to the account's pins, filed by the one worker in the order it was made.
+/// one change to the account's pins (or a use that moved its copy), filed by the one worker in the order it was made.
+/// the list as it stood with the change already made on it, and the change to make again once the account's own
+/// list has been taken in.
 type Job = (
     crate::hsauth::Client,
-    Emote,
-    bool,
+    Favorites,
+    Option<(Emote, bool)>,
     Sender<crate::mutesync::Msg>,
+    u64,
 );
 
 fn queue() -> &'static Sender<Job> {
@@ -110,10 +136,10 @@ fn queue() -> &'static Sender<Job> {
     Q.get_or_init(|| {
         let (tx, rx) = channel::<Job>();
         std::thread::spawn(move || {
-            while let Ok((client, e, add, out)) = rx.recv() {
+            while let Ok((client, favs, op, out, now)) = rx.recv() {
                 // one change that blows up must not stop the ones behind it
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    file(&client, &e, add, &out)
+                    file(&client, favs, op, &out, now)
                 }));
             }
         });
@@ -121,34 +147,25 @@ fn queue() -> &'static Sender<Job> {
     })
 }
 
-/// file one pin on the account and tell the app what its list is now, or why it did not go.
-fn file(client: &crate::hsauth::Client, e: &Emote, add: bool, out: &Sender<crate::mutesync::Msg>) {
-    use crate::hsauth::Pinning;
+/// file one change on the account and tell the app what this machine's list is now, or why it did not go.
+fn file(
+    client: &crate::hsauth::Client,
+    favs: Favorites,
+    op: Option<(Emote, bool)>,
+    out: &Sender<crate::mutesync::Msg>,
+    now: u64,
+) {
     use crate::mutesync::Msg;
-    match client.pin(e, add) {
-        Ok(Pinning::Done(list)) => {
-            let _ = out.send(Msg::PulledFavorites(list));
-        }
-        Ok(Pinning::Full) => {
-            let _ = out.send(Msg::PinFailed(
-                e.clone(),
-                add,
-                tr("emotes.pin_account_full").into(),
-            ));
-        }
-        Ok(Pinning::Cannot) => {
-            let _ = out.send(Msg::PinFailed(
-                e.clone(),
-                add,
-                tr("emotes.pin_account_cannot").into(),
-            ));
+    match client.settle_favorites(favs, op.as_ref().map(|(e, a)| (e, *a)), now) {
+        Ok(settled) => {
+            let _ = out.send(Msg::Favs(settled.favs));
         }
         Err(why) => {
             if crate::hsauth::is_logged_out(&why) {
                 client.forget();
                 let _ = out.send(Msg::LoggedOut);
             }
-            let _ = out.send(Msg::PinFailed(e.clone(), add, why));
+            let _ = out.send(Msg::PinFailed(op, why));
         }
     }
 }
@@ -160,68 +177,68 @@ fn account_of(app: &App) -> Option<crate::hsauth::Client> {
         .flatten()
 }
 
-/// pin `e`, or take it off. with a heatsync login the account's list is the home of a pin (it shows at once
-/// and is filed behind): this machine keeps the ones it already had, and the ones the account would not take.
+/// write this machine's list down.
+fn persist(app: &App) {
+    keep(app, "favorites", &app.shelf.favs.render());
+}
+
+/// file the list's change on the account, when the account's copy of it is not what the account holds.
+fn file_on_account(app: &mut App, op: Option<(Emote, bool)>) {
+    let Some(c) = account_of(app) else { return };
+    if !app.shelf.favs.owes() {
+        return;
+    }
+    app.shelf.pending += 1;
+    let job = (c, app.shelf.favs.clone(), op, app.sync.0.clone(), now_ms());
+    let _ = queue().send(job);
+}
+
+/// pin `e`, or take it off. it shows at once and is written on this machine; with a heatsync login the account is
+/// told behind the screen (its 32 most recently used are its copy), and a pin it would not take stays pinned here.
 pub(crate) fn toggle(app: &mut App, e: &Emote) -> Pinned {
-    let k = key_of(e);
-    let client = account_of(app);
-    if let Some(at) = app.shelf.account.iter().position(|a| key_of(a) == k) {
-        let Some(c) = client else {
-            return Pinned::Account;
-        };
-        app.shelf.account.remove(at);
-        let _ = queue().send((c, e.clone(), false, app.sync.0.clone()));
-        return Pinned::Removed;
-    }
-    if let (Some(c), false) = (client, app.shelf.device.has(&k)) {
-        if app.shelf.account.len() >= favorites::MAX {
-            return Pinned::Full;
-        }
-        app.shelf.account.push(e.clone());
-        let _ = queue().send((c, e.clone(), true, app.sync.0.clone()));
-        return Pinned::Added;
-    }
-    match app.shelf.device.toggle(e) {
-        Toggled::Full => Pinned::Full,
-        t => {
-            let text = if app.shelf.device.is_empty() {
-                String::new()
-            } else {
-                app.shelf.device.render()
-            };
-            keep(app, "favorites", &text);
-            if t == Toggled::Added {
-                Pinned::Added
-            } else {
-                Pinned::Removed
-            }
-        }
+    let t = app.shelf.favs.toggle(e, now_ms(), signed(app));
+    persist(app);
+    let added = t == Toggled::Added;
+    file_on_account(app, Some((e.clone(), added)));
+    if added {
+        Pinned::Added
+    } else {
+        Pinned::Removed
     }
 }
 
-/// the account would not take a change to its pins: what the list shows goes back to what it was, and a
-/// pin that did not go stays pinned on this machine. said once a run.
-pub(crate) fn failed(app: &mut App, e: &Emote, added: bool, why: &str) {
-    let k = key_of(e);
-    let kept = if added {
-        app.shelf.account.retain(|a| key_of(a) != k);
-        let kept = app.shelf.device.has(&k) || app.shelf.device.toggle(e) == Toggled::Added;
-        let text = app.shelf.device.render();
-        keep(app, "favorites", &text);
-        kept
-    } else {
-        if !app.shelf.account.iter().any(|a| key_of(a) == k) {
-            app.shelf.account.push(e.clone());
-        }
-        false
-    };
+/// the account's list was read (at start, and when its settings change): taken in, unless a change of ours is on its
+/// way to it (the answer to an older ask must not undo it).
+pub(crate) fn pulled(app: &mut App, list: Vec<favorites::Fav>) {
+    if app.shelf.pending > 0 {
+        return;
+    }
+    if app.shelf.favs.pulled(list, now_ms()) {
+        persist(app);
+    }
+}
+
+/// the account took a change: this machine's list as it settled, once nothing newer is on its way.
+pub(crate) fn settled(app: &mut App, favs: Favorites) {
+    app.shelf.pending = app.shelf.pending.saturating_sub(1);
+    if app.shelf.pending == 0 {
+        app.shelf.favs = favs;
+        persist(app);
+    }
+}
+
+/// the account would not take a change to its pins: the pin stays pinned on this machine (and an unpin that did not
+/// go comes back with the account's list at the next read). said once a run.
+pub(crate) fn failed(app: &mut App, op: Option<(Emote, bool)>, why: &str) {
+    app.shelf.pending = app.shelf.pending.saturating_sub(1);
+    let Some((e, added)) = op else { return };
     if std::mem::replace(&mut app.shelf.said_failed, true) {
         return;
     }
-    let key = match (added, kept) {
-        (true, true) => "emotes.pin_kept",
-        (true, false) => "emotes.pin_lost",
-        (false, _) => "emotes.unpin_failed",
+    let key = if added {
+        "emotes.pin_kept"
+    } else {
+        "emotes.unpin_failed"
     };
     app.status = Some(heatsync_core::i18n::trf(
         key,
@@ -229,9 +246,14 @@ pub(crate) fn failed(app: &mut App, e: &Emote, added: bool, why: &str) {
     ));
 }
 
-/// a send went out with these pictures: they lead the recents.
+/// a send went out with these pictures: they lead the recents, and a favorite among them is used now, so it is the
+/// last to go. after the send, never on a keystroke.
 pub(crate) fn sent(app: &mut App, keys: &[String]) {
     app.shelf.recents.note(keys);
     let text = app.shelf.recents.render();
     keep(app, "recent", &text);
+    if app.shelf.favs.note_used(keys, now_ms()) {
+        persist(app);
+        file_on_account(app, None);
+    }
 }

@@ -28,7 +28,7 @@ fn emote_shelves(
     Vec<heatsync_core::emote::Section>,
     std::collections::HashSet<String>,
 ) {
-    let favorites = app.shelf.favorites();
+    let favorites = crate::shelf::favorites(app);
     let set = app.set_here();
     let sections = set.browse(
         &app.inventory,
@@ -83,8 +83,6 @@ pub(super) fn emotes_key(app: &mut App, k: crossterm::event::KeyEvent) {
             let words = match crate::shelf::toggle(app, &e) {
                 crate::shelf::Pinned::Added => "emotes.pinned",
                 crate::shelf::Pinned::Removed => "emotes.unpinned",
-                crate::shelf::Pinned::Full => "emotes.pin_full",
-                crate::shelf::Pinned::Account => "emotes.pin_account",
             };
             app.status = Some(heatsync_core::i18n::trf(words, &[("name", &e.name)]));
             let (sections, pinned) = emote_shelves(app);
@@ -233,7 +231,7 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
     // what heatsync's emote search has for the word (asked now, when it was never asked)
     let ask = crate::found::begin(app);
     // the pins lead their tier, as on the site (and as the picker lists them)
-    let pins = app.shelf.favorites();
+    let pins = crate::shelf::favorites(app);
     app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed, ask| {
         app.line_set().offer_pinned(
             typed,
@@ -350,7 +348,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
     let now = crate::clock::now_secs();
     let season = app.season();
     let order = app.colon_order;
-    let pins = app.shelf.favorites();
+    let pins = crate::shelf::favorites(app);
     let found =
         crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus).or_else(|| {
             crate::tablist::Pick::open_colon(
@@ -411,7 +409,7 @@ pub(crate) fn local_walk(app: &App) -> Option<Completion> {
     let text = app.line.text();
     let now = crate::clock::now_secs();
     let season = app.season();
-    let pins = app.shelf.favorites();
+    let pins = crate::shelf::favorites(app);
     Completion::build(
         &text,
         app.line.cursor(),

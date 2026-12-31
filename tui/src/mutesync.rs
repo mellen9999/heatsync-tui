@@ -34,14 +34,18 @@ pub(crate) enum Msg {
     PulledRules(String),
     /// the quick ban reasons the account holds, as text (`banreason` takes them in).
     PulledReasons(String),
-    /// the emotes the account pinned (its whole list, every pull).
-    PulledFavorites(Vec<heatsync_core::emote::Emote>),
+    /// the emotes the account pinned (its whole copy, every pull): taken in by `shelf::pulled`.
+    PulledFavorites(Vec<heatsync_core::favorites::Fav>),
+    /// this machine's list after a change was filed on the account: the account's own list taken in, the change made
+    /// on it, and its copy written back.
+    Favs(heatsync_core::favorites::Favorites),
     /// the people whose name paint the account hides (its whole list, every pull).
     PulledPaints(Vec<String>),
     /// the account would not take a hidden paint: it is kept on this machine instead.
     PaintHereOnly(String),
-    /// the account would not take a pin (`true`) or an unpin (`false`) of this emote, and why.
-    PinFailed(heatsync_core::emote::Emote, bool, String),
+    /// the account would not take a pin (`true`) or an unpin (`false`) of this emote (none: a use that moved its copy),
+    /// and why.
+    PinFailed(Option<(heatsync_core::emote::Emote, bool)>, String),
     /// words for the status line.
     Said(String),
     /// the saved login is dead.
@@ -358,7 +362,8 @@ pub(crate) fn drain(app: &mut App) {
                 let set = crate::acctset::moved(&app.special.acct, set);
                 crate::acctset::apply(app, set);
             }
-            Msg::PulledFavorites(list) => app.shelf.account = list,
+            Msg::PulledFavorites(list) => crate::shelf::pulled(app, list),
+            Msg::Favs(favs) => crate::shelf::settled(app, favs),
             Msg::PulledPaints(list) => app.acct_paints = list.into_iter().collect(),
             Msg::PaintHereOnly(id) => {
                 if app.hidden_paints.len() < crate::config::HIDDEN_PAINTS_MAX {
@@ -368,7 +373,7 @@ pub(crate) fn drain(app: &mut App) {
             }
             Msg::PulledRules(text) => crate::rulesync::pulled(app, text),
             Msg::PulledReasons(text) => crate::banreason::pulled(app, text),
-            Msg::PinFailed(e, added, why) => crate::shelf::failed(app, &e, added, &why),
+            Msg::PinFailed(op, why) => crate::shelf::failed(app, op, &why),
             Msg::Said(s) => app.status = Some(s),
             Msg::LoggedOut => app.hs = None,
         }
