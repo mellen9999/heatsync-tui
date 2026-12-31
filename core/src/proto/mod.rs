@@ -28,7 +28,8 @@ use moderation::{
 pub use moderation::{stale_removal, STALE_SECS};
 pub(crate) use notes::note_line;
 use notes::{
-    feed_edit, kick_kicks_line, kick_notices, kick_sub_line, notice_line, usernotice_line,
+    feed_edit, feed_updated, kick_kicks_line, kick_notices, kick_sub_line, notice_line,
+    usernotice_line,
 };
 pub use out::{
     ack_channels, authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume,
@@ -598,7 +599,8 @@ pub fn parse(raw: &str) -> Event {
                 })
                 .unwrap_or_default(),
         ),
-        "message-edited" | "message-updated" => feed_edit(&v),
+        "message-edited" => feed_edit(&v),
+        "message-updated" => feed_updated(&v),
         "chat:origin" => origin_event(&v),
         "chat:origin_broadcast" => announce_event(&v),
         "account:changed" => Event::Account,

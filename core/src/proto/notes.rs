@@ -35,6 +35,26 @@ pub(super) fn feed_edit(v: &Value) -> Event {
     Event::FeedEdit { id, text, emotes }
 }
 
+/// `message-updated`: the row as it stands now. its text is an edit (as above), and its `heat` is the number the
+/// row shows (the reply count has no place on a terminal row). either alone, or both in order; neither = nothing.
+pub(super) fn feed_updated(v: &Value) -> Event {
+    let m = v.get("data").filter(|d| d.is_object()).unwrap_or(v);
+    let heat = str_or_num(m, &["base36_id", "message_id", "id"])
+        .filter(|s| s.len() <= MAX_ID)
+        .zip(
+            m.get("heat")
+                .and_then(Value::as_f64)
+                .filter(|h| h.is_finite() && *h >= 0.0),
+        )
+        .map(|(id, heat)| Event::FeedHeat { id, heat });
+    match (feed_edit(v), heat) {
+        (Event::Ignore, None) => Event::Ignore,
+        (e, None) => e,
+        (Event::Ignore, Some(h)) => h,
+        (e, Some(h)) => Event::Batch(vec![e, h]),
+    }
+}
+
 /// platform system messages open with the actor's name ("RealCK3 subscribed
 /// at Tier 1…"). strip it so the colored username isn't printed twice; a
 /// headline that doesn't open with the actor is self-contained (raid counts,

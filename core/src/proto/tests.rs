@@ -692,6 +692,40 @@ fn a_streamers_emote_change_names_the_account_and_a_nameless_one_is_ignored() {
 }
 
 #[test]
+fn an_updated_row_carries_its_text_and_its_heat_in_order() {
+    let raw = r#"{"type":"message-updated","data":{"base36_id":"b","content":"x","heat":12.5}}"#;
+    match parse(raw) {
+        Event::Batch(es) => match es.as_slice() {
+            [Event::FeedEdit { id, text, .. }, Event::FeedHeat { id: h, heat }] => {
+                assert_eq!(
+                    (id.as_str(), text.as_str(), h.as_str(), *heat),
+                    ("b", "x", "b", 12.5)
+                );
+            }
+            e => panic!("{e:?}"),
+        },
+        e => panic!("{e:?}"),
+    }
+    // heat only
+    assert_eq!(
+        parse(r#"{"type":"message-updated","message_id":"b","heat":3}"#),
+        Event::FeedHeat {
+            id: "b".into(),
+            heat: 3.0
+        }
+    );
+    // text only: the edit it always was; a message-edited never reads heat
+    assert!(matches!(
+        parse(r#"{"type":"message-updated","base36_id":"b","content":"x"}"#),
+        Event::FeedEdit { .. }
+    ));
+    assert!(matches!(
+        parse(r#"{"type":"message-edited","message_id":"b","content":"x","heat":4}"#),
+        Event::FeedEdit { .. }
+    ));
+}
+
+#[test]
 fn a_room_emote_change_names_its_room_and_a_junk_one_is_ignored() {
     assert_eq!(
         parse(

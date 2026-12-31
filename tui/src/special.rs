@@ -1148,6 +1148,72 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn an_updated_row_moves_its_text_and_its_heat_and_nothing_else() {
+        let mut a = app();
+        let i = add(&mut a, TabKind::Feed);
+        for id in ["a1", "b2"] {
+            let raw = format!(
+                r#"{{"type":"new-message","base36_id":"{id}","content":"old","username":"u","is_op":true,"heat":1}}"#
+            );
+            event(&mut a, ev(&raw));
+        }
+        let evs = |raw: &str| match proto::parse(raw) {
+            Event::Batch(es) => es,
+            e => vec![e],
+        };
+        let push = |a: &mut App, raw: &str| {
+            for e in evs(raw) {
+                let ce = match e {
+                    Event::FeedHeat { id, heat } => ChatEvent::FeedHeat { id, heat },
+                    Event::FeedEdit { id, text, emotes } => {
+                        ChatEvent::FeedEdit { id, text, emotes }
+                    }
+                    e => panic!("{e:?}"),
+                };
+                event(a, ce);
+            }
+        };
+        let row = |a: &App, id: &str| {
+            let m = a.channels[i]
+                .messages
+                .iter()
+                .find(|m| m.id.as_deref() == Some(id))
+                .unwrap();
+            (m.text.clone(), m.heat)
+        };
+        // the whole row came: its text and its heat, on the one row it names
+        push(
+            &mut a,
+            r#"{"type":"message-updated","data":{"base36_id":"b2","content":"new","heat":42,"reply_count":9}}"#,
+        );
+        assert_eq!(
+            (row(&a, "a1"), row(&a, "b2")),
+            (("old".into(), 1.0), ("new".into(), 42.0))
+        );
+        // numbers alone (no text) still move the heat; a text alone leaves it
+        push(
+            &mut a,
+            r#"{"type":"message-updated","base36_id":"a1","heat":7}"#,
+        );
+        push(
+            &mut a,
+            r#"{"type":"message-updated","base36_id":"b2","content":"newer"}"#,
+        );
+        assert_eq!(
+            (row(&a, "a1"), row(&a, "b2")),
+            (("old".into(), 7.0), ("newer".into(), 42.0))
+        );
+        // junk heat and no id change nothing
+        for raw in [
+            r#"{"type":"message-updated","base36_id":"a1","heat":-5}"#,
+            r#"{"type":"message-updated","base36_id":"a1","heat":"hot"}"#,
+            r#"{"type":"message-updated","heat":9}"#,
+        ] {
+            assert_eq!(proto::parse(raw), Event::Ignore, "{raw}");
+        }
+    }
+
+    #[test]
     fn an_edit_push_rewrites_the_matching_feed_row_only() {
         let mut a = app();
         let i = add(&mut a, TabKind::Feed);
