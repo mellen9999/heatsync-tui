@@ -7,3 +7,7 @@ core/tests/*.vectors.sha256 -text
 *.txt text eol=lf
 # the logo sources are hashed byte for byte (emote/logo.rs): a windows checkout must not turn them into crlf
 tui/assets/logos/source/* -text
+# the winget manifests are diffed byte for byte against the ones winget accepted (core/tests/winget_manifests.rs), and the
+# script that renders them writes lf: a windows checkout must not turn the yaml or the script into crlf
+*.yaml text eol=lf
+*.sh text eol=lf

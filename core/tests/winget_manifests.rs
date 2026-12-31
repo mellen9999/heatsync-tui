@@ -39,7 +39,13 @@ fn rendered_manifests_match_the_ones_winget_accepted() {
             .unwrap_or_else(|e| panic!("fixture {f}: {e}"));
         let got = fs::read(out.join(f)).unwrap_or_else(|e| panic!("rendered {f}: {e}"));
         if want != got {
-            bad.push(f);
+            // which side has carriage returns: a windows checkout that turned the fixture into crlf shows here
+            let cr = |b: &[u8]| b.contains(&b'\r');
+            bad.push(format!(
+                "{f} (fixture has cr: {}, rendered has cr: {})",
+                cr(&want),
+                cr(&got)
+            ));
         }
     }
     let mut names: Vec<_> = fs::read_dir(&out)
