@@ -1,7 +1,8 @@
 //! an emoji typed in the message box, on the bare console, end to end on a pretend framebuffer: the real
 //! `ui`, the real seal, the painter's pixels. the box is text, and the console's font has no emoji, so
 //! the emoji is a picture laid on the box's own row, in the two cells its text takes. an overlay emote
-//! typed after it lays on it, as it does on an emote: one stack in the preview strip above.
+//! typed after it lays on it, as it does on an emote: one stack in the preview strip above. a lone emoji is as
+//! tall as an emote's block, as in a chat row (`emoji_size=1x` takes it back to the text's one row).
 
 use std::sync::Arc;
 
@@ -86,12 +87,21 @@ impl Console {
         self.app.fb.as_ref().unwrap()
     }
 
-    /// `emoji` has a picture of its own colour.
+    /// `emoji` has a picture of its own colour, as tall as the box draws it by default (the emotes' two rows).
     fn ready_emoji(&self, emoji: &str, ink: [u8; 3]) {
+        self.ready_emoji_rows(emoji, ink, emojikey::BODY_SCALE);
+    }
+
+    /// the same, `rows` tall.
+    fn ready_emoji_rows(&self, emoji: &str, ink: [u8; 3], rows: u16) {
         self.fb().test_ready_emoji(
             &self.fmt,
-            &emojikey::key(emoji, 1),
-            RgbaImage::from_pixel(17, 16, Rgba([ink[0], ink[1], ink[2], 255])),
+            &emojikey::key(emoji, rows),
+            RgbaImage::from_pixel(
+                u32::from(emojikey::width(rows)) * CW as u32 + 1,
+                u32::from(rows) * CH as u32,
+                Rgba([ink[0], ink[1], ink[2], 255]),
+            ),
         );
     }
 
@@ -143,12 +153,16 @@ fn an_emoji_picked_from_the_list_is_drawn_in_the_box_row_not_above_it() {
     c.ready_emoji("\u{1F306}", [255, 120, 0]);
     let shown = c.frame();
     let lit = c.lit_cells();
-    assert_eq!(lit.len(), 2, "one emoji, two cells: {lit:?}");
-    assert!(
-        lit.iter().all(|&(_, r)| r == BOX),
-        "the picture is on the box's row ({BOX}): {lit:?}"
+    assert_eq!(
+        lit.len(),
+        8,
+        "one emoji, four cells by the box's two rows: {lit:?}"
     );
-    assert_eq!(lit[1].0, lit[0].0 + 1, "its two cells touch: {lit:?}");
+    assert!(
+        lit.iter().all(|&(_, r)| r >= BOX - 1),
+        "the picture stands on the box's text row ({BOX}) and the one above: {lit:?}"
+    );
+    assert_eq!(lit[1].0, lit[0].0 + 1, "its cells touch: {lit:?}");
     // its cells are where the text put the emoji: after the prompt and `hi `
     let text = row(&shown, BOX);
     let before: String = text.chars().take(lit[0].0).collect();
@@ -158,10 +172,10 @@ fn an_emoji_picked_from_the_list_is_drawn_in_the_box_row_not_above_it() {
     );
     // and no strip above the box: the box already shows it
     assert_eq!(
-        row(&shown, BOX - 1).trim(),
+        row(&shown, BOX - 2).trim(),
         "",
         "{:?}",
-        row(&shown, BOX - 1)
+        row(&shown, BOX - 2)
     );
 }
 
@@ -171,13 +185,13 @@ fn an_emoji_still_loading_holds_its_cells_blank_and_one_with_no_picture_is_the_s
     let shown = c.frame();
     let text = row(&shown, BOX);
     assert!(
-        !text.contains('\u{1F306}') && !text.contains("::") && text.contains("a    b"),
+        !text.contains('\u{1F306}') && !text.contains("::") && text.contains("a      b"),
         "held blank: {text:?}"
     );
     assert!(c.lit_cells().is_empty());
     // the font has none for it: the dim `::` the console always showed
     let mut c = console("a \u{1F1EF}\u{1F1EF} b");
-    let key = emojikey::key("\u{1F1EF}\u{1F1EF}", 1);
+    let key = emojikey::key("\u{1F1EF}\u{1F1EF}", emojikey::BODY_SCALE);
     c.app.fb.as_mut().unwrap().test_settle(&key);
     let shown = c.frame();
     assert!(
@@ -350,4 +364,52 @@ fn the_system_fonts_emoji_under_an_overlay_reaches_the_console_as_one_picture() 
         "{lit:?}"
     );
     assert_eq!(lit.len(), 8, "{lit:?}");
+}
+
+/// the rows with a picture's pixels in them.
+fn lit_rows(c: &Console) -> Vec<usize> {
+    let mut rows: Vec<usize> = c.lit_cells().iter().map(|&(_, r)| r).collect();
+    rows.dedup();
+    rows
+}
+
+#[test]
+fn an_emoji_in_the_box_is_as_tall_as_an_emote_in_it_and_the_box_does_not_move_as_it_lands() {
+    // an emote of the draft: the block the box grows to hold it
+    let mut e = console("hsFire");
+    e.fb().test_ready(
+        &e.fmt,
+        "mock:hsFire",
+        3,
+        &RgbaImage::from_pixel(24, 32, Rgba([255, 0, 0, 255])),
+    );
+    e.frame();
+    let emote = lit_rows(&e);
+    assert_eq!(emote, [BOX - 1, BOX], "an emote fills the box's two rows");
+    // an emoji: the same rows, whether it is built yet or not (the box is as tall while it loads)
+    let mut c = console("\u{1F306}");
+    let loading = c.frame();
+    assert_eq!(c.lit_cells(), [], "held blank, nothing drawn yet");
+    assert!(
+        row(&loading, BOX - 1).trim().is_empty(),
+        "the block is already two rows: nothing in the upper one"
+    );
+    c.ready_emoji("\u{1F306}", [255, 120, 0]);
+    c.frame();
+    assert_eq!(lit_rows(&c), emote, "the emoji stands as tall as the emote");
+    assert_eq!(c.lit_cells().len(), 8);
+    // a draft with no emoji is the box's one row, as ever
+    let mut plain = console("hello");
+    plain.frame();
+    assert!(plain.lit_cells().is_empty());
+}
+
+#[test]
+fn emoji_size_one_x_keeps_the_boxs_emoji_on_the_text_row() {
+    let mut c = console("a \u{1F306}");
+    c.app.emoji_small = true;
+    c.ready_emoji_rows("\u{1F306}", [255, 120, 0], 1);
+    c.frame();
+    assert_eq!(lit_rows(&c), [BOX], "one row: the setting is the user's");
+    assert_eq!(c.lit_cells().len(), 2);
 }

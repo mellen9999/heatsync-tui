@@ -146,7 +146,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // box grows to hold it. one row (and zero cost) when the draft holds none: the box always sits on
     // the window's last rows, in every mode, with nothing empty under it.
     let pics = crate::boxpics::pictures(app, mode, &mut budget);
-    let box_h = if pics.is_empty() {
+    let box_h = if pics.is_empty() && !crate::boxemoji::tall(app, mode) {
         crate::composer::height(app, f.area().width, f.area().height)
     } else {
         EMOTE_H
@@ -1817,7 +1817,13 @@ pub(crate) fn draw_footer(
         let all: Vec<_> = chip_pics.iter().chain(pics).cloned().collect();
         let (spans, mut places, lit) = crate::boxpics::place(spans, &all, area.width);
         let spans = if let EmoteMode::Fb(fb) = mode {
-            let (spans, emoji) = crate::boxemoji::lay(spans, fb, palette::SEL, area.width);
+            let (spans, emoji) = crate::boxemoji::lay(
+                spans,
+                fb,
+                palette::SEL,
+                area.width,
+                crate::boxemoji::rows(app),
+            );
             places.extend(emoji);
             spans
         } else {
