@@ -252,54 +252,34 @@ fn merged(store: EmoteStore) -> App {
     a
 }
 
-/// the report "on tui when i push i to input my tabs go like above the screen and dont come back": `i` on a merged
-/// tab puts the chips' logos on the box's row, which was the screen's last row, and the terminal (tmux too) made
-/// the row under each by scrolling the whole screen up, the tab row with it. no picture may end on the last row.
+/// the reports "on tui when i push i to input my tabs go like above the screen and dont come back" and "when i push
+/// i to insert its moving up a line the input bar so theres a gap on bottom": a picture that ends on the screen's
+/// last row scrolls the whole screen on the terminals that write pictures at the cursor, and the box's row IS the
+/// last row. the chips' logos got a blank row under them to dodge it, which moved the bar up a line. now those
+/// terminals keep the chips' letters: no picture on the last row, no blank row, the bar where it always is.
 #[test]
-fn pressing_i_on_a_merged_tab_puts_no_logo_on_the_last_row() {
+fn pressing_i_on_a_merged_tab_keeps_the_bar_on_the_last_row_with_letter_chips() {
     for (name, store) in [
         ("sixel", EmoteStore::test_store(8, 16).test_flattening()),
         ("tmux", EmoteStore::test_store(8, 16).test_in_tmux()),
     ] {
         let mut a = merged(store);
-        let (_, none) = frame(&a);
+        let (normal, none) = frame(&a);
         assert!(none.is_empty(), "{name}: no chips before i: {none:?}");
+        assert!(!normal[usize::from(H - 1)].trim().is_empty(), "{name}");
         a.mode = InputMode::Insert;
         let (rows, pics) = frame(&a);
-        assert_eq!(
-            pics.len(),
-            2,
-            "{name}: twitch and kick are logos: {rows:#?}"
-        );
-        for (row, tall, _) in pics {
-            assert!(
-                row + tall < H,
-                "{name}: a logo ends on row {} of {H}, the screen scrolls: {rows:#?}",
-                row + tall
-            );
-        }
-        // the box keeps its row and one blank row stays under it, as for a picture in the draft
+        assert!(pics.is_empty(), "{name}: letters, no logo: {rows:#?}");
         assert!(
-            rows[usize::from(H - 2)].contains("[Y]"),
-            "{name}: {rows:#?}"
+            rows[usize::from(H - 1)].contains("[T] [K] [Y]"),
+            "{name}: the chips stand on the last row: {rows:#?}"
         );
-        assert!(
-            rows[usize::from(H - 1)].trim().is_empty(),
-            "{name}: {rows:#?}"
-        );
-        // esc inside the box (vi's normal mode, still the box: "NORMAL [T] [K] [Y]"): the chips stay logos, moved
-        // right by the tag and still off the last row
+        // esc inside the box (vi's normal mode, still the box: "NORMAL [T] [K] [Y]")
         a.line.key(KeyEvent::bare(KeyCode::Esc));
         let (rows, pics) = frame(&a);
-        assert_eq!(pics.len(), 2, "{name} normal: {rows:#?}");
-        for (row, tall, _) in pics {
-            assert!(
-                row + tall < H,
-                "{name} normal: a logo ends on the last row: {rows:#?}"
-            );
-        }
+        assert!(pics.is_empty(), "{name} normal: {rows:#?}");
         assert!(
-            rows[usize::from(H - 1)].trim().is_empty(),
+            rows[usize::from(H - 1)].contains("[T] [K] [Y]"),
             "{name} normal: {rows:#?}"
         );
         // and back: the bar is on the last row again
@@ -312,9 +292,21 @@ fn pressing_i_on_a_merged_tab_puts_no_logo_on_the_last_row() {
     }
 }
 
-/// a screen too short to keep a row under the box: the logos are not written at all, the chips stay readable
+/// where pictures are cells (kitty, halfblocks) the chips keep their logos and the bar keeps the last row
 #[test]
-fn a_screen_too_short_for_a_spare_row_writes_no_picture_on_its_last_row() {
+fn cell_drawn_chips_keep_the_last_row_too() {
+    let mut a = merged(EmoteStore::test_store(8, 16));
+    a.mode = InputMode::Insert;
+    let (rows, _) = frame(&a);
+    assert!(
+        !rows[usize::from(H - 1)].trim().is_empty(),
+        "the box is the last row: {rows:#?}"
+    );
+}
+
+/// a screen too short for anything: the chips stay letters and no picture is written
+#[test]
+fn a_short_screen_writes_no_picture_for_the_chips() {
     for store in [
         EmoteStore::test_store(8, 16).test_flattening(),
         EmoteStore::test_store(8, 16).test_in_tmux(),
@@ -323,12 +315,7 @@ fn a_screen_too_short_for_a_spare_row_writes_no_picture_on_its_last_row() {
         a.mode = InputMode::Insert;
         for h in 1..=4 {
             let (rows, pics) = frame_at(&a, W, h);
-            for (row, tall, _) in pics {
-                assert!(
-                    row + tall < h,
-                    "{h} rows: a picture ends on the last: {rows:#?}"
-                );
-            }
+            assert!(pics.is_empty(), "{h} rows: {rows:#?}");
         }
     }
 }
@@ -356,5 +343,95 @@ fn a_picture_queued_to_end_on_the_last_row_is_never_written() {
         };
         assert!(write(H - 2).is_empty(), "rows H-2..H end on the last row");
         assert!(!write(H - 3).is_empty(), "one row above it is written");
+    }
+}
+
+/// the bar is the window's last row in every mode and every key: before `i`, after `i`, after typing, after esc,
+/// after `i` again, on a plain tab and a merged one (chips), at several sizes, with the tab bar on each side and
+/// with the `:` emote list open, on every kind of terminal. no blank row under it, no picture ending on it.
+#[test]
+fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
+    use crate::config::TabPos;
+    type Make = fn() -> EmoteStore;
+    let kinds: [(&str, Make); 3] = [
+        ("sixel", || EmoteStore::test_store(8, 16).test_flattening()),
+        ("tmux", || EmoteStore::test_store(8, 16).test_in_tmux()),
+        ("cells", || EmoteStore::test_store(8, 16)),
+    ];
+    for (kind, make) in kinds {
+        for merged_tab in [false, true] {
+            for (pn, pos) in [
+                ("top", TabPos::Top),
+                ("bottom", TabPos::Bottom),
+                ("left", TabPos::Left),
+                ("right", TabPos::Right),
+            ] {
+                for strip in [false, true] {
+                    for (w, h) in [(40u16, 8u16), (80, 24), (120, 50)] {
+                        let mut store = ready(make());
+                        {
+                            use crate::emote::{logo, render::mark_key};
+                            for p in [
+                                heatsync_core::Platform::Twitch,
+                                heatsync_core::Platform::Kick,
+                            ] {
+                                store.test_ready_sixel(&mark_key(logo::url(p)), &[100]);
+                            }
+                        }
+                        let mut a = if merged_tab {
+                            merged(store)
+                        } else {
+                            let mut a = app("", store);
+                            a.mode = InputMode::Normal;
+                            a
+                        };
+                        a.tab_pos = pos;
+                        let at =
+                            format!("{kind} merged={merged_tab} tabs={pn} strip={strip} {w}x{h}");
+                        let last = usize::from(h - 1);
+                        let check = |a: &App, step: &str, typed: &str| {
+                            let (rows, pics) = frame_at(a, w, h);
+                            assert!(
+                                !rows[last].trim().is_empty(),
+                                "{at} {step}: the window ends in a blank row: {rows:#?}"
+                            );
+                            if !typed.is_empty() {
+                                assert!(
+                                    rows[last].contains(typed),
+                                    "{at} {step}: the draft is not on the last row: {rows:#?}"
+                                );
+                            }
+                            // cell tiers never move the cursor: no sixel is written for them
+                            for (row, tall, _) in pics.into_iter().filter(|_| kind != "cells") {
+                                assert!(
+                                    row + tall < h,
+                                    "{at} {step}: a picture ends on the last row: {rows:#?}"
+                                );
+                            }
+                        };
+                        let press = |a: &mut App, c: crossterm::event::KeyCode| {
+                            crate::input::handle_key(a, crossterm::event::KeyEvent::from(c));
+                        };
+                        let word = if strip { "/jo" } else { "hi" };
+                        check(&a, "before i", "");
+                        press(&mut a, crossterm::event::KeyCode::Char('i'));
+                        assert_eq!(a.mode, InputMode::Insert, "{at}");
+                        check(&a, "after i", "");
+                        for c in word.chars() {
+                            press(&mut a, crossterm::event::KeyCode::Char(c));
+                        }
+                        check(&a, "typed", word);
+                        assert_eq!(a.tab_pick.is_some(), strip, "{at}: the list");
+                        press(&mut a, crossterm::event::KeyCode::Esc);
+                        check(&a, "esc in the box", "");
+                        press(&mut a, crossterm::event::KeyCode::Esc);
+                        check(&a, "esc out", "");
+                        press(&mut a, crossterm::event::KeyCode::Char('i'));
+                        assert_eq!(a.mode, InputMode::Insert, "{at}");
+                        check(&a, "i again", "");
+                    }
+                }
+            }
+        }
     }
 }

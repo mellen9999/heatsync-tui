@@ -35,7 +35,8 @@ pub(crate) struct Row {
 pub(crate) const ROOM: usize = 8;
 
 /// twitch's and kick's chips are their logo where the terminal draws pictures (youtube's icon is drawn only where
-/// it links to a video, and a chip is no link: its letter stays). `Some((key, cells))` = this chip is a logo now.
+/// it links to a video, and a chip is no link: its letter stays), but never where pictures are written at the
+/// cursor (see the check inside). `Some((key, cells))` = this chip is a logo now.
 fn logo_of(app: &crate::app::App, p: heatsync_core::Platform) -> Option<(String, u16)> {
     use crate::emote::{logo, render::mark_key};
     if !app.badges.on() || p == heatsync_core::Platform::Youtube {
@@ -44,6 +45,13 @@ fn logo_of(app: &crate::app::App, p: heatsync_core::Platform) -> Option<(String,
     let crate::layout::EmoteMode::Term(store) = crate::draw::emote_mode(app) else {
         return None;
     };
+    // a picture that ends on the screen's last row scrolls the whole screen on the terminals that write pictures
+    // at the cursor (sixel, iterm2, tmux's own sixel), and the box's row IS the last row: keeping a blank row
+    // under the box to dodge it pushed the bar up a line the moment `i` was pressed. the bar never moves, so
+    // those terminals keep the letters; cell-drawn pictures (kitty, halfblocks) never move the cursor
+    if store.leaves_cursor_below() {
+        return None;
+    }
     let (cw, ch) = store.cell_px();
     // inside tmux's own sixel the pictures are counted: a frame this short of them keeps the letters
     if store.picture_cap().is_some_and(|c| c < ROOM) || !logo::fits(ch) {

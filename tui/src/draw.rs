@@ -153,10 +153,10 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     };
     // the one exception: a sixel picture in the box would end on the screen's last row, and the terminal
     // scrolls the whole screen to put its cursor under the picture, so one blank row is kept under the
-    // box while it holds a picture (never otherwise)
-    // the send chips' logos are the same: on a one row box their row IS the last row
+    // box while it holds a picture (never otherwise). the send chips are letters on those terminals
+    // (`sendchips::logo_of`), so pressing `i` never costs the bar its place
     let spare = u16::from(
-        (!pics.is_empty() || chip_logos(app, mode) > 0)
+        !pics.is_empty()
             && matches!(mode, EmoteMode::Term(s) if s.leaves_cursor_below())
             && f.area().height > box_h + 2,
     );
