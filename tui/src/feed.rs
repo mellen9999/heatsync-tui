@@ -604,6 +604,10 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
     if l.note.is_none() {
         seen.note(l.platform, &l.user, l.color.as_deref(), l.uid.as_deref());
     }
+    // your own line's echo draws the pictures its stand-in drew (sendmark::like_the_list)
+    if !l.emotes.is_empty() && l.note.is_none() && is_me(names, l.platform, &l.user) {
+        crate::sendmark::like_the_list(emotes[i].for_line(l.platform, &l.channel), &mut l.emotes);
+    }
     let refs = (!l.emotes.is_empty())
         .then(|| std::sync::Arc::new(heatsync_core::emote::ref_set(&l.emotes)));
     // a twitch chatter's own 7tv personal emotes, on their own line only

@@ -236,6 +236,8 @@ mod season_save_tests;
 mod seasonask;
 mod sendchips;
 mod sendfan;
+#[cfg(test)]
+mod sendflash_tests;
 mod sendmark;
 #[cfg(test)]
 mod sendmatrix_tests;

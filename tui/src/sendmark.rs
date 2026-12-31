@@ -173,6 +173,26 @@ pub(crate) fn settle(ch: &mut Channel, msg: Message) -> Option<Message> {
     None
 }
 
+/// the echo of a line of yours names a twitch emote by its id, always the 2.0 picture; the stand-in drew the same
+/// word from the room's list, which holds another size of it. A different address is a different picture to the
+/// loader: the stand-in's was drawn, the echo's was not fetched yet, and the emote went back to its word until
+/// it landed. An echo's ref that is the list's emote of that word, the same picture, takes the list's address.
+pub(crate) fn like_the_list(
+    list: &heatsync_core::emote::EmoteSet,
+    refs: &mut [heatsync_core::emote::Emote],
+) {
+    for e in refs {
+        if let Some(c) = list.get(&e.name) {
+            if c.url != e.url
+                && heatsync_core::emote::picture_of(&c.url)
+                    == heatsync_core::emote::picture_of(&e.url)
+            {
+                e.url.clone_from(&c.url);
+            }
+        }
+    }
+}
+
 /// the line a reply of yours answers stays on its row when the echo takes the stand-in's place: the stand-in drew
 /// it, and an echo that does not carry what was said (twitch names who, not always what) would take a line from the
 /// row as it lands.
