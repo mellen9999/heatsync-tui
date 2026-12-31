@@ -258,7 +258,7 @@ mod tests {
         marks: crate::layout::Marks {
             first: true,
             platform: true,
-            bar: true,
+            badge: true,
             dim: true,
         },
         leg: None,

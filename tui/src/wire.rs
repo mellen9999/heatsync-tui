@@ -13,7 +13,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.marks = crate::layout::Marks {
         first: cfg.first_glow,
         platform: cfg.platform_tags,
-        bar: cfg.heat_bars,
+        badge: cfg.heat_bars,
         dim: cfg.dim_timeouts,
     };
     app.share_emotes = cfg.share_emotes;
@@ -131,7 +131,7 @@ mod tests {
             crate::layout::Marks {
                 first: false,
                 platform: false,
-                bar: false,
+                badge: false,
                 dim: false,
             },
             "the marks reached the app"

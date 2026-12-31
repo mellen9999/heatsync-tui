@@ -1,6 +1,6 @@
 //! how hot a twitch chatter is on heatsync, asked for in batches and cached (`POST /api/users/heat`, the
-//! same route the extension reads; no login). the number draws as a small bar before the name
-//! (`heat_bars`, the site's `heatBars`): none under 5, thicker as it climbs, white then yellow then red.
+//! same route the extension reads; no login). the number draws as one emoji badge before the name
+//! (`heat_bars`, the site's `heatBars`): none under 10, then its highest level.
 //! like [`crate::paints`], drawing only ever reads the cache and never waits on the network.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -45,17 +45,18 @@ fn valid(login: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-/// the bar a score draws: its glyph and the colour it wears (white warming to yellow, red from 1000),
-/// or none under 5.
-pub(crate) fn bar(score: u64) -> Option<(char, ratatui::style::Color)> {
-    use ratatui::style::Color::{Red, White, Yellow};
+/// the badge a score wears: the emoji of its highest level and the plain mark the linux console shows
+/// instead (its font has no emoji): none under 10. the old heatsync heat set, read on the 7-day number
+/// (the site's `HEAT_THRESHOLDS`: spark 10, warm 100, hot 500, blowing up 2000). the console mark is one
+/// `*` a level, so how hot still reads without colour. escapes, not the glyphs: the console glyph test reads
+/// this file's source.
+pub(crate) fn badge(score: u64) -> Option<(&'static str, &'static str)> {
     Some(match score {
-        0..=4 => return None,
-        5..=19 => ('▎', White),
-        20..=49 => ('▍', White),
-        50..=99 => ('▍', Yellow),
-        100..=999 => ('▌', Yellow),
-        _ => ('▊', Red),
+        0..=9 => return None,
+        10..=99 => ("\u{26a1}", "*"),
+        100..=499 => ("\u{1f321}\u{fe0f}", "**"),
+        500..=1999 => ("\u{1f336}\u{fe0f}", "***"),
+        _ => ("\u{1f30b}", "****"),
     })
 }
 
@@ -177,20 +178,31 @@ fn scores(v: &Value) -> HashMap<String, u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ratatui::style::Color;
     use serde_json::json;
 
     #[test]
-    fn the_bar_thickens_and_warms_with_the_score_and_is_none_when_cold() {
-        assert_eq!(bar(0), None);
-        assert_eq!(bar(4), None);
-        assert_eq!(bar(5), Some(('▎', Color::White)));
-        assert_eq!(bar(19), Some(('▎', Color::White)));
-        assert_eq!(bar(20), Some(('▍', Color::White)));
-        assert_eq!(bar(50), Some(('▍', Color::Yellow)));
-        assert_eq!(bar(100), Some(('▌', Color::Yellow)));
-        assert_eq!(bar(999), Some(('▌', Color::Yellow)));
-        assert_eq!(bar(1000), Some(('▊', Color::Red)));
+    fn the_badge_is_the_highest_level_and_none_when_cold() {
+        for cold in [0, 9] {
+            assert_eq!(badge(cold), None, "{cold}");
+        }
+        for (score, want) in [
+            (10, "\u{26a1}"),
+            (99, "\u{26a1}"),
+            (100, "\u{1f321}\u{fe0f}"),
+            (499, "\u{1f321}\u{fe0f}"),
+            (500, "\u{1f336}\u{fe0f}"),
+            (1999, "\u{1f336}\u{fe0f}"),
+            (2000, "\u{1f30b}"),
+            (u64::MAX, "\u{1f30b}"),
+        ] {
+            assert_eq!(badge(score).map(|b| b.0), Some(want), "{score}");
+        }
+        // the console's mark is a star a level
+        let stars: Vec<usize> = [10, 100, 500, 2000]
+            .iter()
+            .map(|s| badge(*s).unwrap().1.len())
+            .collect();
+        assert_eq!(stars, [1, 2, 3, 4]);
     }
 
     #[test]

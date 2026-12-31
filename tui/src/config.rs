@@ -167,7 +167,7 @@ pub struct Config {
     /// a link's title (and a youtube link's still) under its line, asked of heatsync.org's resolver
     /// (`link_previews=off`; on by default like the desktop app and the extension, so only the off is written).
     pub link_previews: bool,
-    /// the heat bar before a twitch name (`heat_bars=off`; on by default).
+    /// the heat badge before a twitch name (`heat_bars=off`; on by default).
     pub heat_bars: bool,
     /// pictures that came through heatsync draw: senders' own and picked emotes, a room owner's uploads
     /// (`heatsync_emotes=off`, the site's `renderInventoryEmotes`; on by default, so only the off is written).

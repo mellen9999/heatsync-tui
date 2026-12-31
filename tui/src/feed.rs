@@ -598,7 +598,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         paints.want(u);
     }
     // a twitch chatter's heat, for the bar before their name
-    if marks.bar && l.note.is_none() && l.platform == Platform::Twitch {
+    if marks.badge && l.note.is_none() && l.platform == Platform::Twitch {
         heat.want(&l.user);
     }
     if l.note.is_none() {
@@ -1872,7 +1872,7 @@ mod tests {
             "asked by login, in lowercase"
         );
         let (mut a, tx) = live();
-        a.marks.bar = false;
+        a.marks.badge = false;
         frame(&mut a, &tx, &say("Bob"));
         assert!(
             a.heat.pending_for_test().is_empty(),

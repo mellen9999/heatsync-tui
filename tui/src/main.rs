@@ -1261,7 +1261,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         dim_timeouts: app.marks.dim,
         first_glow: app.marks.first,
         platform_tags: app.marks.platform,
-        heat_bars: app.marks.bar,
+        heat_bars: app.marks.badge,
         link_previews: app.previews.on,
         hidden_paints: app.hidden_paints.iter().cloned().collect(),
         mention_bell: app.alerts.bell,

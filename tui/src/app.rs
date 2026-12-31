@@ -144,7 +144,7 @@ pub(crate) struct App {
     /// which inline rows the chat tabs take: feed posts (`inline_op`, `inline_mop`, `inline_re`), the account's
     /// `inlineNotifs` map (persisted; on by default). a dm or whisper is always a row.
     pub(crate) inline: crate::inline::Inline,
-    /// the first-message tag, the platform bar and the heat bar (`first_glow`, `platform_tags`, `heat_bars`).
+    /// the first-message tag, the platform bar and the heat badge (`first_glow`, `platform_tags`, `heat_bars`).
     pub(crate) marks: crate::layout::Marks,
     /// a line sent with a login made here carries its emote ticket (`share_emotes`, persisted, on by
     /// default). off: no ticket is asked for and the line leaves exactly as typed.
@@ -282,7 +282,7 @@ pub(crate) struct App {
     /// the people whose name paint the account hides (`hiddenPaintUsers`, the site's and the extension's
     /// list), read with the account's settings; a paint in either list is hidden.
     pub(crate) acct_paints: std::collections::BTreeSet<String>,
-    /// how hot a twitch chatter is on heatsync (`heat_bars`): the bar before the name.
+    /// how hot a twitch chatter is on heatsync (`heat_bars`): the badge before the name.
     pub(crate) heat: crate::userheat::UserHeat,
     /// a link's title under its line (`link_previews`, off by default).
     pub(crate) previews: crate::preview::Previews,

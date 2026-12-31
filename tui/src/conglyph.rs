@@ -5,15 +5,13 @@
 //! ascii mark of the same width, so a line never moves, and each keeps its own colour. only `░ █ ■ │ · ↑ ↓ → »` are
 //! in every font and are left alone.
 //!
-//! the name marks: every name ends in a plain `:` on the console (layout draws no bar there). a heat bar is `=`, links are not underlined
+//! the name marks: every name ends in a plain `:` on the console (layout draws no bar there). a heat badge is a bold `*` a level (`userheat::badge`), links are not underlined
 //! (the underline eats the colour on the console, so a link is its blue alone).
 //!
 //! the text underneath is never touched: copy, search and sending read the message, not the screen.
 
 use ratatui::buffer::Buffer;
 
-/// what every level of a heat bar is on the console; its colour says how hot.
-pub(crate) const HEAT_BAR: char = '=';
 /// does a link keep its underline on the console? no: fbcon draws the underline in the foreground and eats it.
 pub(crate) const LINK_UNDERLINE: bool = false;
 
@@ -157,12 +155,10 @@ mod tests {
             ("sendmark", include_str!("./sendmark.rs")),
             ("fill", include_str!("./fill.rs")),
         ];
-        // heat bar levels are partial blocks: the console draws `HEAT_BAR` for every one
         let ok = |c: char| {
             c.is_ascii()
                 || SAFE.contains(c)
                 || plain(c).is_some()
-                || ('\u{2581}'..='\u{258f}').contains(&c)
                 // a dash and a quote are in every console font
                 || matches!(c, '—' | '–' | '’' | '“' | '”' | 'é')
         };

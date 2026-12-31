@@ -1170,7 +1170,7 @@ settings.d_event_yt_milestone	06a4ac5c	da77ebef
 settings.d_event_yt_superchat	bf86b15c	a1103490
 settings.d_event_yt_supersticker	00a3f5ed	79185c21
 settings.d_first_glow	805f0d9e	d92303bf
-settings.d_heat_bars	23ce2374	c6589b2d
+settings.d_heat_bars	7876657d	08b18050
 settings.d_heatsync_emotes	cf4166d2	9fc36600
 settings.d_hide_anon_posts	8e83854b	915bb8b0
 settings.d_hide_bots	505adc6e	92ea177d
@@ -1238,7 +1238,7 @@ settings.l_event_spike	ac9c3d18	8b7f7a0c
 settings.l_event_sub	f8f2508a	ecf2167a
 settings.l_event_yt	5906dcb9	1e59021b
 settings.l_first_glow	6b10e660	2c7fe366
-settings.l_heat_bars	7aa6464f	7954429c
+settings.l_heat_bars	799eeecd	126b2252
 settings.l_heatsync_emotes	cf4166d2	9fc36600
 settings.l_hide_anon_posts	8e83854b	915bb8b0
 settings.l_hide_bots	8c7ee4dd	93c1eb78

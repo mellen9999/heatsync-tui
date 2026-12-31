@@ -292,13 +292,13 @@ pub(crate) fn pings_me(m: &heatsync_core::Message, names: Names) -> bool {
             || heatsync_core::filter::notifies(m))
 }
 
-/// the marks a row wears on its own, each with a switch of its own on every heatsync app: the dim `first message` tag, the platform bar of a merged tab, the heat bar before a
+/// the marks a row wears on its own, each with a switch of its own on every heatsync app: the dim `first message` tag, the platform bar of a merged tab, the heat badge before a
 /// twitch name. all on by default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Marks {
     pub(crate) first: bool,
     pub(crate) platform: bool,
-    pub(crate) bar: bool,
+    pub(crate) badge: bool,
     /// a removed line goes grey and stays readable (`dim_timeouts`, the site's `dimTimeouts`); off, it is
     /// struck through as well.
     pub(crate) dim: bool,
@@ -309,7 +309,7 @@ impl Default for Marks {
         Marks {
             first: true,
             platform: true,
-            bar: true,
+            badge: true,
             dim: true,
         }
     }
@@ -340,7 +340,7 @@ pub(crate) struct Look<'a> {
     /// could not dress still has its video's still, from the one picture kept for it): the line's own mode
     /// when `None`.
     pub(crate) still_mode: Option<EmoteMode<'a>>,
-    /// the sender's heatsync heat, once asked for (0 = none held, or not a twitch row): it draws the heat bar.
+    /// the sender's heatsync heat, once asked for (0 = none held, or not a twitch row): it draws the heat badge.
     pub(crate) heat: u64,
     /// the sender's heatsync name paint / picked color, once resolved.
     pub(crate) user: Option<&'a UserLook>,
@@ -407,15 +407,18 @@ pub(crate) fn name_color(
     })
 }
 
-/// the heat bar's slot: its glyph and a space. a console font has no partial block, so every level
-/// draws one plain mark there (`conglyph`) and the colour says how hot.
-fn bar_slot(b: &mut Rows, glyph: char, ink: ratatui::style::Color, console: bool) {
-    let glyph = if console {
-        crate::conglyph::HEAT_BAR
+/// the heat badge's slot: its emoji (two cells wide, counted the way the terminal draws it) and a space.
+/// the linux console's font has no emoji, so there it is a star a level (`userheat::badge`), bold.
+fn badge_slot(b: &mut Rows, emoji: &'static str, console_mark: &'static str, console: bool) {
+    if console {
+        let w = console_mark.len() as u16;
+        b.prefix(
+            Span::styled(console_mark, Style::new().add_modifier(Modifier::BOLD)),
+            w,
+        );
     } else {
-        glyph
-    };
-    b.prefix(Span::styled(glyph.to_string(), Style::new().fg(ink)), 1);
+        b.prefix(Span::raw(emoji), cols(emoji));
+    }
     b.prefix(Span::raw(" "), 1);
 }
 
@@ -1478,15 +1481,15 @@ fn layout_rows(
     if let Some(months) = plus {
         crate::plusmark::lay(&mut b, months, look, mode);
     }
-    // the heat bar of someone warm, right against the badges, one run with them: the one gap is
+    // the heat badge of someone hot, right against the badges, one run with them: the one gap is
     // before the name
-    let bar = look
+    let heat = look
         .marks
-        .bar
-        .then(|| crate::userheat::bar(look.heat))
+        .badge
+        .then(|| crate::userheat::badge(look.heat))
         .flatten();
-    if let Some((glyph, ink)) = bar {
-        bar_slot(&mut b, glyph, ink, crate::zebra::console(mode));
+    if let Some((emoji, console_mark)) = heat {
+        badge_slot(&mut b, emoji, console_mark, crate::zebra::console(mode));
     } else if lead || plus.is_some() {
         b.prefix(Span::raw(" "), 1);
     }
@@ -3207,41 +3210,45 @@ mod wrap_tests {
     }
 
     #[test]
-    fn a_heat_bar_shows_when_warm_and_is_none_when_cold_or_off() {
+    fn a_heat_badge_shows_when_hot_and_is_none_when_cold_or_off() {
         let mut m = msg("hi");
         m.user = "bob".into();
-        let first = |heat: u64, marks: Marks| {
+        let first = |heat: u64, marks: Marks, mode: EmoteMode| {
             let look = Look {
                 marks,
                 heat,
                 ..Look::default()
             };
-            let rows = layout_message(&m, &EmoteSet::new(), EmoteMode::Text, 80, &look);
+            let rows = layout_message(&m, &EmoteSet::new(), mode, 80, &look);
             let line = &rows[0].line;
             let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
-            let ink = line
-                .spans
-                .iter()
-                .find(|s| {
-                    s.content
-                        .contains(['\u{258e}', '\u{258d}', '\u{258c}', '\u{258a}'])
-                })
-                .and_then(|s| s.style.fg);
-            (text, ink)
+            (text, line.width())
         };
         let on = Marks::default();
-        // warm: the bar, in the colour its heat earns
-        let (t, ink) = first(120, on);
-        assert!(t.starts_with("\u{258c} bob"), "{t}");
-        assert_eq!(ink, Some(ratatui::style::Color::Yellow));
-        assert_eq!(first(5000, on).1, Some(ratatui::style::Color::Red));
-        assert_eq!(first(7, on).1, Some(ratatui::style::Color::White));
-        // cold (under 5): no bar
-        let (t, ink) = first(3, on);
-        assert!(t.starts_with("bob") && ink.is_none(), "{t}");
+        let text = EmoteMode::Text;
+        let (cold, cold_w) = first(9, on, text);
+        assert!(cold.starts_with("bob"), "{cold}");
+        // one emoji for the highest level, then a space, then the name
+        for (heat, emoji) in [
+            (10, "\u{26a1}"),
+            (100, "\u{1f321}\u{fe0f}"),
+            (500, "\u{1f336}\u{fe0f}"),
+            (2000, "\u{1f30b}"),
+        ] {
+            let (t, w) = first(heat, on, text);
+            assert!(t.starts_with(&format!("{emoji} bob")), "{heat}: {t}");
+            // the row is as wide as the terminal counts the emoji, so the name never drifts
+            assert_eq!(w, cold_w + UnicodeWidthStr::width(emoji) + 1, "{heat}");
+        }
         // switched off: none, whatever the heat
-        let (t, _) = first(5000, Marks { bar: false, ..on });
-        assert!(t.starts_with("bob") && !t.contains('\u{258a}'), "{t}");
+        let (t, _) = first(5000, Marks { badge: false, ..on }, text);
+        assert!(t.starts_with("bob") && !t.contains('\u{1f30b}'), "{t}");
+        // no glyph the old bar used is drawn any more
+        let (t, _) = first(5000, on, text);
+        assert!(
+            !t.contains(['\u{258e}', '\u{258d}', '\u{258c}', '\u{258a}']),
+            "{t}"
+        );
     }
 
     #[test]
@@ -3973,7 +3980,7 @@ mod big_tests {
         marks: Marks {
             first: true,
             platform: true,
-            bar: true,
+            badge: true,
             dim: true,
         },
         leg: None,

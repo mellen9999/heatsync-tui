@@ -692,7 +692,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                     preview: preview.as_deref(),
                     still,
                     still_mode: still.then_some(mode),
-                    heat: if app.marks.bar && m.platform == heatsync_core::Platform::Twitch {
+                    heat: if app.marks.badge && m.platform == heatsync_core::Platform::Twitch {
                         app.heat.score(&m.user)
                     } else {
                         0

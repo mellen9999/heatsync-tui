@@ -363,7 +363,7 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
                 swap(&mut app.marks.platform, on);
             }
             "heat_bars" => {
-                swap(&mut app.marks.bar, on);
+                swap(&mut app.marks.badge, on);
             }
             "colon_list" => {
                 if let Some(o) = heatsync_core::complete::ColonOrder::parse(word_of(key, pick)) {
@@ -663,7 +663,7 @@ mod tests {
             &mut a,
             vec![("first_glow", 0), ("platform_tags", 0), ("heat_bars", 0)],
         );
-        assert!(!a.marks.first && !a.marks.platform && !a.marks.bar);
+        assert!(!a.marks.first && !a.marks.platform && !a.marks.badge);
         // back on the account's word: the file never held it, so nothing is written
         let mut c = cfg("");
         c.first_glow = true;
