@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=كيك لا يجد هذه القناة أو هذا ال�
 hsauth.err_link_first={what} على {platform} أولًا — افتح {url}
 hsauth.err_login_ended={prefix} انتهى تسجيل الدخول هذا (خروج من الموقع، أو انتهاء الصلاحية، أو حظر الحساب) — شغّل: heatsync-tui login
 hsauth.err_not_mod=أنت لست مشرفًا في هذه القناة
+hsauth.err_thread_locked=هذا الموضوع مقفل
 hsauth.err_not_web={s} ليس عنوان ويب (ابدأه بـ https://)
 hsauth.err_odd_answer=heatsync أرسل ردًا غريبًا — حاول مجددًا
 hsauth.err_odd_answer_login=heatsync أرسل ردًا غريبًا — حاول تسجيل الدخول مجددًا

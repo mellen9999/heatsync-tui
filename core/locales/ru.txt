@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick не находит этот канал или по
 hsauth.err_link_first=сначала {what} в {platform} — открой {url}
 hsauth.err_login_ended={prefix} этот вход завершён (выход на сайте, истёк или аккаунт заблокирован) — запусти: heatsync-tui login
 hsauth.err_not_mod=ты не модератор в этом канале
+hsauth.err_thread_locked=эта тема закрыта
 hsauth.err_not_web={s} — не веб-адрес (он должен начинаться с https://)
 hsauth.err_odd_answer=heatsync прислал странный ответ — попробуй ещё раз
 hsauth.err_odd_answer_login=heatsync прислал странный ответ — попробуй войти ещё раз

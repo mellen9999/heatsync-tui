@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick หาช่องหรือผู้ใช้น
 hsauth.err_link_first={what} บน {platform} ก่อน — เปิด {url}
 hsauth.err_login_ended={prefix} login นี้สิ้นสุดแล้ว (ออกจากระบบบนเว็บ หมดอายุ หรือบัญชีถูกบล็อก) — รัน: heatsync-tui login
 hsauth.err_not_mod=คุณไม่ใช่ moderator ในช่องนี้
+hsauth.err_thread_locked=เธรดนี้ถูกล็อก
 hsauth.err_not_web={s} ไม่ใช่ที่อยู่เว็บ (ต้องขึ้นต้นด้วย https://)
 hsauth.err_odd_answer=heatsync ตอบแปลก ๆ — ลองอีกครั้ง
 hsauth.err_odd_answer_login=heatsync ตอบแปลก ๆ — ลองเข้าสู่ระบบอีกครั้ง

@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=a kick nem találja azt a csatornát vagy felhasználót
 hsauth.err_link_first={what} itt: {platform} először — nyisd meg: {url}
 hsauth.err_login_ended={prefix} ez a bejelentkezés véget ért (kijelentkeztél az oldalon, lejárt, vagy a fiók le lett tiltva) — futtasd: heatsync-tui login
 hsauth.err_not_mod=nem vagy mod ezen a csatornán
+hsauth.err_thread_locked=ez a szál le van zárva
 hsauth.err_not_web=a(z) {s} nem webcím (https://-sel kezdődjön)
 hsauth.err_odd_answer=a heatsync furcsa választ adott — próbáld újra
 hsauth.err_odd_answer_login=a heatsync furcsa választ adott — próbálj újra bejelentkezni

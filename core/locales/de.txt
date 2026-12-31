@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick findet diesen kanal oder nutzer nicht
 hsauth.err_link_first={what} auf {platform} zuerst — öffne {url}
 hsauth.err_login_ended={prefix} dieser login wurde beendet (auf der seite ausgeloggt, abgelaufen oder das konto wurde gesperrt) — führ aus: heatsync-tui login
 hsauth.err_not_mod=du bist in diesem kanal kein moderator
+hsauth.err_thread_locked=dieser thread ist gesperrt
 hsauth.err_not_web={s} ist keine webadresse (sie muss mit https:// anfangen)
 hsauth.err_odd_answer=heatsync hat seltsam geantwortet — versuch's nochmal
 hsauth.err_odd_answer_login=heatsync hat seltsam geantwortet — versuch den login nochmal

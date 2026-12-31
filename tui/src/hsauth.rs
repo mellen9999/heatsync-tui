@@ -1445,6 +1445,10 @@ pub fn explain(status: u16, v: &Value, base: &str) -> String {
     if code == "not_mod" {
         return tr("hsauth.err_not_mod").into();
     }
+    // a reply into a thread an admin locked (server lib/thread-lock.ts): said in the person's language
+    if code == "thread_locked" {
+        return tr("hsauth.err_thread_locked").into();
+    }
     if consent_old(v) {
         // the server's own sentence says what to run; ours stands in when it sent none
         let words: String = heatsync_core::sanitize::clean(err)
@@ -2386,6 +2390,21 @@ mod tests {
         assert!(
             t.contains("/api/auth/login?scopes=mod") && !is_logged_out(&t),
             "{t}"
+        );
+    }
+
+    #[test]
+    fn a_reply_to_a_locked_thread_says_so_in_our_words() {
+        let locked = explain(
+            403,
+            &json!({"error":"thread is locked","error_code":"thread_locked","code":"thread_locked","locked":true}),
+            "https://h.test",
+        );
+        assert_eq!(locked, "this thread is locked");
+        // any other 403 keeps the server's own words
+        assert_eq!(
+            explain(403, &json!({"error":"nope"}), "https://h.test"),
+            "nope"
         );
     }
 

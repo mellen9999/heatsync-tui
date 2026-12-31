@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick nie znajduje tego kanału ani użytkownika
 hsauth.err_link_first=najpierw {what} na {platform} — otwórz {url}
 hsauth.err_login_ended={prefix} to logowanie się skończyło (wylogowanie na stronie, wygaśnięcie lub zablokowane konto) — uruchom: heatsync-tui login
 hsauth.err_not_mod=nie jesteś moderatorem na tym kanale
+hsauth.err_thread_locked=ten wątek jest zablokowany
 hsauth.err_not_web={s} nie jest adresem www (zacznij od https://)
 hsauth.err_odd_answer=heatsync wysłał dziwną odpowiedź — spróbuj ponownie
 hsauth.err_odd_answer_login=heatsync wysłał dziwną odpowiedź — spróbuj zalogować się ponownie

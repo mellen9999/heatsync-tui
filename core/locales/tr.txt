@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=kick o kanalı veya kullanıcıyı bulamıyor
 hsauth.err_link_first=önce {platform} üzerinde {what} — {url} adresini aç
 hsauth.err_login_ended={prefix} bu giriş sonlandırıldı (sitede çıkış yapıldı, süresi doldu ya da hesap engellendi) — şunu çalıştır: heatsync-tui login
 hsauth.err_not_mod=bu kanalda moderatör değilsin
+hsauth.err_thread_locked=bu konu kilitli
 hsauth.err_not_web={s} bir web adresi değil (https:// ile başlamalı)
 hsauth.err_odd_answer=heatsync garip bir yanıt gönderdi — tekrar dene
 hsauth.err_odd_answer_login=heatsync garip bir yanıt gönderdi — tekrar giriş yapmayı dene

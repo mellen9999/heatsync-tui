@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=το kick δεν βρίσκει αυτό το κανάλ
 hsauth.err_link_first={what} στο {platform} πρώτα — άνοιξε {url}
 hsauth.err_login_ended={prefix} αυτή η σύνδεση τερματίστηκε (αποσύνδεση στον ιστότοπο, λήξη ή αποκλεισμός λογαριασμού) — τρέξε: heatsync-tui login
 hsauth.err_not_mod=δεν είσαι mod σε αυτό το κανάλι
+hsauth.err_thread_locked=αυτό το νήμα είναι κλειδωμένο
 hsauth.err_not_web=το {s} δεν είναι διεύθυνση ιστού (ξεκίνα με https://)
 hsauth.err_odd_answer=το heatsync έστειλε περίεργη απάντηση — δοκίμασε ξανά
 hsauth.err_odd_answer_login=το heatsync έστειλε περίεργη απάντηση — δοκίμασε να συνδεθείς ξανά

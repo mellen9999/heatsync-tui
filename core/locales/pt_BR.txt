@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=a kick não encontra esse canal ou usuário
 hsauth.err_link_first={what} na {platform} primeiro — abra {url}
 hsauth.err_login_ended={prefix} este login foi encerrado (deslogado no site, expirado ou conta bloqueada) — rode: heatsync-tui login
 hsauth.err_not_mod=você não é moderador neste canal
+hsauth.err_thread_locked=este tópico está trancado
 hsauth.err_not_web={s} não é um endereço web (comece com https://)
 hsauth.err_odd_answer=o heatsync mandou uma resposta estranha — tente de novo
 hsauth.err_odd_answer_login=o heatsync mandou uma resposta estranha — tente entrar de novo

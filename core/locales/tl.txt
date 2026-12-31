@@ -176,6 +176,7 @@ hsauth.err_kick_unknown=hindi mahanap ng kick ang channel o user na iyon
 hsauth.err_link_first={what} sa {platform} muna — buksan ang {url}
 hsauth.err_login_ended={prefix} natapos na ang login na ito (nag-logout sa site, nag-expire, o na-block ang account) — patakbuhin: heatsync-tui login
 hsauth.err_not_mod=hindi ka moderator sa channel na ito
+hsauth.err_thread_locked=naka-lock ang thread na ito
 hsauth.err_not_web=hindi web address ang {s} (simulan sa https://)
 hsauth.err_odd_answer=kakaiba ang sagot ng heatsync — subukan ulit
 hsauth.err_odd_answer_login=kakaiba ang sagot ng heatsync — subukang mag-login ulit
