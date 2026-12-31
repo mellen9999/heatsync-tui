@@ -2303,6 +2303,69 @@ mod big_draw_tests {
     }
 
     #[test]
+    fn a_find_of_the_search_in_the_colon_list_draws_its_own_picture_though_the_room_has_none_of_it()
+    {
+        let find = |n: &str| Emote {
+            name: n.into(),
+            url: format!("u/{n}"),
+            provider: "7tv".into(),
+            id: n.into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+            season: None,
+            pop: 0,
+            real: None,
+        };
+        // the room holds neither: only the pick's own pictures can draw them
+        let set = EmoteSet::from_list([]);
+        let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
+        store.test_ready_sixel(&crate::emote::render::badge_key("u/Desert"), &[60]);
+        store.begin_frame();
+        let mode = EmoteMode::Term(&store);
+        let p = crate::tablist::Pick::open_colon_finds(
+            ":des",
+            0,
+            (0, 4),
+            vec![find("Desert"), find("DesertBus")],
+        )
+        .unwrap();
+        let mut t = Terminal::new(TestBackend::new(30, 4)).unwrap();
+        t.draw(|f| {
+            draw_pick(
+                f,
+                Rect::new(0, 0, 30, 2),
+                &p,
+                &set,
+                mode,
+                &mut budget(mode),
+                &Said {
+                    mark: &|_| None,
+                    source: &|_| None,
+                },
+            )
+        })
+        .unwrap();
+        let buf = t.backend().buffer();
+        let row = |y: u16| (0..30).map(|x| buf[(x, y)].symbol()).collect::<String>();
+        let w = mode.badge_cells().unwrap();
+        assert!(
+            row(0).trim_end().ends_with("Desert") && row(1).trim_end().ends_with("DesertBus"),
+            "{:?}",
+            (row(0), row(1))
+        );
+        assert!(
+            (1..=w).all(|x| buf[(x, 0)].symbol() == "\u{a0}"),
+            "the ready picture of a find holds its cells"
+        );
+        assert!(
+            (1..=w).all(|x| buf[(x, 1)].symbol() == " "),
+            "the one not ready yet is a blank slot"
+        );
+    }
+
+    #[test]
     fn a_badge_picture_is_one_row_on_the_text_row_of_a_tall_line() {
         use crate::badgepics::{BadgePics, BadgeView, Map};
         let url = "https://static-cdn.jtvnw.net/badges/v1/mod/2";

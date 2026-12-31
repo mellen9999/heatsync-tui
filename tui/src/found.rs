@@ -11,6 +11,11 @@
 //! cut from a shorter word's whole answer instead of asked. the first finds of an answer have their pictures
 //! loading before tab (`tabwarm`).
 //!
+//! the `:word` list asks the same search the way the desktop app's does: three letters on, never in the
+//! emoji-only list, a rest of 100ms (not the quarter second of a bare word), what is held already joins the
+//! list at the key and an answer joins its END when it lands, so the row under the pick never moves. a word
+//! that nothing here holds opens its list when the answer lands; a list closed with esc stays closed.
+//!
 //! a find stepped onto is the draft's pick for its name (`app.picks`): the line that leaves with it carries
 //! it (`input::send`), and a step only passed gives the name back as it found it.
 
@@ -20,7 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use heatsync_core::catalog;
-use heatsync_core::complete::word_at;
+use heatsync_core::complete::{colon_word, word_at, ColonOrder};
 use heatsync_core::edit;
 use heatsync_core::emote::Emote;
 
@@ -32,6 +37,11 @@ const KEEP: usize = 32;
 const ASKING: usize = 4;
 /// the rest in typing before the word under the caret is asked.
 const REST: Duration = Duration::from_millis(250);
+/// the `:` list's own rest (the desktop app's, and the site's list's): shorter, so its finds join while the
+/// list is still being looked at.
+const REST_COLON: Duration = Duration::from_millis(100);
+/// the fewest letters of a `:word` that are asked while typing (two stay off the network, as on the site).
+const COLON_MIN: usize = 3;
 /// an ask never answered is forgotten after this, and its word can be asked again.
 const LOST: Duration = Duration::from_secs(20);
 
@@ -117,6 +127,8 @@ pub(crate) struct Ask {
     pub typed: String,
     /// `None`: this word is not searched for.
     q: Option<String>,
+    /// the word is the `:` list's, not a tab's.
+    colon: bool,
     hits: Arc<[Emote]>,
     /// asked and not answered yet.
     pending: bool,
@@ -271,6 +283,18 @@ impl Found {
         self.warmed.retain(|w| Some(w.as_str()) == keep);
     }
 
+    /// has the search's thread been started (nothing is asked, and nothing spawned, from a key).
+    #[cfg(test)]
+    pub(crate) fn linked(&self) -> bool {
+        self.link.is_some()
+    }
+
+    /// is an answer held for `q` (its own, or cut from a shorter whole one).
+    #[cfg(test)]
+    pub(crate) fn holds(&self, q: &str) -> bool {
+        self.kept(q).is_some()
+    }
+
     /// the words asked since the last look (a test's side of the wire).
     #[cfg(test)]
     pub(crate) fn asked_words(&self) -> Vec<String> {
@@ -364,15 +388,32 @@ fn warm_word(app: &App) -> Option<String> {
         || app.mode != InputMode::Insert
         || app.line.mode() != edit::Mode::Insert
         || app.completion.is_some()
-        || app.tab_pick.is_some()
+        || app.tab_pick.as_ref().is_some_and(|p| !p.is_colon())
     {
         return None;
     }
-    let (_, word) = word_at(&app.line.text(), app.line.cursor())?;
+    let text = app.line.text();
+    // the `:` list's word, the colon left out: three letters on, and never for the emoji-only list
+    if let Some((_, typed)) = colon_word(&text, app.line.cursor()) {
+        let few = typed.chars().count() < COLON_MIN;
+        return (!few && app.colon_order != ColonOrder::EmojiOnly)
+            .then(|| catalog::query(&typed))
+            .flatten();
+    }
+    let (_, word) = word_at(&text, app.line.cursor())?;
     if word.starts_with('@') {
         return None;
     }
     catalog::query(searched(&word))
+}
+
+/// how long typing rests before the word under the caret is asked: the `:` list's rest, or a tab word's.
+fn rest(app: &App) -> Duration {
+    if colon_word(&app.line.text(), app.line.cursor()).is_some() {
+        REST_COLON
+    } else {
+        REST
+    }
 }
 
 /// a key went into the box: the rest in typing starts over, and a word a rest asked that the caret has
@@ -383,7 +424,7 @@ pub(crate) fn note_key(app: &mut App, now: Instant) {
     }
     let here = warm_word(app);
     app.found.drop_stale(here.as_deref());
-    app.found.warm_due = here.map(|_| now + REST);
+    app.found.warm_due = here.map(|_| now + rest(app));
 }
 
 /// every pass of the loop: when the rest is over, the word under the caret is asked (unless it is known, or out).
@@ -442,8 +483,32 @@ pub(crate) fn begin(app: &mut App) -> Option<Ask> {
         len,
         typed,
         q,
+        colon: false,
         hits: kept.unwrap_or_else(|| Vec::new().into()),
         pending,
+    })
+}
+
+/// what the search holds for the `:word` the caret ends, for the `:` list (never asked here: a rest asks, and the
+/// answer joins when it lands). `None` = the caret is not on such a word. the word is asked as typed, a `0` and
+/// all: the list matches names that hold it, it is not tab's overlay of the name before the 0.
+pub(crate) fn peek(app: &mut App) -> Option<Ask> {
+    let (start, typed) = colon_word(&app.line.text(), app.line.cursor())?;
+    let len = typed.chars().count() + 1;
+    let q =
+        catalog::query(&typed).filter(|_| app.colon_order != ColonOrder::EmojiOnly && may_ask(app));
+    let hits = q
+        .as_deref()
+        .and_then(|q| app.found.kept(q))
+        .unwrap_or_else(|| Vec::new().into());
+    Some(Ask {
+        start,
+        len,
+        typed,
+        q,
+        colon: true,
+        hits,
+        pending: false,
     })
 }
 
@@ -481,20 +546,29 @@ fn pick_base(app: &mut App, ask: &Ask) {
 /// the names `ask` adds to a walk or list that already offers `have`: a name offered there (a chatter
 /// of that name) stays what it was.
 pub(crate) fn names(app: &mut App, ask: &Ask, have: &[String]) -> Vec<String> {
-    pick_base(app, ask);
+    finds_for(app, ask, have)
+        .into_iter()
+        .map(|e| e.name)
+        .collect()
+}
+
+/// the finds `ask` adds to a walk or list that already offers `have`, and the walk they are the picks of.
+pub(crate) fn finds_for(app: &mut App, ask: &Ask, have: &[String]) -> Vec<Emote> {
+    if !ask.colon {
+        pick_base(app, ask);
+    }
     let offered: Vec<Emote> = adds(app, &ask.typed, &ask.hits)
         .into_iter()
         .filter(|e| !have.contains(&e.name))
         .collect();
-    let names = offered.iter().map(|e| e.name.clone()).collect();
     app.found.passed = None;
     app.found.wait = None;
     app.found.walk = ask.q.clone().map(|q| Walk {
         q,
         typed: ask.typed.clone(),
-        offered,
+        offered: offered.clone(),
     });
-    names
+    offered
 }
 
 /// the tab press opened nothing (no emote here, no find yet): when its answer lands and the line is
@@ -584,7 +658,8 @@ pub(crate) fn pump(app: &mut App) -> bool {
             || app
                 .tab_pick
                 .as_ref()
-                .is_some_and(|p| !p.emote_names().is_empty());
+                .is_some_and(|p| !p.emote_names().is_empty())
+            || (waited.is_none() && colon_opens(app, &q));
         if open && app.found.walk.as_ref().is_some_and(|w| w.q == q) {
             join(app);
             changed = true;
@@ -650,7 +725,22 @@ pub(crate) fn ahead(app: &App) -> Option<(heatsync_core::emote::EmoteSet, String
     Some((heatsync_core::emote::EmoteSet::from_list(finds), text))
 }
 
-/// the answer for the open walk's word landed: its finds go on the end of the walk or the list.
+/// the caret is on a `:word` that no list is open on and no tab is waiting on, whose finds `q` is: its answer
+/// opens the list.
+fn colon_opens(app: &App, q: &str) -> bool {
+    app.tab_pick.is_none()
+        && app.completion.is_none()
+        && app.found.wait.is_none()
+        && app.mode == InputMode::Insert
+        && app.line.mode() == edit::Mode::Insert
+        && app.found.walk.as_ref().is_some_and(|w| {
+            w.q == q
+                && colon_word(&app.line.text(), app.line.cursor()).is_some_and(|c| c.1 == w.typed)
+        })
+}
+
+/// the answer for the open walk's word landed: its finds go on the end of the walk or the list. the `:` list
+/// wears the finds' own pictures; with no list open on the `:word`, its answer opens one.
 fn join(app: &mut App) {
     let Some((q, typed)) = app
         .found
@@ -663,20 +753,35 @@ fn join(app: &mut App) {
     let Some(hits) = app.found.kept(&q) else {
         return;
     };
+    let opens = colon_opens(app, &q);
     let have: Vec<String> = match (&app.completion, &app.tab_pick) {
         (Some(c), _) => c.items().to_vec(),
         (None, Some(p)) => p.emote_names().to_vec(),
+        (None, None) if opens => Vec::new(),
         (None, None) => return,
     };
     let new: Vec<Emote> = adds(app, &typed, &hits)
         .into_iter()
         .filter(|e| !have.contains(&e.name))
         .collect();
-    let names = new.iter().map(|e| e.name.clone());
+    let names: Vec<String> = new.iter().map(|e| e.name.clone()).collect();
+    let text = app.line.text();
+    let span = colon_word(&text, app.line.cursor()).map(|(at, w)| (at, w.chars().count() + 1));
     match (&mut app.completion, &mut app.tab_pick) {
         (Some(c), _) => c.append(names),
+        (None, Some(p)) if p.is_colon() => p.append_finds(new.clone()),
         (None, Some(p)) => p.append(names),
-        (None, None) => {}
+        (None, None) => {
+            app.tab_pick = span.and_then(|span| {
+                crate::tablist::Pick::open_colon_finds(&text, app.focus, span, new.clone())
+            });
+        }
+    }
+    if app.tab_pick.as_ref().is_some_and(|p| p.is_colon()) {
+        if let Some(p) = app.tab_pick.take() {
+            crate::input::request_list_pics(app, &p);
+            app.tab_pick = Some(p);
+        }
     }
     if let Some(w) = &mut app.found.walk {
         w.offered.extend(new);

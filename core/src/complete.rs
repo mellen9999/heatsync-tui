@@ -294,6 +294,18 @@ impl Completion {
         })
     }
 
+    /// a find of heatsync's emote search joins the end with its own picture, as that name's row: what was listed
+    /// never moves. false = a row of that name is there already (the room's own picture of it stays).
+    pub fn append_find(&mut self, e: crate::emote::Emote) -> bool {
+        if e.name.is_empty() || self.items.contains(&e.name) {
+            return false;
+        }
+        self.alts.resize(self.items.len(), None);
+        self.items.push(e.name.clone());
+        self.alts.push(Some(e));
+        true
+    }
+
     /// the shortcodes of the emoji among the items.
     pub fn with_glyphs(mut self, glyphs: Vec<(String, String)>) -> Completion {
         self.glyphs = glyphs;
@@ -616,5 +628,16 @@ mod tests {
         let mut rev = names;
         rev.reverse();
         assert_eq!(walk(&room(&names), "cat"), walk(&room(&rev), "cat"));
+    }
+
+    #[test]
+    fn a_find_joins_the_end_with_its_own_picture_and_a_name_already_listed_keeps_its_row() {
+        let mut c = Completion::over(0, 4, vec!["PogU".into()]).unwrap();
+        assert!(c.append_find(em("PogChamp", "7tv")));
+        assert!(!c.append_find(em("PogU", "7tv")), "a name already listed");
+        assert!(!c.append_find(em("PogChamp", "ffz")), "a name twice");
+        assert_eq!(c.items(), ["PogU", "PogChamp"]);
+        assert!(c.alt_at(0).is_none(), "what was listed draws as it did");
+        assert_eq!(c.alt_at(1).map(|e| e.provider.as_str()), Some("7tv"));
     }
 }

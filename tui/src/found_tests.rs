@@ -805,3 +805,223 @@ fn a_season_pick_carries_the_plain_find_it_stood_beside() {
     assert_eq!(a.picks.get("oh").map(|p| p.url.clone()), Some(find.url));
     assert!(a.picks.plain("oh").is_none());
 }
+
+// ---- the `:` list asks the same search, as the desktop app's does ----
+
+/// the rest of a `:word` is over: a tick a moment after the last key (the list's rest is 100ms).
+fn colon_rest(a: &mut App) {
+    crate::found::warm_tick(a, Instant::now() + Duration::from_millis(150));
+}
+
+/// a live room with PogU and PogO, the box on a `:pog` list.
+fn pog_list() -> (App, Receiver<crate::twitch::Ask>) {
+    let (mut a, trx) = app();
+    a.emotes[0] = EmoteSet::from_list([em("PogU"), em("PogO")]).into();
+    keys(&mut a, ":pog");
+    (a, trx)
+}
+
+#[test]
+fn the_colon_list_draws_what_is_here_at_once_and_asks_nothing_on_the_key() {
+    let (a, _trx) = pog_list();
+    let here = rows(&a);
+    assert!(
+        here.contains(&"PogU".to_string()) && here.contains(&"PogO".to_string()),
+        "the room's own rows, on the key: {here:?}"
+    );
+    assert!(
+        !a.found.linked(),
+        "no thread, no queue: nothing waited on or sent from the key"
+    );
+}
+
+#[test]
+fn the_colon_list_asks_after_its_own_rest_of_100ms_and_a_bare_word_after_a_quarter_second() {
+    let (mut a, _trx) = pog_list();
+    crate::found::warm_tick(&mut a, Instant::now() + Duration::from_millis(50));
+    assert!(
+        a.found.asked_words().is_empty(),
+        "not before the rest is over"
+    );
+    crate::found::warm_tick(&mut a, Instant::now() + Duration::from_millis(150));
+    assert_eq!(a.found.asked_words(), ["pog"], "the word, once, no colon");
+    // a bare word still waits its quarter second
+    let (mut b, _t) = app();
+    keys(&mut b, "pog");
+    crate::found::warm_tick(&mut b, Instant::now() + Duration::from_millis(150));
+    assert!(b.found.asked_words().is_empty());
+    crate::found::warm_tick(&mut b, Instant::now() + Duration::from_millis(400));
+    assert_eq!(b.found.asked_words(), ["pog"]);
+}
+
+#[test]
+fn every_key_starts_the_colon_rest_over() {
+    let (mut a, _trx) = app();
+    keys(&mut a, ":po");
+    keys(&mut a, "g");
+    crate::found::warm_tick(&mut a, Instant::now() + Duration::from_millis(40));
+    assert!(a.found.asked_words().is_empty());
+}
+
+#[test]
+fn two_letters_and_the_emoji_only_list_stay_off_the_network() {
+    let (mut a, _trx) = app();
+    keys(&mut a, ":po");
+    colon_rest(&mut a);
+    assert!(a.found.asked_words().is_empty(), "two letters");
+    let (mut b, _t) = pog_list();
+    b.colon_order = heatsync_core::complete::ColonOrder::EmojiOnly;
+    keys(&mut b, "x");
+    colon_rest(&mut b);
+    assert!(b.found.asked_words().is_empty(), "emoji only");
+    let (mut c, _t) = pog_list();
+    c.found.typing = false;
+    keys(&mut c, "g");
+    colon_rest(&mut c);
+    assert!(c.found.asked_words().is_empty(), "search_while_typing off");
+    let (mut d, _t) = pog_list();
+    d.found.on = false;
+    keys(&mut d, "g");
+    colon_rest(&mut d);
+    assert!(d.found.asked_words().is_empty(), "emote_search off");
+}
+
+#[test]
+fn the_answer_joins_the_end_of_the_colon_list_and_the_pick_stays_where_it_is() {
+    let (mut a, _trx) = pog_list();
+    let before = rows(&a);
+    press(&mut a, KeyCode::Down);
+    colon_rest(&mut a);
+    assert_eq!(a.found.asked_words(), ["pog"]);
+    answer(
+        &mut a,
+        "pog",
+        Some(finds(
+            "pog",
+            &[("PogChamp", 900), ("PogW", 40), ("PogU", 5)],
+        )),
+    );
+    let got = rows(&a);
+    assert_eq!(
+        got[..before.len()],
+        before,
+        "every row that was there stayed"
+    );
+    assert_eq!(
+        got[before.len()..],
+        ["PogChamp", "PogW"],
+        "the finds after them, the room's own PogU not twice"
+    );
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(
+        a.line.text(),
+        format!("{} ", before[1]),
+        "the highlighted row did not move under the key"
+    );
+}
+
+#[test]
+fn a_colon_word_nothing_here_holds_opens_its_list_when_the_answer_lands_and_enter_picks_the_find() {
+    let (mut a, _trx) = app();
+    keys(&mut a, ":4shrug");
+    assert!(a.tab_pick.is_none(), "nothing here, nothing yet");
+    colon_rest(&mut a);
+    assert_eq!(a.found.asked_words(), ["4shrug"]);
+    answer(&mut a, "4shrug", Some(finds("4shrug", &SHRUGS)));
+    assert_eq!(rows(&a), ["4Shrug", "4Shruging", "s4Shrug"]);
+    assert_eq!(a.line.text(), ":4shrug", "a list puts nothing in the box");
+    assert!(a.tab_pick.as_ref().is_some_and(|p| p.is_colon()));
+    press(&mut a, KeyCode::Down);
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(
+        a.line.text(),
+        "4Shruging ",
+        "the pick replaces the colon too"
+    );
+    assert!(
+        a.picks.get("4Shruging").is_some(),
+        "a find picked is the line's pick"
+    );
+}
+
+#[test]
+fn a_find_row_wears_its_own_picture() {
+    let (mut a, _trx) = app();
+    keys(&mut a, ":4shrug");
+    colon_rest(&mut a);
+    answer(&mut a, "4shrug", Some(finds("4shrug", &SHRUGS)));
+    let p = a.tab_pick.as_ref().expect("the list");
+    for i in 0..3 {
+        assert!(p.alt_at(i).is_some(), "row {i} has its picture to draw");
+    }
+    // joined onto a list that was open: the same
+    let (mut b, _t) = pog_list();
+    colon_rest(&mut b);
+    answer(&mut b, "pog", Some(finds("pog", &[("PogChamp", 9)])));
+    let p = b.tab_pick.as_ref().expect("the list");
+    let at = p
+        .emote_names()
+        .iter()
+        .position(|n| n == "PogChamp")
+        .expect("the find is a row");
+    assert!(p.alt_at(at).is_some_and(|e| e.name == "PogChamp"));
+    assert!(
+        p.alt_at(0).is_none(),
+        "the room's own rows draw as they did"
+    );
+}
+
+#[test]
+fn what_is_held_joins_at_the_key_and_a_longer_word_is_cut_from_a_whole_answer_with_no_ask() {
+    let (mut a, _trx) = app();
+    keys(&mut a, ":4shr");
+    colon_rest(&mut a);
+    assert_eq!(a.found.asked_words(), ["4shr"]);
+    a.found
+        .answer_whole("4shr", Some(finds("4shr", &SHRUGS)), true);
+    crate::found::pump(&mut a);
+    assert_eq!(rows(&a).len(), 3);
+    keys(&mut a, "u");
+    assert_eq!(
+        rows(&a),
+        ["4Shrug", "4Shruging", "s4Shrug"],
+        "the longer word's list has the finds at the key"
+    );
+    colon_rest(&mut a);
+    assert!(a.found.asked_words().is_empty(), "and nothing is asked");
+}
+
+#[test]
+fn an_answer_for_a_word_the_caret_left_changes_nothing_and_a_closed_list_stays_closed() {
+    let (mut a, _trx) = app();
+    keys(&mut a, ":4shrug");
+    colon_rest(&mut a);
+    keys(&mut a, " hello");
+    answer(&mut a, "4shrug", Some(finds("4shrug", &SHRUGS)));
+    assert!(a.tab_pick.is_none(), "the caret is on another word");
+    // esc shuts the list; the answer does not open it again
+    let (mut b, _t) = app();
+    keys(&mut b, ":4shrug");
+    colon_rest(&mut b);
+    answer(&mut b, "4shrug", Some(finds("4shrug", &SHRUGS[..1])));
+    assert!(b.tab_pick.is_some());
+    press(&mut b, KeyCode::Esc);
+    assert!(b.tab_pick.is_none());
+    answer(&mut b, "4shrug", Some(finds("4shrug", &SHRUGS)));
+    assert!(
+        b.tab_pick.is_none(),
+        "esc keeps it shut until the text moves"
+    );
+}
+
+#[test]
+fn a_failed_answer_leaves_the_local_list_standing_and_is_not_kept() {
+    let (mut a, _trx) = pog_list();
+    colon_rest(&mut a);
+    let before = rows(&a);
+    answer(&mut a, "pog", None);
+    assert_eq!(rows(&a), before);
+    keys(&mut a, "x");
+    keys(&mut a, "\u{8}");
+    assert!(!a.found.holds("pog"));
+}

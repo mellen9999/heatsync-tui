@@ -156,6 +156,38 @@ impl Pick {
         })
     }
 
+    /// the `:` list over finds of heatsync's emote search alone (nothing here holds the word): each row wears its own
+    /// picture. the pick replaces the `len` chars from `start`. None when there are none.
+    pub fn open_colon_finds(
+        text: &str,
+        focus: usize,
+        (start, len): (usize, usize),
+        finds: Vec<Emote>,
+    ) -> Option<Pick> {
+        let mut finds = finds.into_iter();
+        let first = finds.next()?;
+        let mut comp =
+            Completion::over(start, len, vec![first.name.clone()])?.with_alts(vec![Some(first)]);
+        for e in finds {
+            comp.append_find(e);
+        }
+        Some(Pick {
+            src: Src::Emotes(comp),
+            sel: 0,
+            colon: true,
+            seen: (text.to_string(), focus),
+        })
+    }
+
+    /// finds that came after the `:` list opened go on its end, each with its own picture: no row above them moves.
+    pub fn append_finds(&mut self, finds: impl IntoIterator<Item = Emote>) {
+        if let Src::Emotes(c) = &mut self.src {
+            for e in finds {
+                c.append_find(e);
+            }
+        }
+    }
+
     /// names that came after the list opened go on its end: no row above them moves.
     pub fn append(&mut self, names: impl IntoIterator<Item = String>) {
         if let Src::Emotes(c) = &mut self.src {

@@ -369,6 +369,13 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
                 },
             )
         });
+    // the `:` list's finds that heatsync's emote search holds for its word already join its end now; the others
+    // join when they land (found::pump). only a list that is made anew takes them: one that stands is as it was
+    let found = if text != before || !open {
+        colon_finds(app, &text, found)
+    } else {
+        found
+    };
     match found {
         Some(p) if text != before || !open => {
             request_list_pics(app, &p);
@@ -380,8 +387,35 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
     }
 }
 
+/// the `:word` list with what heatsync's emote search holds for the word joined at its end, each find wearing its
+/// own picture. nothing is asked here (never on the key's path): a rest in typing asks (`found::warm_tick`) and the
+/// answer joins when it lands. with no row here and none held, no list: the answer opens it.
+fn colon_finds(
+    app: &mut App,
+    text: &str,
+    pick: Option<crate::tablist::Pick>,
+) -> Option<crate::tablist::Pick> {
+    if pick.as_ref().is_some_and(|p| p.is_cmds()) {
+        return pick;
+    }
+    let Some(ask) = crate::found::peek(app) else {
+        return pick;
+    };
+    let have = pick
+        .as_ref()
+        .map_or(Vec::new(), |p| p.emote_names().to_vec());
+    let more = crate::found::finds_for(app, &ask, &have);
+    match pick {
+        Some(mut p) => {
+            p.append_finds(more);
+            Some(p)
+        }
+        None => crate::tablist::Pick::open_colon_finds(text, app.focus, (ask.start, ask.len), more),
+    }
+}
+
 /// ask the image loader for the pictures a fresh emote list wears (the `:` list and the tab list) (a picture in a row is one badge-sized image).
-pub(super) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
+pub(crate) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
     for (i, name) in p.pic_names().iter().enumerate() {
         let Some(e) = p.alt_at(i).or_else(|| app.line_set().get(name)) else {
             continue;
