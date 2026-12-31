@@ -1,6 +1,6 @@
 //! what the terminal copies of the desktop app's look: the mark of each chat before the name of a message sent
-//! to several chats, the plus mark among the badges before the name, a yellow cell at the left edge of a
-//! chatter's first line, and bold names (the sender's, and a name inside the words).
+//! to several chats, the plus mark among the badges before the name, and bold names (the sender's, and a name
+//! inside the words). a chatter's first line wears no yellow edge: that is firstseen_tests.
 
 use crate::layout::{layout_message, EmoteMode, Look, Marks, RowPlan};
 use crate::paints::UserLook;
