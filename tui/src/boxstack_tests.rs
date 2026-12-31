@@ -55,15 +55,20 @@ fn ready(mut s: EmoteStore) -> EmoteStore {
 /// one frame of the main loop's picture path: the real draw, then the sixels written after the text.
 /// returns the text rows and every picture written as (first row, rows, column), 0-based.
 fn frame(a: &App) -> (Vec<String>, Vec<(u16, u16, u16)>) {
+    frame_at(a, W, H)
+}
+
+/// [`frame`] on a screen of `w` x `h`.
+fn frame_at(a: &App, w: u16, h: u16) -> (Vec<String>, Vec<(u16, u16, u16)>) {
     let store = a.store.as_ref().unwrap();
     store.begin_frame();
-    let mut t = Terminal::new(TestBackend::new(W, H)).unwrap();
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
     t.draw(|f| crate::draw::ui(f, a)).unwrap();
     let mut out = Vec::new();
-    store.blit(Rect::new(0, 0, W, H), &mut out).unwrap();
-    let rows = (0..H)
+    store.blit(Rect::new(0, 0, w, h), &mut out).unwrap();
+    let rows = (0..h)
         .map(|y| {
-            (0..W)
+            (0..w)
                 .map(|x| t.backend().buffer()[(x, y)].symbol().to_string())
                 .collect()
         })
@@ -225,5 +230,131 @@ fn pressing_i_and_typing_never_moves_the_bar_or_leaves_a_gap_under_it() {
             assert!(!rows[last].trim().is_empty(), "{name}: {rows:#?}");
         }
         assert!(typed[last].contains("hi"), "{typed:#?}");
+    }
+}
+
+/// one tab on twitch, kick and youtube (`[T] [K] [Y]`, the line going to twitch), with twitch's and kick's logos built:
+/// where pictures draw, the first two chips are pictures.
+fn merged(store: EmoteStore) -> App {
+    use crate::emote::{logo, render::mark_key};
+    use heatsync_core::Platform;
+    let mut store = ready(store);
+    for p in [Platform::Twitch, Platform::Kick] {
+        store.test_ready_sixel(&mark_key(logo::url(p)), &[100]);
+    }
+    let mut a = app("", store);
+    a.channels[0].extra = vec![
+        (Platform::Kick, "x_7".into()),
+        (Platform::Youtube, "x7live".into()),
+    ];
+    a.channels[0].send = Default::default();
+    a.mode = InputMode::Normal;
+    a
+}
+
+/// the report "on tui when i push i to input my tabs go like above the screen and dont come back": `i` on a merged
+/// tab puts the chips' logos on the box's row, which was the screen's last row, and the terminal (tmux too) made
+/// the row under each by scrolling the whole screen up, the tab row with it. no picture may end on the last row.
+#[test]
+fn pressing_i_on_a_merged_tab_puts_no_logo_on_the_last_row() {
+    for (name, store) in [
+        ("sixel", EmoteStore::test_store(8, 16).test_flattening()),
+        ("tmux", EmoteStore::test_store(8, 16).test_in_tmux()),
+    ] {
+        let mut a = merged(store);
+        let (_, none) = frame(&a);
+        assert!(none.is_empty(), "{name}: no chips before i: {none:?}");
+        a.mode = InputMode::Insert;
+        let (rows, pics) = frame(&a);
+        assert_eq!(
+            pics.len(),
+            2,
+            "{name}: twitch and kick are logos: {rows:#?}"
+        );
+        for (row, tall, _) in pics {
+            assert!(
+                row + tall < H,
+                "{name}: a logo ends on row {} of {H}, the screen scrolls: {rows:#?}",
+                row + tall
+            );
+        }
+        // the box keeps its row and one blank row stays under it, as for a picture in the draft
+        assert!(
+            rows[usize::from(H - 2)].contains("[Y]"),
+            "{name}: {rows:#?}"
+        );
+        assert!(
+            rows[usize::from(H - 1)].trim().is_empty(),
+            "{name}: {rows:#?}"
+        );
+        // esc inside the box (vi's normal mode, still the box: "NORMAL [T] [K] [Y]"): the chips stay logos, moved
+        // right by the tag and still off the last row
+        a.line.key(KeyEvent::bare(KeyCode::Esc));
+        let (rows, pics) = frame(&a);
+        assert_eq!(pics.len(), 2, "{name} normal: {rows:#?}");
+        for (row, tall, _) in pics {
+            assert!(
+                row + tall < H,
+                "{name} normal: a logo ends on the last row: {rows:#?}"
+            );
+        }
+        assert!(
+            rows[usize::from(H - 1)].trim().is_empty(),
+            "{name} normal: {rows:#?}"
+        );
+        // and back: the bar is on the last row again
+        a.mode = InputMode::Normal;
+        let (rows, _) = frame(&a);
+        assert!(
+            !rows[usize::from(H - 1)].trim().is_empty(),
+            "{name}: {rows:#?}"
+        );
+    }
+}
+
+/// a screen too short to keep a row under the box: the logos are not written at all, the chips stay readable
+#[test]
+fn a_screen_too_short_for_a_spare_row_writes_no_picture_on_its_last_row() {
+    for store in [
+        EmoteStore::test_store(8, 16).test_flattening(),
+        EmoteStore::test_store(8, 16).test_in_tmux(),
+    ] {
+        let mut a = merged(store);
+        a.mode = InputMode::Insert;
+        for h in 1..=4 {
+            let (rows, pics) = frame_at(&a, W, h);
+            for (row, tall, _) in pics {
+                assert!(
+                    row + tall < h,
+                    "{h} rows: a picture ends on the last: {rows:#?}"
+                );
+            }
+        }
+    }
+}
+
+/// the net under the layout: whatever is queued, a sixel that ends on the last row is not written, one above it is
+#[test]
+fn a_picture_queued_to_end_on_the_last_row_is_never_written() {
+    for store in [
+        EmoteStore::test_store(8, 16).test_flattening(),
+        EmoteStore::test_store(8, 16).test_in_tmux(),
+    ] {
+        let store = ready(store);
+        let area = Rect::new(0, 0, W, H);
+        let write = |y: u16| {
+            store.begin_frame();
+            store.queue_blit(
+                Rect::new(0, y, 2, 2),
+                STACK,
+                false,
+                ratatui::style::Color::Reset,
+            );
+            let mut out = Vec::new();
+            store.blit(area, &mut out).unwrap();
+            out
+        };
+        assert!(write(H - 2).is_empty(), "rows H-2..H end on the last row");
+        assert!(!write(H - 3).is_empty(), "one row above it is written");
     }
 }

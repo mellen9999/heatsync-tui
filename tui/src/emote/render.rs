@@ -1011,6 +1011,13 @@ impl EmoteStore {
             let Some(f) = a.frames.get(q.idx) else {
                 continue;
             };
+            // a picture that ends on the last row is never written: the terminal makes the row for its
+            // cursor by scrolling the whole screen up (the tabs go off the top and the diff never writes
+            // them back). the layout keeps a row under every picture it draws (`draw::ui`); this is the
+            // net under it, for a screen too short to give one
+            if self.leaves_cursor_below() && q.rect.bottom() >= area.bottom() {
+                continue;
+            }
             if let Protocol::ITerm2(i) = &f.proto {
                 if self.tmux {
                     // tmux cannot see it: it goes around tmux to the outer terminal, which

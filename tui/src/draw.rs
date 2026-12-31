@@ -60,14 +60,22 @@ pub(crate) fn budget(mode: EmoteMode) -> Budget {
 /// count is what is left (the one place both the draw and the box's own keys read it from).
 pub(crate) fn frame_budget(app: &App, mode: EmoteMode) -> Budget {
     let mut b = budget(mode);
-    if b.left().is_some() && app.mode == InputMode::Insert {
-        let chips = crate::composer::lead(app, app.channels.get(app.focus))
-            .1
-            .len();
+    if b.left().is_some() {
         // the chips are never logos on a cap too short to hold them (`sendchips::ROOM`), so this cannot miss
-        b.claim(chips);
+        b.claim(chip_logos(app, mode));
     }
     b
+}
+
+/// how many of the box's send chips are drawn as logos this frame (none unless a draft is being typed on a
+/// terminal that draws pictures).
+pub(crate) fn chip_logos(app: &App, mode: EmoteMode) -> usize {
+    if app.mode != InputMode::Insert || !matches!(mode, EmoteMode::Term(_)) {
+        return 0;
+    }
+    crate::composer::lead(app, app.channels.get(app.focus))
+        .1
+        .len()
 }
 
 /// a line's rows with every picture when the budget has room for them all; else with its emotes and its
@@ -146,8 +154,9 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // the one exception: a sixel picture in the box would end on the screen's last row, and the terminal
     // scrolls the whole screen to put its cursor under the picture, so one blank row is kept under the
     // box while it holds a picture (never otherwise)
+    // the send chips' logos are the same: on a one row box their row IS the last row
     let spare = u16::from(
-        !pics.is_empty()
+        (!pics.is_empty() || chip_logos(app, mode) > 0)
             && matches!(mode, EmoteMode::Term(s) if s.leaves_cursor_below())
             && f.area().height > box_h + 2,
     );
