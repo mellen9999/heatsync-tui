@@ -67,6 +67,13 @@ pub(crate) fn frame_budget(app: &App, mode: EmoteMode) -> Budget {
     b
 }
 
+/// does a box holding `pics` pictures stand one row taller on this terminal (see `ui`)? needs a chat row left.
+pub(crate) fn lifts(mode: EmoteMode, pics: usize, screen_h: u16) -> bool {
+    pics > 0
+        && matches!(mode, EmoteMode::Term(s) if s.leaves_cursor_below())
+        && screen_h > EMOTE_H + 1
+}
+
 /// how many of the box's send chips are drawn as logos this frame (none unless a draft is being typed on a
 /// terminal that draws pictures).
 pub(crate) fn chip_logos(app: &App, mode: EmoteMode) -> usize {
@@ -146,26 +153,20 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // box grows to hold it. one row (and zero cost) when the draft holds none: the box always sits on
     // the window's last rows, in every mode, with nothing empty under it.
     let pics = crate::boxpics::pictures(app, mode, &mut budget);
+    // a picture written at the cursor (sixel, tmux's sixel, iterm2) that ends on the screen's last row makes
+    // the terminal scroll the whole screen to put its cursor under it, so there the box stands one row taller:
+    // the picture is in the rows above, its text row stays the window's last row, nothing is left under it
+    let lifted = lifts(mode, pics.len(), f.area().height);
     let box_h = if pics.is_empty() && !crate::boxemoji::tall(app, mode) {
         crate::composer::height(app, f.area().width, f.area().height)
     } else {
-        EMOTE_H
+        EMOTE_H + u16::from(lifted)
     };
-    // the one exception: a sixel picture in the box would end on the screen's last row, and the terminal
-    // scrolls the whole screen to put its cursor under the picture, so one blank row is kept under the
-    // box while it holds a picture (never otherwise). the send chips are letters on those terminals
-    // (`sendchips::logo_of`), so pressing `i` never costs the bar its place
-    let spare = u16::from(
-        !pics.is_empty()
-            && matches!(mode, EmoteMode::Term(s) if s.leaves_cursor_below())
-            && f.area().height > box_h + 2,
-    );
     let list_h = app.tab_pick.as_ref().map_or(0, |p| p.height());
-    let [main, list, footer, _] = Layout::vertical([
+    let [main, list, footer] = Layout::vertical([
         Constraint::Min(0),
         Constraint::Length(list_h),
         Constraint::Length(box_h),
-        Constraint::Length(spare),
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
@@ -965,6 +966,22 @@ pub(crate) fn draw_planned(
     places: &[Place],
     h: u16,
 ) {
+    draw_planned_at(f, mode, area, y, line, places, h, y + h - 1);
+}
+
+/// [`draw_planned`] with the text row somewhere other than the block's bottom row: the pictures stand across
+/// rows `y..y + h` and the line on `text_y` (the box lifts its pictures one row off the screen's last row).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_planned_at(
+    f: &mut Frame,
+    mode: EmoteMode,
+    area: Rect,
+    y: u16,
+    line: Line,
+    places: &[Place],
+    h: u16,
+    text_y: u16,
+) {
     let plated = line.style == crate::plate::PLATE;
     // a row's own background (stripe, fill, the cursor's plate) runs the pane's full width, over every
     // row of the block
@@ -983,7 +1000,7 @@ pub(crate) fn draw_planned(
         Paragraph::new(line),
         Rect {
             x: area.x,
-            y: y + h - 1,
+            y: text_y,
             width: area.width,
             height: 1,
         },
@@ -995,7 +1012,7 @@ pub(crate) fn draw_planned(
             .map(|(_, rows)| rows)
             .or(is_badge_key(&p.key).then_some(1));
         let (y, h) = match on_text {
-            Some(rows) => (y + h - rows.min(h), rows.min(h)),
+            Some(rows) => (text_y + 1 - rows.min(h), rows.min(h)),
             None => (y, h),
         };
         match mode {
@@ -1704,7 +1721,16 @@ pub(crate) fn draw_footer(
         // the picture box (or the console's emoji row): one row of the draft, as the text box draws it
         let readonly = crate::composer::readonly(app, here);
         let (mut spans, chip_pics) = crate::composer::lead(app, here);
-        crate::composer::chip_hits(app, here, area);
+        // the text row is the box's last row; a lifted box (see `ui`) has its pictures in the rows above it
+        let lifted = !pics.is_empty()
+            && area.height > EMOTE_H
+            && matches!(emote_mode(app), EmoteMode::Term(s) if s.leaves_cursor_below());
+        let text_row = Rect {
+            y: area.bottom().saturating_sub(1).max(area.y),
+            height: 1,
+            ..area
+        };
+        crate::composer::chip_hits(app, here, text_row);
         let body_from = spans.len();
         let mut cursor_at = None;
         let mut tail: Option<(String, Style)> = None;
@@ -1834,15 +1860,20 @@ pub(crate) fn draw_footer(
         {
             f.render_widget(Paragraph::new(Line::from(spans)), area);
         } else {
-            draw_planned(
+            let block = if lifted { EMOTE_H } else { area.height };
+            draw_planned_at(
                 f,
                 mode,
                 area,
                 area.y,
                 Line::from(spans),
                 &places,
-                area.height,
+                block,
+                text_row.y,
             );
+        }
+        if lifted {
+            crate::boxpics::words_under(f.buffer_mut(), text_row, &places, pics, &app.line.text());
         }
         // the emote the vi cursor is on wears a frame
         if let Some(lit) = lit {

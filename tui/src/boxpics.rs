@@ -117,6 +117,36 @@ pub(crate) fn lit_cells(p: &BoxPic) -> Span<'static> {
     Span::raw(HELD_LIT.to_string().repeat(usize::from(p.w)))
 }
 
+/// a lifted box (`draw::lifts`) has its pictures in the rows above the text row, so the cells under each picture
+/// show its words, dim and cut to the picture's width: the row still reads as the draft, and an emote-only draft
+/// does not leave the bar empty.
+pub(crate) fn words_under(
+    buf: &mut Buffer,
+    row: Rect,
+    places: &[Place],
+    pics: &[BoxPic],
+    text: &str,
+) {
+    let chars: Vec<char> = text.chars().collect();
+    let mut left: Vec<&BoxPic> = pics.iter().collect();
+    for p in places {
+        let Some(i) = left.iter().position(|b| b.key == p.key && b.w == p.w) else {
+            continue;
+        };
+        let b = left.remove(i);
+        let words: String = chars[b.lo.min(chars.len())..b.hi.min(chars.len())]
+            .iter()
+            .collect();
+        buf.set_stringn(
+            row.x + p.col,
+            row.y,
+            &words,
+            usize::from(p.w),
+            crate::palette::DIM_TAG,
+        );
+    }
+}
+
 /// the frame of the picture the cursor is on: its block's left and right neighbours, on every row of the
 /// box, in reverse video (the cursor block's own look). cells beside it, not under it, so a picture that
 /// covers its whole block (sixel, kitty, the console's pixels) is still framed on every tier.

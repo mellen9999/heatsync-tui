@@ -3,6 +3,7 @@
 //! leaves the cursor on the row BELOW a picture it just drew, and makes that row by scrolling the whole
 //! screen when the picture ends on the last one: the box's two-row picture did exactly that, on every
 //! write, so the screen crept up a row each time (and tmux's grid and the terminal's drifted apart).
+//! the box stands one row taller there, its picture a row above the text row: the bar keeps the last row.
 
 use crate::app::{App, InputMode};
 use crate::emote::render::EmoteStore;
@@ -120,10 +121,11 @@ fn the_stack_is_one_picture_and_leaves_the_last_row_to_text() {
             "{name}: the picture ends on row {} of {H}, so the terminal scrolls the screen to put its cursor below it: {rows:#?}",
             row + tall
         );
-        // the text row is the picture's bottom row: the box is still a two-row block, and the row
-        // under it is the one blank row that is kept
+        // the picture is lifted a row: the box is the block plus its text row, which is the window's last
+        // row and shows the words under the picture, so nothing is blank under the box
+        assert_eq!(row + tall, H - 1, "{name}: {rows:#?}");
         assert!(
-            rows[usize::from(row + tall)].trim().is_empty(),
+            rows[usize::from(H - 1)].contains("Kapp"),
             "{name}: {rows:#?}"
         );
     }
@@ -389,7 +391,7 @@ fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
                         let at =
                             format!("{kind} merged={merged_tab} tabs={pn} strip={strip} {w}x{h}");
                         let last = usize::from(h - 1);
-                        let check = |a: &App, step: &str, typed: &str| {
+                        let check = |a: &App, step: &str, typed: &str| -> usize {
                             let (rows, pics) = frame_at(a, w, h);
                             assert!(
                                 !rows[last].trim().is_empty(),
@@ -402,12 +404,14 @@ fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
                                 );
                             }
                             // cell tiers never move the cursor: no sixel is written for them
+                            let n = pics.len();
                             for (row, tall, _) in pics.into_iter().filter(|_| kind != "cells") {
                                 assert!(
                                     row + tall < h,
                                     "{at} {step}: a picture ends on the last row: {rows:#?}"
                                 );
                             }
+                            n
                         };
                         let press = |a: &mut App, c: crossterm::event::KeyCode| {
                             crate::input::handle_key(a, crossterm::event::KeyEvent::from(c));
@@ -422,6 +426,20 @@ fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
                         }
                         check(&a, "typed", word);
                         assert_eq!(a.tab_pick.is_some(), strip, "{at}: the list");
+                        if !strip {
+                            for c in " Kappa fog0 ".chars() {
+                                press(&mut a, crossterm::event::KeyCode::Char(c));
+                            }
+                            let pictures = check(&a, "an emote in the draft", "");
+                            if kind != "cells" {
+                                assert!(pictures > 0, "{at}: the emote stays a picture");
+                            }
+                            let rows = grid(&a, w, h);
+                            assert!(
+                                rows[last].contains("hi"),
+                                "{at}: the text row keeps the draft: {rows:#?}"
+                            );
+                        }
                         press(&mut a, crossterm::event::KeyCode::Esc);
                         check(&a, "esc in the box", "");
                         press(&mut a, crossterm::event::KeyCode::Esc);
