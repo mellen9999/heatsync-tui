@@ -37,6 +37,8 @@ mod ytnamed;
 mod attach_tests;
 mod backends;
 mod blocks;
+#[cfg(test)]
+mod boxanim_tests;
 mod boxemoji;
 #[cfg(all(test, target_os = "linux"))]
 mod boxemoji_tests;
