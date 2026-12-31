@@ -86,6 +86,8 @@ mod dial;
 mod drafts;
 mod draw;
 mod drawlog;
+#[cfg(test)]
+mod emojipic_tests;
 mod emote;
 mod emotelist;
 mod emotemenu;

@@ -162,7 +162,9 @@ no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the a
 
 where the console shows pictures, the heatsync plus mark and the heatsync badge you picked are pictures too (drawn by the app itself, no font needed); the ascii mark holds their place until they are built.
 
-on that console an emoji in a line is as tall as an emote (two rows, four cells wide) and four rows tall on a line of only emoji; a reply's dim context row and the message box keep it at one row. `emoji_size=1x` (in `s`) brings back the one-row size.
+on that console an emoji in a line is as tall as an emote (two rows, four cells wide) and four rows tall on a line of only emoji. a reply's dim context row and the message box keep it at one row. `emoji_size=1x` (in `s`) brings back the one-row size.
+
+a terminal that draws pictures (kitty, foot, wezterm) does the same, with the emoji from the colour emoji font you have, and an overlay emote typed right after an emoji (`🏜️ RainTime`) is drawn on it as one picture.
 
 beside a chatter's role badges, on a picture tier with `badges=pictures`: the sub badge they picked on heatsync (`sub_flair=off` hides it), chatterino's badges (`third_party_badges=off`) and their 7tv badge (`seventv_paints=off`). a text-only terminal draws none.
 

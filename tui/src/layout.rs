@@ -13,6 +13,7 @@ use ratatui::text::{Line, Span};
 use std::time::Duration;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+mod emojipic;
 mod emojislot;
 pub(crate) mod marklogo;
 
@@ -876,6 +877,15 @@ fn layout_text_in(
                             b.emoji_word(w, text_hue, fb);
                             continue;
                         }
+                    }
+                    // a terminal that draws pictures draws an emoji as one, as tall as an emote
+                    if matches!(mode, EmoteMode::Term(_))
+                        && !b.small_emoji
+                        && !w.is_ascii()
+                        && heatsync_core::emoji::any(w)
+                    {
+                        b.emoji_word_pic(w, text_hue, mode);
+                        continue;
                     }
                     // a #tag is plain magenta, as the site draws it: no underline, no fill, no bold
                     if w.contains('#') {
@@ -4100,24 +4110,20 @@ mod big_tests {
     }
 
     #[test]
-    fn emoji_count_as_pictures_but_draw_as_they_do_today() {
-        let s = store();
-        // an emote and an emoji: two pictures, so the emote goes big; the emoji is a text cell
+    fn emoji_count_as_pictures_and_draw_as_pictures() {
+        let mut s = store();
+        let emoji = heatsync_core::emoji::layer_url("😂");
+        s.test_ready(&big_key(&emoji), 8, &[100]);
+        s.test_ready(&emoji, 4, &[100]);
+        // an emote and an emoji: two pictures, so both go big
         let rows = plan(&msg("Kappa 😂"), &s, 40, &ON);
-        assert_eq!(shape(&rows), (vec![BIG_H], vec![8], vec![true]));
-        let text: String = rows[0]
-            .line
-            .spans
-            .iter()
-            .map(|s| s.content.as_ref())
-            .collect();
-        assert!(text.ends_with(" 😂"), "{text:?}");
+        assert_eq!(shape(&rows), (vec![BIG_H], vec![8, 8], vec![true, true]));
         // three emote and four emoji are a wall
         let wall = plan(&msg("Kappa Keepo PogU 😂😂😂😂"), &s, 80, &ON);
         assert_eq!(shape(&wall).0, vec![EMOTE_H]);
-        // emoji alone: nothing to enlarge, a plain row
+        // emoji alone are a big line too
         let alone = plan(&msg("😂😂"), &s, 40, &ON);
-        assert_eq!(shape(&alone), (vec![1], vec![], vec![]));
+        assert_eq!(shape(&alone), (vec![BIG_H], vec![8, 8], vec![true, true]));
     }
 
     #[test]

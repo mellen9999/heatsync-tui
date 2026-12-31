@@ -161,7 +161,7 @@ impl Rows {
     }
 
     /// the text between emoji: what fits on this row, the rest on the next.
-    fn text_piece(&mut self, t: &str, style: Style) {
+    pub(super) fn text_piece(&mut self, t: &str, style: Style) {
         let mut rest = t;
         while !rest.is_empty() && !self.full {
             let avail = self.maxw.saturating_sub(self.col);
@@ -408,13 +408,16 @@ mod tests {
     }
 
     #[test]
-    fn every_other_tier_keeps_the_emoji_as_text() {
-        let store = EmoteStore::test_store(8, 16);
-        for mode in [EmoteMode::Term(&store), EmoteMode::Text] {
-            let rows = layout_message(&msg("hi 🌇"), EmoteSet::none(), mode, 40, &Look::default());
-            assert_eq!(text(&rows[0]), "u: hi 🌇");
-            assert!(rows[0].places.is_empty());
-        }
+    fn the_text_tier_keeps_the_emoji_as_text() {
+        let rows = layout_message(
+            &msg("hi 🌇"),
+            EmoteSet::none(),
+            EmoteMode::Text,
+            40,
+            &Look::default(),
+        );
+        assert_eq!(text(&rows[0]), "u: hi 🌇");
+        assert!(rows[0].places.is_empty());
     }
 
     #[test]

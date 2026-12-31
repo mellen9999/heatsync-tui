@@ -17,10 +17,51 @@ pub(super) fn png(img: &RgbaImage) -> Option<Vec<u8>> {
     Some(out.into_inner())
 }
 
+/// `img` on a transparent square as wide as its longer side, centred: the picture of an emoji is as wide as
+/// the footprint of a square emote, so a line holding one is laid out the same whether it is loading or drawn.
+#[cfg(any(target_os = "linux", test))]
+fn square(img: RgbaImage) -> RgbaImage {
+    let (w, h) = img.dimensions();
+    if w == h {
+        return img;
+    }
+    let side = w.max(h);
+    let mut out = RgbaImage::new(side, side);
+    image::imageops::replace(
+        &mut out,
+        &img,
+        i64::from((side - w) / 2),
+        i64::from((side - h) / 2),
+    );
+    out
+}
+
+/// no colour emoji font was found on this machine (asked once, by the first emoji that wanted one).
+#[cfg(target_os = "linux")]
+static NO_FONT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// can this machine never draw an emoji as a picture (no font file to take it from, or not linux)? a row
+/// then keeps its emoji as text and holds no picture slot for one. the tests lay rows out against a store
+/// with no loaders: there the answer is always no, whatever machine they run on.
+pub(crate) fn missing() -> bool {
+    !cfg!(test) && font_gone()
+}
+
+#[cfg(target_os = "linux")]
+fn font_gone() -> bool {
+    NO_FONT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn font_gone() -> bool {
+    true
+}
+
 /// the picture of `cluster`, `px` tall, as png bytes.
 #[cfg(target_os = "linux")]
 pub(super) fn bytes(cluster: &str, px: u32) -> Option<Vec<u8>> {
     use super::emojifont::Font;
+    use std::sync::atomic::Ordering;
     use std::sync::Mutex;
     // found on the first emoji (never at start-up), found again when the file is replaced on disk
     static FONT: Mutex<Option<Option<Font>>> = Mutex::new(None);
@@ -31,9 +72,12 @@ pub(super) fn bytes(cluster: &str, px: u32) -> Option<Vec<u8>> {
     {
         *held = None;
     }
-    let font = held.get_or_insert_with(super::emojifind::find).as_ref()?;
-    let img = font.picture(cluster, u16::try_from(px).unwrap_or(u16::MAX))?;
-    png(&img)
+    let found = held.get_or_insert_with(super::emojifind::find);
+    NO_FONT.store(found.is_none(), Ordering::Relaxed);
+    let img = found
+        .as_ref()?
+        .picture(cluster, u16::try_from(px).unwrap_or(u16::MAX))?;
+    png(&square(img))
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -66,7 +110,8 @@ mod tests {
             eprintln!("SKIPPED: no colour emoji font on this machine");
             return;
         };
-        let alone = font.picture(emoji, 40).unwrap();
+        // the stack's emoji sits on a square canvas, as every emoji picture does
+        let alone = square(font.picture(emoji, 40).unwrap());
         let key = format!("{}\nmock:hsFire", heatsync_core::emoji::layer_url(emoji));
         let frames = crate::emote::render::composite_frames(&key, 40).expect("a stack");
         let (img, _) = &frames[0];

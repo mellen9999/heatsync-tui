@@ -1150,6 +1150,11 @@ impl EmoteStore {
         self.cache.contains_key(key)
     }
 
+    /// has a layout noted this key as wanted (asked for at the next pump)?
+    pub(crate) fn test_wanted(&self, key: &str) -> bool {
+        self.wanted.borrow().iter().any(|k| k == key)
+    }
+
     /// how many pictures the store holds an entry for (loading, built or failed).
     pub(crate) fn test_len(&self) -> usize {
         self.cache.len()
