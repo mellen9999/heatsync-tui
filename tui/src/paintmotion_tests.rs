@@ -368,23 +368,39 @@ fn a_key_while_forty_names_move_costs_what_it_does_with_forty_still_ones() {
         assert!(b.area.width > 0);
         took
     }
-    let median = |hs: &Value| {
-        let mut a = many(hs);
+    // the two scenes are timed key by key, side by side (moving first on one key, still first on the next),
+    // so a runner that slows down or stalls partway slows both alike; each median is then of the same
+    // conditions. two runs one after the other let a noisy stretch land on only one of them.
+    let prime = |hs: &Value| {
+        let a = many(hs);
         // the paint's own frame was drawn first, as the loop does: this is the step the keys land in
         crate::paintclock::begin_frame_at(T0);
         drop(screen(&a));
         crate::paintclock::end_frame();
-        let cuts = crate::paintruns::made();
-        let mut v: Vec<Duration> = (0..200)
-            .map(|k| one_key_and_its_frame(&mut a, T0 + 5 + k * 40))
-            .collect();
-        // 200 keys over 8 seconds, and not one new cut: the redraws kept the step
-        assert_eq!(crate::paintruns::made(), cuts, "a key's redraw made a cut");
+        a
+    };
+    let mut am = prime(&scene_paint());
+    let mut ast = prime(&still_paint());
+    let cuts = crate::paintruns::made();
+    let (mut mv, mut st): (Vec<Duration>, Vec<Duration>) = (Vec::new(), Vec::new());
+    for k in 0..200u64 {
+        let ms = T0 + 5 + k * 40;
+        if k % 2 == 0 {
+            mv.push(one_key_and_its_frame(&mut am, ms));
+            st.push(one_key_and_its_frame(&mut ast, ms));
+        } else {
+            st.push(one_key_and_its_frame(&mut ast, ms));
+            mv.push(one_key_and_its_frame(&mut am, ms));
+        }
+    }
+    // 200 keys over 8 seconds, and not one new cut: the redraws kept the step
+    assert_eq!(crate::paintruns::made(), cuts, "a key's redraw made a cut");
+    let middle = |mut v: Vec<Duration>| {
         v.sort();
         v[v.len() / 2]
     };
-    let moving = median(&scene_paint());
-    let still = median(&still_paint());
+    let moving = middle(mv);
+    let still = middle(st);
     // for the record: the same keys with the redraw let to move the step on (every key a fresh step, so
     // forty names are cut again each time): what a key cost before it kept the step
     let fresh = {
