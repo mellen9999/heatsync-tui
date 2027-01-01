@@ -284,6 +284,21 @@ impl Picks {
         })
     }
 
+    /// a pick of a season's own picture is a pick only while that season is in force (`live`): a box left open
+    /// over new year's midnight sends the plain word. the draft's other picks, and every saved emote, stand.
+    pub fn expire_seasons(&mut self, live: Option<crate::seasons::Season>) {
+        if self
+            .0
+            .iter()
+            .all(|e| e.season.is_none() || e.season == live)
+        {
+            return;
+        }
+        self.0.retain(|e| e.season.is_none() || e.season == live);
+        let kept: Vec<String> = self.0.iter().map(|e| e.name.clone()).collect();
+        self.1.retain(|p| kept.contains(&p.name));
+    }
+
     /// a pick whose word is no longer in the box is over (its `name0` spelling is the same word).
     pub fn prune(&mut self, text: &str) {
         if !self.0.is_empty() {

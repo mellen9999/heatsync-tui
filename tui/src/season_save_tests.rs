@@ -149,3 +149,47 @@ fn a_december_season_copy_is_no_recent_in_january() {
         assert!(recent.is_none_or(|s| s.rows.is_empty()), "{season:?}");
     }
 }
+
+/// the season ends with the year on the device's own clock: a season copy picked in december and still in the box
+/// at the turn of the year is no pick. the line ships the room's copy, the setting is as it was, and nothing saved
+/// is touched. the clock is the app's own month, pinned (december, then january)
+#[test]
+fn a_season_pick_left_in_the_box_over_new_year_sends_the_plain_word() {
+    let mut a = live(&[em("oh", PLAIN)], &[]);
+    a.holiday_first = true;
+    a.month = || 12;
+    a.picks = season_pick(Some(em("oh", PLAIN)));
+    let url_of = |a: &App| {
+        let line = a.set_here().ship("oh", &a.inventory, &a.picks.sent("oh"));
+        line.refs
+            .iter()
+            .find(|(w, _)| w == "oh")
+            .map(|(_, e)| e.url.clone())
+    };
+    crate::feed::tick_advance(&mut a, &mut crate::feed::Sweep::default());
+    assert!(a.picks.get("oh").is_some(), "december: the pick stands");
+    assert!(
+        url_of(&a).is_some_and(|u| u.contains(XMAS)),
+        "december: the santa copy ships"
+    );
+    a.month = || 1;
+    crate::feed::tick_advance(&mut a, &mut crate::feed::Sweep::default());
+    assert!(a.picks.get("oh").is_none(), "january: no longer a pick");
+    assert!(a.picks.plain("oh").is_none());
+    assert!(
+        url_of(&a).is_none_or(|u| u.contains(PLAIN)),
+        "january: the room's copy, never santa"
+    );
+    assert!(a.holiday_first, "the setting is not touched");
+}
+
+/// a plain pick (no season) is never touched by the end of a season
+#[test]
+fn a_plain_pick_outlives_the_season() {
+    let mut a = live(&[], &[]);
+    a.holiday_first = true;
+    a.month = || 1;
+    a.picks.put(em("oh", PLAIN));
+    crate::feed::tick_advance(&mut a, &mut crate::feed::Sweep::default());
+    assert!(a.picks.get("oh").is_some());
+}

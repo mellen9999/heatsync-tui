@@ -1480,6 +1480,9 @@ impl Sweep {
 /// the focused channel only (covers focus switches and cache-evicted emotes;
 /// arrival-time scans in drain_feed cover everything else).
 pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
+    // a season's own picture picked in the box stops being a pick when its season ends
+    let live = app.season();
+    app.picks.expire_seasons(live);
     // a chat log that could not be written says so once (it has stopped)
     if let Some(t) = app.chatlog.trouble() {
         app.status = Some(t);

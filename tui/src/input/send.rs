@@ -50,6 +50,9 @@ fn send_expanded(app: &mut App) -> Flow {
 }
 
 fn send_line(app: &mut App, reply: Option<String>) -> Flow {
+    // the season may have ended since the pick was made: the send reads the clock, not the last tick
+    let live = app.season();
+    app.picks.expire_seasons(live);
     let text = match slash::parse(&app.line.text()) {
         slash::Cmd::Join(ch) => {
             app.line.accept();

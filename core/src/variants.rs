@@ -118,18 +118,20 @@ impl Variants {
     }
 }
 
-/// the route's answer for the names asked: a name it does not mention is left out (asked again later); one it
-/// answers with null, or with anything that is not a 7tv picture of that exact name, has none. the emote
-/// is the season's own: tagged for it, its address made from its id.
+/// the route's answer for the names asked: a name it does not mention in a `partial` answer is left out (asked
+/// again later); in a whole answer it has none (the site answers `{ "variants": {} }` while no time zone is in
+/// the season); one it answers with null, or with anything that is not a 7tv picture of that exact name, has none.
+/// the emote is the season's own: tagged for it, its address made from its id.
 pub fn parse(v: &Value, season: Season, asked: &[String]) -> Vec<(String, Option<Emote>)> {
     let Some(map) = v.get("variants").and_then(Value::as_object) else {
         return Vec::new();
     };
+    let partial = v.get("partial").and_then(Value::as_bool) == Some(true);
     asked
         .iter()
-        .filter_map(|n| {
-            let row = map.get(n)?;
-            Some((n.clone(), row_of(row, season, n)))
+        .filter_map(|n| match map.get(n) {
+            Some(row) => Some((n.clone(), row_of(row, season, n))),
+            None => (!partial).then(|| (n.clone(), None)),
         })
         .collect()
 }
@@ -165,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_good_row_is_kept_and_everything_else_is_a_name_with_none() {
-        let v = json!({ "variants": {
+        let v = json!({ "partial": true, "variants": {
             "KEKW": { "name": "KEKW", "url": "https://evil.example/x.webp", "provider": "7tv", "id": ID, "animated": true, "zeroWidth": true },
             "Pog": null,
             "Wrong": { "name": "Other", "provider": "7tv", "id": ID },
@@ -194,6 +196,28 @@ mod tests {
         assert!(got[1..].iter().all(|(_, v)| v.is_none()));
         assert!(parse(&json!({ "variants": 3 }), X, &asked(&["KEKW"])).is_empty());
         assert!(parse(&Value::Null, X, &asked(&["KEKW"])).is_empty());
+    }
+
+    #[test]
+    fn an_empty_whole_answer_is_plain_for_every_name_and_never_asked_again() {
+        let mut s = Variants::default();
+        let got = parse(&json!({ "variants": {} }), X, &asked(&["KEKW", "Pog"]));
+        assert_eq!(got.len(), 2);
+        assert!(got.iter().all(|(_, v)| v.is_none()));
+        assert!(!s.learn(X, got), "nothing to offer, no error");
+        assert!(
+            s.due(X, ["KEKW", "Pog"], 10_000_000).is_empty(),
+            "known as none: no retry"
+        );
+        let part = parse(
+            &json!({ "variants": {}, "partial": true }),
+            X,
+            &asked(&["KEKW"]),
+        );
+        assert!(
+            part.is_empty(),
+            "a partial answer leaves the name to be asked again"
+        );
     }
 
     #[test]
