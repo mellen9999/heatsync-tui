@@ -178,6 +178,8 @@ fn a_set_holding_another_case_draws_on_the_word_only_while_the_case_reading_is_o
 // restart, and a line said after it left is the plain word (the site's rule: removing is no eraser).
 
 const CARDS: &str = "hi cards";
+// the clock the rows are read at: a start or an end in the future of it is a clock fault and reads as unknown
+const NOW: u64 = 10_000_000;
 
 fn cards_row(extra: serde_json::Value) -> serde_json::Value {
     let mut r = json!({"custom_name": "cards", "url": "https://cdn.7tv.app/emote/MINE/1x.webp",
@@ -197,7 +199,7 @@ fn a_removed_emote_keeps_its_picture_on_the_lines_said_while_it_was_held_and_not
     let mut p = Paints::new();
     p.hold_for_test(
         ME,
-        heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), 0),
+        heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), NOW),
     );
     assert!(has_cards(&p, 2_000_000));
     // the read after the removal no longer names it
@@ -216,14 +218,14 @@ fn a_removed_emote_keeps_its_picture_on_the_lines_said_while_it_was_held_and_not
 fn a_restart_reads_the_servers_last_use_and_agrees_with_the_live_tombstone() {
     // live: the tombstone our own clock wrote when the read after the removal lacked the name
     let mut live = Paints::new();
-    let held = heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), 0);
+    let held = heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), NOW);
     let merged = heatsync_core::senderset::merge(&held, Vec::new(), 5_000_000);
     live.hold_for_test(ME, merged);
     // restart: nothing in memory; the server's answer keeps the emote with the time it was last used
     let mut fresh = Paints::new();
     fresh.hold_for_test(
         ME,
-        heatsync_core::senderset::parse(&json!([cards_row(json!({"until": 5_000_000u64}))]), 0),
+        heatsync_core::senderset::parse(&json!([cards_row(json!({"until": 5_000_000u64}))]), NOW),
     );
     for said in [500_000u64, 1_500_000, 4_000_000, 9_000_000_000] {
         assert_eq!(
@@ -240,7 +242,7 @@ fn a_room_emote_of_the_same_name_stays_whatever_happens_to_your_copy() {
     let mut p = Paints::new();
     p.hold_for_test(
         ME,
-        heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), 0),
+        heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), NOW),
     );
     let mut room = set()[0].emote.clone();
     room.name = "cards".into();

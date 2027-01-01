@@ -1358,7 +1358,7 @@ pub(crate) mod tests {
         assert!(!a.zebra, "the account did not change its word");
     }
 
-    // the socket came back after a drop: the account's lists are read again, the emotes are due now, and a
+    // the socket came back after a drop: the account's lists are read again, the emotes wait for the version, and a
     // flapping socket does not turn that into a request storm
     #[test]
     fn a_comeback_reads_the_account_again_once_per_gap() {
@@ -1373,7 +1373,12 @@ pub(crate) mod tests {
         a.hs = Some(fake_client(&f));
         a.inv_due = Instant::now() + Duration::from_secs(300);
         account_catch_up(&mut a);
-        assert!(a.inv_due <= Instant::now(), "your emotes are due now");
+        // the emotes wait for the server's `emotes:ver` (or its fallback read after the wait), not a read per comeback
+        assert!(
+            a.special.ver_wait.is_some(),
+            "your emotes wait for the version"
+        );
+        assert!(a.inv_due > Instant::now(), "and no read is asked meanwhile");
         let want = [
             "/api/cli/mutes",
             "/api/cli/blocks",
