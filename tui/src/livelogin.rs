@@ -1,6 +1,7 @@
 //! a login made in another terminal (`heatsync-tui login`, `login twitch`, `login kick`) reaches the running app
 //! without a restart. a thread of its own looks at the two files a login writes (`token`, `session`) once a
-//! second: two `stat`s, no read unless a file's size, time or inode moved, and a file that moved is read only
+//! second: two `stat`s, no read unless a file's size, time or inode moved (or it was written in the last few seconds,
+//! which a coarse clock cannot tell from a rewrite of the same size), and a file that moved is read only
 //! after it has held still for a whole look (a write that is half done is waited out, never taken). what it reads
 //! is compared with the login this copy already holds: only a different, whole, usable login is sent up
 //! (`liveswap.rs` takes it in). a file that is gone, empty, cut short or not readable changes nothing: the login
@@ -50,11 +51,27 @@ fn print(p: &Path) -> Option<Print> {
     })
 }
 
+/// a file written this recently cannot be told from its print alone: a clock that ticks coarsely (windows files
+/// are stamped to the system tick, a fat disk to two seconds) gives a rewrite of the same size the same time,
+/// and no rename moves an inode there. a print this fresh is read again on every look until it has aged.
+const RACY: Duration = Duration::from_secs(3);
+
+/// was the file written within [`RACY`] of now (or at a time still to come)?
+fn racy(p: Option<Print>) -> bool {
+    p.and_then(|p| p.at).is_some_and(|at| {
+        SystemTime::now()
+            .duration_since(at)
+            .map_or(true, |age| age < RACY)
+    })
+}
+
 /// one file and what has been made of it.
 struct Eye {
     path: PathBuf,
     /// the file as it was when it was last taken in (or when the app began).
     taken: Option<Print>,
+    /// that print was too fresh to trust: the file is read again until it has aged.
+    fresh: bool,
     /// the file as it was at the last look.
     last: Option<Print>,
 }
@@ -65,20 +82,24 @@ impl Eye {
         Eye {
             path,
             taken: p,
+            fresh: racy(p),
             last: p,
         }
     }
 
     /// true once per change, after the file has held still for a look: a file still being written moves
-    /// between looks and is left for the next one.
+    /// between looks and is left for the next one. a fresh print (see [`RACY`]) says true on every look until
+    /// it ages: the caller compares what it reads with what it holds, so a read that finds nothing new costs
+    /// a tiny file's read and says nothing.
     fn settled(&mut self) -> bool {
         let now = print(&self.path);
         let held_still = now == self.last;
         self.last = now;
-        if now == self.taken || !held_still {
+        if !held_still || (now == self.taken && !self.fresh) {
             return false;
         }
         self.taken = now;
+        self.fresh = racy(now);
         now.is_some()
     }
 }
@@ -98,6 +119,8 @@ fn usable(h: &Held) -> bool {
 pub(crate) struct Tracker {
     token: Eye,
     session: Eye,
+    /// the print of the file an unreadable line was last said for: said once per state of the file, not once per look.
+    told: [Option<Print>; 2],
     env: [Option<String>; 4],
     twitch: Option<Held>,
     kick: Option<Held>,
@@ -110,6 +133,7 @@ impl Tracker {
         let mut t = Tracker {
             token: Eye::new(token),
             session: Eye::new(session),
+            told: [None; 2],
             env,
             twitch: None,
             kick: None,
@@ -147,7 +171,7 @@ impl Tracker {
 
     fn token_moved(&mut self, out: &mut Vec<Change>) {
         let Some((tw, kk)) = self.logins() else {
-            return out.push(Change::Unreadable("token"));
+            return self.unreadable(0, out);
         };
         let mut bad = false;
         let mut take = |was: &mut Option<Held>, now: Option<Held>, mk: fn(Held) -> Change| {
@@ -165,7 +189,20 @@ impl Tracker {
         take(&mut self.twitch, tw, Change::Twitch);
         take(&mut self.kick, kk, Change::Kick);
         if bad {
-            out.push(Change::Unreadable("token"));
+            self.unreadable(0, out);
+        }
+    }
+
+    /// the file (0 = token, 1 = session) cannot be used: said once for the file as it is.
+    fn unreadable(&mut self, file: usize, out: &mut Vec<Change>) {
+        let eye = if file == 0 {
+            &self.token
+        } else {
+            &self.session
+        };
+        if self.told[file] != eye.taken || eye.taken.is_none() {
+            self.told[file] = eye.taken;
+            out.push(Change::Unreadable(["token", "session"][file]));
         }
     }
 
@@ -178,7 +215,7 @@ impl Tracker {
                 self.hs = Some(s.clone());
                 out.push(Change::Heatsync(s));
             }
-            Err(()) => out.push(Change::Unreadable("session")),
+            Err(()) => self.unreadable(1, out),
         }
     }
 }

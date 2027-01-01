@@ -227,3 +227,57 @@ fn a_login_written_by_the_login_command_is_seen_through_its_rename() {
     assert_eq!(looks(&mut t), vec![Change::Twitch(amy("A2"))]);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+fn stamp(p: &Path, at: SystemTime) {
+    let f = std::fs::OpenOptions::new().write(true).open(p).unwrap();
+    f.set_modified(at).unwrap();
+}
+
+#[test]
+fn a_rewrite_of_the_same_size_in_the_same_clock_tick_is_still_seen() {
+    // a coarse clock (windows stamps files to the system tick, fat to two seconds) gives two writes one time,
+    // and a rename there keeps no inode to tell them by: size and time come out the same
+    let d = dir("tick");
+    put_session(&d, &text("T1"), 0o600);
+    let at = SystemTime::now();
+    stamp(&d.join("session"), at);
+    let mut t = tracker(&d);
+    put_session(&d, &text("T2"), 0o600);
+    stamp(&d.join("session"), at);
+    assert_eq!(looks(&mut t), vec![Change::Heatsync(session("T2"))]);
+    assert!(looks(&mut t).is_empty());
+    // the same for the token file
+    log_in(&d, Platform::Twitch, &amy("A1"));
+    let at = SystemTime::now();
+    stamp(&d.join("token"), at);
+    let mut t = tracker(&d);
+    log_in(&d, Platform::Twitch, &amy("A2"));
+    stamp(&d.join("token"), at);
+    assert_eq!(looks(&mut t), vec![Change::Twitch(amy("A2"))]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_file_is_read_again_only_while_it_is_fresh() {
+    let d = dir("fresh");
+    put_session(&d, &text("T1"), 0o600);
+    let mut fresh = Eye::new(d.join("session"));
+    assert!(
+        fresh.settled() && fresh.settled(),
+        "a moment old: looked at again"
+    );
+    stamp(
+        &d.join("session"),
+        SystemTime::now() - Duration::from_secs(3600),
+    );
+    assert!(!fresh.settled(), "a moved print waits a look");
+    assert!(
+        fresh.settled(),
+        "the look that sees it aged is the last read"
+    );
+    assert!(
+        !fresh.settled() && !fresh.settled(),
+        "an old file is only stat'ed"
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}
