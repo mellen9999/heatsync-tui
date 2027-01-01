@@ -283,6 +283,26 @@ fn x_removes_a_saved_picture_the_room_draws_at_another_size() {
 }
 
 #[test]
+fn f_pins_the_emote_and_f_again_takes_it_off() {
+    // the same favorites the emote list keeps (one store, this machine's, the account's behind it)
+    let mut a = app("PogU");
+    assert!(!crate::shelf::pinned(&a, &em("PogU", "7tv", ULID)));
+    menu(&mut a);
+    press(&mut a, 'f');
+    assert_eq!(a.status.as_deref(), Some("pinned PogU"));
+    assert!(crate::shelf::pinned(&a, &em("PogU", "7tv", ULID)));
+    assert!(a.emote_menu.is_none());
+    // the menu says what f would do now
+    press(&mut a, 'e');
+    assert_eq!(crate::emotemenu::fav_words(&a), "draw.h_unfavorite");
+    press(&mut a, 'f');
+    assert_eq!(a.status.as_deref(), Some("unpinned PogU"));
+    assert!(!crate::shelf::pinned(&a, &em("PogU", "7tv", ULID)));
+    press(&mut a, 'e');
+    assert_eq!(crate::emotemenu::fav_words(&a), "draw.h_favorite");
+}
+
+#[test]
 fn b_blocks_the_one_the_menu_points_at() {
     // the block store is process-wide: an emote of this test's own
     let mut a = app("PogU Kappa");

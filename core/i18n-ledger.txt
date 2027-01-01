@@ -210,6 +210,7 @@ draw.h_dm	641cdb3a	44571135
 draw.h_done	26f38071	fa6c842b
 draw.h_edit	5be7d591	0109095e
 draw.h_emote	65eea2ce	4d51dfc4
+draw.h_favorite	2ca135cd	c3230cfd
 draw.h_filter	c7e16877	26cad514
 draw.h_followevents	12d8e384	5db20f2f
 draw.h_follows	e7aa2317	bacfdfee
@@ -247,6 +248,7 @@ draw.h_stats	6a311cec	bb818a28
 draw.h_thread	a2026671	2da648fb
 draw.h_timeout	97f68388	9fe52adc
 draw.h_type	5127f14d	fb7f5db5
+draw.h_unfavorite	b96409b6	15df1b6f
 draw.h_watch	5fb7b228	9493d4fa
 draw.h_whisper	ee925bed	65d66a88
 draw.h_yank	7436a488	67dd2725

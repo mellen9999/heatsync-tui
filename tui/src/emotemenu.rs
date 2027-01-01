@@ -14,6 +14,7 @@ use ratatui::text::Span;
 
 use crate::app::{App, InputMode};
 use crate::palette;
+use crate::shelf::Pinned;
 
 /// the emotes of the line the menu was opened on, and the one it points at.
 pub(crate) struct Menu {
@@ -88,7 +89,7 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
         KeyCode::Char('l') | KeyCode::Right | KeyCode::Tab => menu.at = (menu.at + 1) % n,
         KeyCode::Char('h') | KeyCode::Left | KeyCode::BackTab => menu.at = (menu.at + n - 1) % n,
         KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('e') => app.emote_menu = None,
-        KeyCode::Char(c @ ('y' | 'o' | 'a' | 'r' | 'x' | 'b')) => {
+        KeyCode::Char(c @ ('y' | 'o' | 'a' | 'r' | 'x' | 'b' | 'f')) => {
             let e = menu.current().clone();
             app.emote_menu = None;
             act(app, c, e);
@@ -118,7 +119,23 @@ fn act(app: &mut App, what: char, e: Emote) {
             app.status = None;
         }
         'x' => crate::inventory::emote_cmd(app, EmoteOp::Rm(e.name)),
+        // the same favorites the emote list keeps: one store, this machine's, the account's behind it
+        'f' => {
+            let words = match crate::shelf::toggle(app, &e) {
+                Pinned::Added => "emotes.pinned",
+                Pinned::Removed => "emotes.unpinned",
+            };
+            app.status = Some(trf(words, &[("name", &e.name)]));
+        }
         _ => app.status = crate::blocks::block_emote(app, &e),
+    }
+}
+
+/// what `f` would do to the emote the menu points at: the footer's word for it.
+pub(crate) fn fav_words(app: &App) -> &'static str {
+    match app.emote_menu.as_ref() {
+        Some(m) if crate::shelf::pinned(app, m.current()) => "draw.h_unfavorite",
+        _ => "draw.h_favorite",
     }
 }
 

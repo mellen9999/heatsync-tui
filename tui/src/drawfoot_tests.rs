@@ -893,6 +893,8 @@ fn the_emote_menus_action_words_are_bold_in_the_maps_colour() {
     let mut acts = EMOTE_ACTS.to_vec();
     acts.push(("a", "draw.h_add", "add_to_set"));
     acts.push(("x", "draw.h_remove", "remove_from_set"));
+    // favorites: pin and unpin are the map's own ids
+    acts.push(("f", "draw.h_favorite", "pin"));
     action_words_wear_the_map_in(&a, &acts, &[("hl", "draw.h_move"), ("esc", "draw.h_close")]);
 }
 

@@ -1920,6 +1920,11 @@ pub(crate) fn draw_footer(
         for pair in [
             act_hint("a", "draw.h_add", "add_to_set"),
             act_hint("x", "draw.h_remove", "remove_from_set"),
+            if crate::emotemenu::fav_words(app) == "draw.h_unfavorite" {
+                act_hint("f", "draw.h_unfavorite", "unpin")
+            } else {
+                act_hint("f", "draw.h_favorite", "pin")
+            },
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);

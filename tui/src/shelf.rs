@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 
 use heatsync_core::emote::Emote;
 use heatsync_core::favorites::{self, Favorites, Recents, Toggled};
+use heatsync_core::law::key_of;
 
 use crate::app::{App, Feed};
 
@@ -75,6 +76,11 @@ impl State {
 /// is a heatsync login here: the account's pins are shown, and changes go to it.
 fn signed(app: &App) -> bool {
     app.hs.is_some()
+}
+
+/// is `e` pinned now (the account's or this machine's, as `favorites` shows them).
+pub(crate) fn pinned(app: &App, e: &Emote) -> bool {
+    app.shelf.favs.has(&key_of(e), signed(app))
 }
 
 /// the pins to show: the account's and this machine's with a login here, only this machine's without one.
