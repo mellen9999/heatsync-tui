@@ -87,7 +87,8 @@ fn frame_bytes(a: &App, w: u16, h: u16) -> (Vec<String>, Vec<u8>) {
 /// and how many rows it is tall (its raster height, or `height=`, over the 16px cells the test store lays
 /// out on).
 fn placed(out: &[u8]) -> Vec<(u16, u16, u16)> {
-    let text = String::from_utf8_lossy(out);
+    let out = unwrapped(out);
+    let text = String::from_utf8_lossy(&out);
     let mut found = Vec::new();
     let mut rest: &str = &text;
     loop {
@@ -137,7 +138,8 @@ fn cursor_move(head: &str) -> (u16, u16) {
 /// on? a sixel that ends its band with a graphics newline does (xterm and contour move the cursor down for
 /// it), and so does an iterm2 image that is not asked to leave the cursor.
 fn escape_moves_cursor(out: &[u8]) -> bool {
-    let text = String::from_utf8_lossy(out);
+    let out = unwrapped(out);
+    let text = String::from_utf8_lossy(&out);
     let sixel = text
         .split("\x1bP")
         .skip(1)
@@ -151,10 +153,14 @@ fn escape_moves_cursor(out: &[u8]) -> bool {
     sixel || iterm
 }
 
-/// the terminals that leave the cursor on a picture's last row (emote/lastrow.rs): foot and the bare sixel
+/// the terminals that leave the cursor on a picture's last row (emote/lastrow.rs), and tmux with a way around it: foot and the bare sixel
 /// ones, foot around tmux, wezterm and iterm2, mlterm with 8452 on. the box's picture stands inside the bar.
-fn inline_kinds() -> [(&'static str, EmoteStore); 4] {
+fn inline_kinds() -> [(&'static str, EmoteStore); 5] {
     [
+        (
+            "tmux, passthrough on",
+            EmoteStore::test_store(8, 16).test_in_tmux_passing(),
+        ),
         ("sixel", EmoteStore::test_store(8, 16).test_flattening()),
         (
             "around tmux",
@@ -221,11 +227,86 @@ fn the_stack_is_lifted_a_row_where_a_picture_on_the_last_row_scrolls() {
         // the picture is lifted a row: the box is the block plus its text row, which is the window's last
         // row and shows the words under the picture, so nothing is blank under the box
         assert_eq!(row + tall, H - 1, "{name}: {rows:#?}");
+        // and the words are the draft's, whole: a picture narrower than its word never cuts the word short
         assert!(
-            rows[usize::from(H - 1)].contains("Kapp"),
+            rows[usize::from(H - 1)].contains("Kappa fog0"),
             "{name}: {rows:#?}"
         );
     }
+}
+
+/// the bytes with every `DCS tmux;` passthrough opened: what tmux hands the outer terminal (its escapes are
+/// doubled inside, and the first lone ST ends it).
+fn unwrapped(out: &[u8]) -> Vec<u8> {
+    let mut got = Vec::new();
+    let mut i = 0;
+    while i < out.len() {
+        if out[i..].starts_with(b"\x1bPtmux;") {
+            i += 7;
+            while i < out.len() {
+                match (out[i], out.get(i + 1)) {
+                    (0x1b, Some(0x1b)) => {
+                        got.push(0x1b);
+                        i += 2;
+                    }
+                    (0x1b, Some(b'\\')) => {
+                        i += 2;
+                        break;
+                    }
+                    (c, _) => {
+                        got.push(c);
+                        i += 1;
+                    }
+                }
+            }
+        } else {
+            got.push(out[i]);
+            i += 1;
+        }
+    }
+    got
+}
+
+#[test]
+fn inside_tmux_with_passthrough_the_picture_goes_around_tmux_onto_the_bar() {
+    let a = app(
+        "hi Kappa fog0",
+        ready(EmoteStore::test_store(8, 16).test_in_tmux_passing()),
+    );
+    let (rows, out) = frame_bytes(&a, W, H);
+    let text = String::from_utf8_lossy(&out);
+    // tmux never sees a picture: every sixel is inside a passthrough, behind the pad that lets tmux draw first
+    assert_eq!(text.matches("\x1bPtmux;").count(), 1, "{text:?}");
+    let pad = text.find('\0').expect("behind the pad");
+    assert!(text.find("\x1bPtmux;").unwrap() > pad, "{text:?}");
+    // the picture ends on the window's last row, at its word's column, and the bar holds the draft
+    let pics = placed(&unwrapped(&out));
+    assert_eq!(pics.len(), 1, "{pics:?}");
+    let (row, tall, col) = pics[0];
+    assert_eq!(row + tall, H, "{rows:#?}");
+    let bar = &rows[usize::from(H - 1)];
+    assert_eq!(usize::from(col), bar.find("hi ").unwrap() + 3, "{rows:#?}");
+    assert!(bar.starts_with("hi "), "{rows:#?}");
+    assert!(!escape_moves_cursor(&unwrapped(&out)), "{text:?}");
+    assert!(
+        !rows.iter().any(|r| r.contains("Kapp")),
+        "no words above the bar: {rows:#?}"
+    );
+}
+
+#[test]
+fn a_pane_the_terminal_is_not_showing_gets_no_picture_and_is_asked_again() {
+    if std::env::var_os("TMUX_PANE").is_some() {
+        return; // the offset would be asked of the real tmux around this test
+    }
+    let mut s = EmoteStore::test_store(8, 16).test_in_tmux_passing();
+    s.forget_pane_offset();
+    let a = app("hi Kappa fog0", ready(s));
+    let (_, out) = frame_bytes(&a, W, H);
+    assert!(
+        !String::from_utf8_lossy(&out).contains("\x1bP"),
+        "no place to draw into: nothing written, and never to tmux"
+    );
 }
 
 #[test]
@@ -618,4 +699,15 @@ fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
             }
         }
     }
+}
+
+#[test]
+fn tmux_that_will_not_pass_pictures_keeps_the_box_lifted_and_the_app_says_how_to_change_it() {
+    let off = EmoteStore::test_store(8, 16).test_in_tmux();
+    assert!(off.lifts_box() && off.wants_passthrough());
+    let on = EmoteStore::test_store(8, 16).test_in_tmux_passing();
+    assert!(!on.lifts_box() && !on.wants_passthrough());
+    // a terminal that draws inline has nothing to ask tmux for
+    let foot = EmoteStore::test_store(8, 16).test_flattening();
+    assert!(!foot.lifts_box() && !foot.wants_passthrough());
 }

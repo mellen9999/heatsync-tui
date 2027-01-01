@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=niciun rând de-al lor aici · youtube moderează o 
 copy.tmux_only=copiat doar în tmux · lipește cu tasta ta tmux, apoi ]
 tmux.focus_hint=tmux nu îi spune lui heatsync când părăsești această fereastră, așa că clopoțelul de absență tace · adaugă `set -g focus-events on` în ~/.tmux.conf
 tmux.palette_hint=tmux reține culorile exacte ale consolei · adaugă `set -g allow-passthrough on` în ~/.tmux.conf (până atunci se văd culorile consolei)
+tmux.pass_hint=în tmux imaginea emote-ului stă deasupra barei de scriere · adaugă `set -g allow-passthrough on` în ~/.tmux.conf ca să intre în ea
 keys.feed=fila feed are postările celor pe care îi urmărești, /feed hot și /feed new le arată pe ale tuturor · scrie ca să postezi, fără autentificare · /feed hot|new|following|mine|#tag schimbă vederea
 slash.d_watch=urmărește transmisiunea live a acestui tab: pe consola linux rulează aici în culori, pe desktop într-o fereastră mpv
 keys.watch=urmărește transmisiunea live a acestui tab (p sau esc o oprește pe consolă)

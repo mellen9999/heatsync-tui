@@ -312,6 +312,10 @@ pub struct EmoteStore {
     native: bool,
     /// what this terminal does for a picture that ends on the screen's last row (see lastrow.rs).
     last_row: LastRow,
+    /// tmux draws sixel itself and its pane would scroll for a picture on the last row, but passthrough is on:
+    /// the box's picture (the one picture that reaches the last row) goes around tmux to the terminal, which
+    /// does not scroll for it, and tmux's grid never holds it (see `blit`)
+    box_around: bool,
     /// pictures one frame may hold while it does (see picbudget.rs), asked of this tmux once at start
     cap: usize,
     outer_ok: Arc<AtomicBool>,
@@ -492,6 +496,10 @@ impl EmoteStore {
                 has,
             )
         };
+        // asked once, here, after the library switched the pane's passthrough on: never per key
+        let box_around = native
+            && last_row == LastRow::Scrolls
+            && crate::tmuxenv::ask().is_some_and(|f| f.passes_pictures());
         let (jobs_tx, done_rx) = start_pools(&picker, ch, wrap, LOADERS);
         let outer_ok = Arc::new(AtomicBool::new(true));
         let pane_off = Arc::new(AtomicU32::new(NO_OFFSET));
@@ -522,6 +530,7 @@ impl EmoteStore {
             tmux,
             native,
             last_row,
+            box_around,
             cap: if native {
                 crate::picbudget::ask_cap()
             } else {
@@ -953,6 +962,30 @@ impl EmoteStore {
         self.leaves_cursor_below() && self.last_row == LastRow::Scrolls
     }
 
+    /// does the box stand one row taller, its picture above the text row (`draw::lifts`)? where a picture on
+    /// the last row scrolls, unless it can go around tmux instead (`box_around`).
+    pub fn lifts_box(&self) -> bool {
+        self.scrolls_on_last_row() && !self.box_around
+    }
+
+    /// tmux draws sixel itself and would scroll for the box's picture, and nothing lets it go around tmux (its
+    /// passthrough is off): the box stays lifted, and the app says how to put the picture inside the bar.
+    pub fn wants_passthrough(&self) -> bool {
+        self.tmux
+            && self.native
+            && self.proto == ProtocolType::Sixel
+            && self.last_row == LastRow::Scrolls
+            && !self.box_around
+    }
+
+    /// tmux drew the screen again under us (the window or pane came back): the box's picture, which tmux does
+    /// not hold, is written by the next frame.
+    pub fn box_lost(&self) {
+        if self.box_around {
+            self.blit.borrow_mut().forget_last_row();
+        }
+    }
+
     /// this terminal needs DECSET 8452 for a picture on the last row (`lastrow::on`).
     pub fn wants_8452(&self) -> bool {
         self.proto == ProtocolType::Sixel && self.last_row == LastRow::NeedsMode
@@ -999,9 +1032,9 @@ impl EmoteStore {
     /// everything, so everything is re-emitted).
     pub fn blit(&self, area: Rect, out: &mut impl std::io::Write) -> std::io::Result<()> {
         if self.last_area.replace(area) != area {
-            // resized or moved: the offset is stale until the watcher re-asks.
-            self.pane_off.store(NO_OFFSET, Ordering::Relaxed);
+            // resized or moved: the offset is stale until the watcher re-asks (no watcher, no one to ask)
             if let Some(w) = &self.watcher {
+                self.pane_off.store(NO_OFFSET, Ordering::Relaxed);
                 w.unpark();
             }
         }
@@ -1020,7 +1053,9 @@ impl EmoteStore {
         }
         // the frames written again once tmux has drawn its own copies (see Blitter::take_emits) go
         // last, behind `AFTER_TMUX`
-        let (after, emits): (Vec<_>, Vec<_>) = emits.into_iter().partition(|q| q.after);
+        let on_last = |q: &super::blit::Queued| self.box_around && q.rect.bottom() >= area.bottom();
+        let (after, emits): (Vec<_>, Vec<_>) =
+            emits.into_iter().partition(|q| q.after || on_last(q));
         let first_after = emits.len();
         // every picture that goes around tmux in this frame leaves in one passthrough (see `Around`):
         // it is sent when something else is written (order stays as queued), and before the pad
@@ -1046,7 +1081,7 @@ impl EmoteStore {
             // its cursor by scrolling the whole screen up (the tabs go off the top and the diff never
             // writes them back). the layout keeps such a picture off that row (`draw::ui`); this is the
             // net under it, for a screen too short to lift it
-            if self.scrolls_on_last_row() && q.rect.bottom() >= area.bottom() {
+            if self.scrolls_on_last_row() && !self.box_around && q.rect.bottom() >= area.bottom() {
                 continue;
             }
             if let Protocol::ITerm2(i) = &f.proto {
@@ -1088,6 +1123,36 @@ impl EmoteStore {
                 // the picture's transparent pixels show the cells' colour, and the erase in front
                 // of it paints with the colour that is set: so the cells' own colour is set for it
                 let on = bg_sgr(q.bg);
+                if on_last(&q) {
+                    // tmux would scroll its pane for a picture on the last row, so this one never goes
+                    // to tmux: it goes around, behind the pad (tmux has drawn the bar's row by then), and
+                    // lands where the offset says. no offset (the pane is not the one on screen): nothing
+                    // to draw into, and nothing remembered as drawn
+                    let o = off.get(|| {
+                        let o = pane_offset();
+                        if let Some((x, y)) = o {
+                            self.pane_off
+                                .store(u32::from(x) << 16 | u32::from(y), Ordering::Relaxed);
+                        }
+                        o
+                    });
+                    if let Some(o) = o {
+                        let size = (q.rect.width, q.rect.height);
+                        around.push(in_place_payload(
+                            &s.data,
+                            o,
+                            (q.rect.x, q.rect.y),
+                            size,
+                            &on,
+                        ));
+                        if around.full() {
+                            send(&mut around, out)?;
+                        }
+                    } else {
+                        self.blit.borrow_mut().forget(q.rect);
+                    }
+                    continue;
+                }
                 let wrapped = off
                     .known()
                     .filter(|_| q.in_place && self.tmux && self.native)
@@ -1202,6 +1267,7 @@ impl EmoteStore {
             tmux: false,
             native: false,
             last_row: LastRow::Fine,
+            box_around: false,
             cap: crate::picbudget::TMUX,
             outer_ok: Arc::new(AtomicBool::new(true)),
             pane_off: Arc::new(AtomicU32::new(NO_OFFSET)),
@@ -1263,6 +1329,18 @@ impl EmoteStore {
     }
 
     /// the same store, inside tmux that hands the sixel to foot (nothing of it in tmux's own grid).
+    /// tmux that keeps the sixel itself, with passthrough on: the box's picture goes around it.
+    pub(crate) fn test_in_tmux_passing(mut self) -> Self {
+        self = self.test_in_tmux();
+        self.box_around = true;
+        self.pane_off.store(0, Ordering::Relaxed); // the pane is the terminal's top-left
+        self
+    }
+
+    pub(crate) fn forget_pane_offset(&mut self) {
+        self.pane_off.store(NO_OFFSET, Ordering::Relaxed);
+    }
+
     pub(crate) fn test_around_tmux(mut self) -> Self {
         self.proto = ProtocolType::Sixel;
         self.tmux = true;

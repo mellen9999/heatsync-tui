@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=nevidím tu jeho řádek · youtube moderuje člově
 copy.tmux_only=zkopírováno jen v tmuxu · vlož to klávesou tmuxu a pak ]
 tmux.focus_hint=tmux neříká heatsyncu, že jsi opustil toto okno, takže zvonek nepřítomnosti mlčí · přidej `set -g focus-events on` do ~/.tmux.conf
 tmux.palette_hint=tmux drží přesné barvy konzole zpátky · přidej `set -g allow-passthrough on` do ~/.tmux.conf (do té doby platí barvy konzole)
+tmux.pass_hint=v tmux je obrázek emotu nad vstupním řádkem · přidej `set -g allow-passthrough on` do ~/.tmux.conf a bude uvnitř
 keys.feed=karta feed jsou příspěvky lidí, které sleduješ, /feed hot a /feed new ukážou všechny · piš a přidáš příspěvek, přihlášení netřeba · /feed hot|new|following|mine|#tag změní pohled
 slash.d_watch=sleduj živý přenos tohoto tabu: na konzoli linuxu se hraje tady v barvě, na desktopu v okně mpv
 keys.watch=sleduj živý přenos tohoto tabu (p nebo esc ho na konzoli zastaví)

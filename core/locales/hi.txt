@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=यहाँ उनकी कोई पंक्त�
 copy.tmux_only=सिर्फ़ tmux के अंदर कॉपी हुआ · अपनी tmux कुंजी दबाकर फिर ] से पेस्ट करो
 tmux.focus_hint=tmux heatsync को नहीं बताता कि तुमने यह विंडो छोड़ दी, इसलिए अनुपस्थिति की घंटी चुप रहती है · ~/.tmux.conf में `set -g focus-events on` जोड़ो
 tmux.palette_hint=tmux कंसोल के सटीक रंग रोक रहा है · ~/.tmux.conf में `set -g allow-passthrough on` जोड़ें (तब तक कंसोल के अपने रंग दिखेंगे)
+tmux.pass_hint=tmux में इमोट की तस्वीर इनपुट बार के ऊपर दिखती है · उसे बार के अंदर लाने के लिए ~/.tmux.conf में `set -g allow-passthrough on` जोड़ें
 keys.feed=feed टैब में आपके फ़ॉलो किए लोगों की पोस्ट हैं, /feed hot और /feed new सबकी दिखाते हैं · पोस्ट करने के लिए लिखें, लॉगिन ज़रूरी नहीं · /feed hot|new|following|mine|#tag दृश्य बदलता है
 slash.d_watch=इस टैब की लाइव स्ट्रीम देखो: linux कंसोल पर यहीं रंगीन चलती है, डेस्कटॉप पर mpv विंडो में
 keys.watch=इस टैब की लाइव स्ट्रीम देखो (कंसोल पर p या esc रोकता है)

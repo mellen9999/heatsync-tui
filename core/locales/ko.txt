@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=여기에 그 사람의 줄이 없습니다 · youtu
 copy.tmux_only=tmux 안에만 복사했어요 · tmux 키를 누른 뒤 ] 로 붙여넣으세요
 tmux.focus_hint=tmux가 이 창을 떠난 걸 heatsync에 알려주지 않아서 자리비움 벨이 울리지 않아요 · ~/.tmux.conf 에 `set -g focus-events on` 을 추가하세요
 tmux.palette_hint=tmux가 콘솔의 정확한 색을 막고 있습니다 · ~/.tmux.conf에 `set -g allow-passthrough on`을 추가하세요 (그때까지는 콘솔 기본 색이 보입니다)
+tmux.pass_hint=tmux에서는 이모트 그림이 입력줄 위에 나옵니다 · 줄 안에 넣으려면 ~/.tmux.conf에 `set -g allow-passthrough on`을 추가하세요
 keys.feed=feed 탭은 팔로우한 사람의 글이며, /feed hot 과 /feed new 는 모두의 글을 보여줌 · 입력해서 글 올리기, 로그인 불필요 · /feed hot|new|following|mine|#tag 로 보기 전환
 slash.d_watch=이 탭의 라이브 방송 보기: linux 콘솔에서는 여기에 컬러로, 데스크톱에서는 mpv 창으로 재생
 keys.watch=이 탭의 라이브 방송 보기 (콘솔에서는 p 또는 esc로 멈춤)

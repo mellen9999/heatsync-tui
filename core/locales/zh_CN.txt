@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=这里没有对方的消息 · youtube 依据对方�
 copy.tmux_only=只复制到了 tmux 里面 · 按你的 tmux 键再按 ] 粘贴
 tmux.focus_hint=tmux 不会告诉 heatsync 你离开了这个窗口，所以离开提醒铃不会响 · 把 `set -g focus-events on` 加到 ~/.tmux.conf
 tmux.palette_hint=tmux 拦住了控制台的精确颜色 · 在 ~/.tmux.conf 加上 `set -g allow-passthrough on`(在那之前显示控制台自带的颜色)
+tmux.pass_hint=在 tmux 里表情图片显示在输入栏上方 · 在 ~/.tmux.conf 加一行 `set -g allow-passthrough on`，它就会显示在栏内
 keys.feed=feed 标签页是你关注的人的帖子，/feed hot 和 /feed new 显示所有人的 · 输入即可发帖，无需登录 · /feed hot|new|following|mine|#tag 切换视图
 slash.d_watch=观看此标签的直播: 在 linux 控制台上就在这里彩色播放, 在桌面上则用 mpv 窗口
 keys.watch=观看此标签的直播 (在控制台按 p 或 esc 停止)

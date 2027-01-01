@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=tidak ada barisnya di sini · youtube memoderasi ses
 copy.tmux_only=disalin hanya di dalam tmux · tempel dengan tombol tmux-mu, lalu ]
 tmux.focus_hint=tmux tidak memberi tahu heatsync saat kamu meninggalkan jendela ini, jadi bel saat pergi diam saja · tambahkan `set -g focus-events on` ke ~/.tmux.conf
 tmux.palette_hint=tmux menahan warna persis konsol · tambahkan `set -g allow-passthrough on` ke ~/.tmux.conf (sampai itu, warna bawaan konsol yang tampil)
+tmux.pass_hint=di tmux gambar emote berada di atas bilah input · tambahkan `set -g allow-passthrough on` ke ~/.tmux.conf agar masuk ke dalamnya
 keys.feed=tab feed berisi kiriman dari orang yang kamu ikuti, /feed hot dan /feed new menampilkan semua orang · ketik untuk memposting, tanpa login · /feed hot|new|following|mine|#tag mengganti tampilan
 slash.d_watch=tonton siaran langsung tab ini: di konsol linux diputar di sini berwarna, di desktop di jendela mpv
 keys.watch=tonton siaran langsung tab ini (p atau esc menghentikannya di konsol)

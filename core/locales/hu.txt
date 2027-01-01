@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=itt nincs tőle sor · a youtube egy általa írt so
 copy.tmux_only=csak a tmuxon belül másolva · illeszd be a tmux-billentyűddel, majd ]
 tmux.focus_hint=a tmux nem szól a heatsyncnek, ha elhagyod ezt az ablakot, ezért a távollét-csengő néma marad · add hozzá a `set -g focus-events on` sort a ~/.tmux.conf fájlhoz
 tmux.palette_hint=a tmux visszatartja a konzol pontos színeit · add hozzá a `set -g allow-passthrough on` sort a ~/.tmux.conf fájlhoz (addig a konzol saját színei látszanak)
+tmux.pass_hint=tmuxban az emote képe a beviteli sor fölött áll · add hozzá a `set -g allow-passthrough on` sort a ~/.tmux.conf-hoz, hogy a sorban legyen
 keys.feed=a feed fül az általad követettek bejegyzései, a /feed hot és a /feed new mindenkiét mutatja · írj a közzétételhez, belépés nélkül · /feed hot|new|following|mine|#tag nézetet vált
 slash.d_watch=nézd az ennek a fülnek az élő adását: linux konzolon itt játszik színesben, asztali gépen mpv-ablakban
 keys.watch=nézd az ennek a fülnek az élő adását (p vagy esc leállítja a konzolon)

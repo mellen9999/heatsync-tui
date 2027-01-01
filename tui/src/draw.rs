@@ -70,9 +70,7 @@ pub(crate) fn frame_budget(app: &App, mode: EmoteMode) -> Budget {
 /// does a box holding `pics` pictures stand one row taller on this terminal (see `ui`)? only where a picture on the
 /// last row scrolls the screen (`scrolls_on_last_row`); needs a chat row left.
 pub(crate) fn lifts(mode: EmoteMode, pics: usize, screen_h: u16) -> bool {
-    pics > 0
-        && matches!(mode, EmoteMode::Term(s) if s.scrolls_on_last_row())
-        && screen_h > EMOTE_H + 1
+    pics > 0 && matches!(mode, EmoteMode::Term(s) if s.lifts_box()) && screen_h > EMOTE_H + 1
 }
 
 /// how many of the box's send chips are drawn as logos this frame (none unless a draft is being typed on a
@@ -1727,7 +1725,7 @@ pub(crate) fn draw_footer(
         // any other has them on it
         let lifted = !pics.is_empty()
             && area.height > EMOTE_H
-            && matches!(emote_mode(app), EmoteMode::Term(s) if s.scrolls_on_last_row());
+            && matches!(emote_mode(app), EmoteMode::Term(s) if s.lifts_box());
         let text_row = Rect {
             y: area.bottom().saturating_sub(1).max(area.y),
             height: 1,

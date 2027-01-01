@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=nenhuma linha dessa pessoa aqui · o youtube modera 
 copy.tmux_only=copiado só dentro do tmux · cola com a tua tecla do tmux e depois ]
 tmux.focus_hint=o tmux não avisa o heatsync quando sais desta janela, por isso o sino de ausência fica mudo · adiciona `set -g focus-events on` ao ~/.tmux.conf
 tmux.palette_hint=o tmux retém as cores exatas da consola · adiciona `set -g allow-passthrough on` ao ~/.tmux.conf (até lá veem-se as cores da própria consola)
+tmux.pass_hint=no tmux a imagem do emote fica por cima da barra de entrada · acrescenta `set -g allow-passthrough on` ao ~/.tmux.conf para ficar dentro
 keys.feed=o separador feed mostra as publicações de quem segues, /feed hot e /feed new mostram as de todos · escreve para publicar, sem iniciar sessão · /feed hot|new|following|mine|#tag muda a vista
 slash.d_watch=vê a emissão em direto deste separador: na consola do linux passa aqui a cores, num ambiente de trabalho numa janela do mpv
 keys.watch=vê a emissão em direto deste separador (p ou esc pára na consola)

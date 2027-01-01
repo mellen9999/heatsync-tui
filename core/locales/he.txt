@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=אין כאן שורה שלו · יוטיוב מנה
 copy.tmux_only=הועתק רק בתוך tmux · הדבק עם מקש ה-tmux שלך ואז ]
 tmux.focus_hint=tmux לא אומר ל-heatsync מתי עזבת את החלון הזה, אז פעמון ההיעדרות שותק · הוסף `set -g focus-events on` אל ~/.tmux.conf
 tmux.palette_hint=tmux מונע את צבעי הקונסולה המדויקים · הוסף `set -g allow-passthrough on` ל-~/.tmux.conf (עד אז מוצגים צבעי הקונסולה עצמה)
+tmux.pass_hint=ב-tmux תמונת האימוט יושבת מעל שורת ההקלדה · הוסף `set -g allow-passthrough on` אל ~/.tmux.conf כדי שתהיה בתוכה
 keys.feed=לשונית feed היא פוסטים של אנשים שאתה עוקב אחריהם, /feed hot ו-/feed new מראים את כולם · כתוב כדי לפרסם, בלי התחברות · /feed hot|new|following|mine|#tag מחליף תצוגה
 slash.d_watch=צפה בשידור החי של הלשונית הזו: בקונסולת לינוקס הוא מתנגן כאן בצבע, בשולחן עבודה בחלון mpv
 keys.watch=צפה בשידור החי של הלשונית הזו (p או esc עוצרים אותו בקונסולה)

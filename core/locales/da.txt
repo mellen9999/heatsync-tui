@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=ingen linje fra dem her · youtube modererer en pers
 copy.tmux_only=kun kopieret inde i tmux · sæt det ind med din tmux-tast og så ]
 tmux.focus_hint=tmux fortæller ikke heatsync, når du forlader dette vindue, så fraværsklokken er stille · tilføj `set -g focus-events on` til ~/.tmux.conf
 tmux.palette_hint=tmux holder konsollens præcise farver tilbage · tilføj `set -g allow-passthrough on` til ~/.tmux.conf (indtil da vises konsollens egne farver)
+tmux.pass_hint=i tmux står emote-billedet over skrivelinjen · tilføj `set -g allow-passthrough on` til ~/.tmux.conf, så står det inde i den
 keys.feed=feed-fanen er opslag fra dem du følger, /feed hot og /feed new viser alle · skriv for at poste, ingen login nødvendig · /feed hot|new|following|mine|#tag skifter visning
 slash.d_watch=se denne fanes livestream: på linux-konsollen afspilles den her i farver, på et skrivebord i et mpv-vindue
 keys.watch=se denne fanes livestream (p eller esc stopper den på konsollen)

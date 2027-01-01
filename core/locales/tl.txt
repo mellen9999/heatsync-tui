@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=walang linya nila rito · minomoderate ng youtube an
 copy.tmux_only=nakopya lang sa loob ng tmux · i-paste gamit ang tmux key mo, tapos ]
 tmux.focus_hint=hindi sinasabi ng tmux sa heatsync kapag umalis ka sa window na ito, kaya tahimik ang away bell · idagdag ang `set -g focus-events on` sa ~/.tmux.conf
 tmux.palette_hint=pinipigilan ng tmux ang eksaktong kulay ng console · idagdag ang `set -g allow-passthrough on` sa ~/.tmux.conf (hanggang doon, kulay ng console mismo ang makikita)
+tmux.pass_hint=sa tmux ang larawan ng emote ay nasa itaas ng input bar · idagdag ang `set -g allow-passthrough on` sa ~/.tmux.conf para mapunta ito sa loob
 keys.feed=ang feed tab ay mga post ng mga sinusundan mo, ipinapakita ng /feed hot at /feed new ang sa lahat · mag-type para mag-post, hindi kailangan ng login · /feed hot|new|following|mine|#tag nagpapalit ng view
 slash.d_watch=panoorin ang live stream ng tab na ito: sa linux console ay tumutugtog dito nang may kulay, sa desktop ay sa isang mpv window
 keys.watch=panoorin ang live stream ng tab na ito (pinapatigil ito ng p o esc sa console)

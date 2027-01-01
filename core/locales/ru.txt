@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=здесь нет его строки · youtube м�
 copy.tmux_only=скопировано только внутри tmux · вставь клавишей tmux, потом ]
 tmux.focus_hint=tmux не сообщает heatsync, что ты ушёл из этого окна, поэтому звонок отсутствия молчит · добавь `set -g focus-events on` в ~/.tmux.conf
 tmux.palette_hint=tmux задерживает точные цвета консоли · добавь `set -g allow-passthrough on` в ~/.tmux.conf (до тех пор видны собственные цвета консоли)
+tmux.pass_hint=в tmux картинка эмоута стоит над строкой ввода · добавь `set -g allow-passthrough on` в ~/.tmux.conf, и она окажется внутри
 keys.feed=вкладка feed показывает посты тех, на кого ты подписан, /feed hot и /feed new показывают всех · пиши, чтобы опубликовать, вход не нужен · /feed hot|new|following|mine|#tag меняет вид
 slash.d_watch=смотри прямой эфир этой вкладки: на консоли linux он идёт здесь в цвете, на десктопе в окне mpv
 keys.watch=смотри прямой эфир этой вкладки (p или esc останавливает на консоли)

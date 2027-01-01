@@ -49,6 +49,11 @@ impl Facts {
         }
     }
 
+    /// a picture can go around tmux to the terminal: `allow-passthrough` is on for this pane.
+    pub(crate) fn passes_pictures(&self) -> bool {
+        matches!(self.passthrough.as_str(), "on" | "all")
+    }
+
     /// the attached client is the linux console itself: its terminal says `linux`, or its own tty is a
     /// console one (`/dev/tty1`; a terminal emulator's is `/dev/pts/N`).
     pub(crate) fn on_the_console(&self) -> bool {

@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=няма негов ред тук · youtube мод�
 copy.tmux_only=копирано само в tmux · постави го с клавиша на tmux, после ]
 tmux.focus_hint=tmux не казва на heatsync кога напускаш този прозорец, затова звънецът за отсъствие мълчи · добави `set -g focus-events on` в ~/.tmux.conf
 tmux.palette_hint=tmux задържа точните цветове на конзолата · добави `set -g allow-passthrough on` в ~/.tmux.conf (дотогава се виждат собствените цветове на конзолата)
+tmux.pass_hint=в tmux картинката на емотиконата стои над лентата за писане · добави `set -g allow-passthrough on` в ~/.tmux.conf, за да е вътре в нея
 keys.feed=табът feed са публикациите на хората, които следваш, а /feed hot и /feed new показват всички · пиши, за да публикуваш, без вход · /feed hot|new|following|mine|#tag сменя изгледа
 slash.d_watch=гледай стрийма на този таб на живо: на конзолата на linux върви тук на цветно, на десктоп в mpv прозорец
 keys.watch=гледай стрийма на този таб на живо (p или esc го спира на конзолата)

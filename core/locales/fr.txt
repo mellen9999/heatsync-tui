@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=aucune ligne de cette personne ici · youtube modèr
 copy.tmux_only=copié dans tmux seulement · colle avec ta touche tmux, puis ]
 tmux.focus_hint=tmux ne dit pas à heatsync quand tu quittes cette fenêtre, donc la cloche d'absence reste muette · ajoute `set -g focus-events on` dans ~/.tmux.conf
 tmux.palette_hint=tmux retient les couleurs exactes de la console · ajoute `set -g allow-passthrough on` à ~/.tmux.conf (d'ici là, ce sont les couleurs de la console)
+tmux.pass_hint=dans tmux l'image de l'emote reste au-dessus de la barre de saisie · ajoute `set -g allow-passthrough on` à ~/.tmux.conf pour qu'elle soit dedans
 keys.feed=l'onglet feed montre les publications des gens que tu suis, /feed hot et /feed new montrent celles de tout le monde · écris pour publier, sans connexion · /feed hot|new|following|mine|#tag change la vue
 slash.d_watch=regarde le direct de cet onglet : sur la console linux il se joue ici en couleur, sur un bureau dans une fenêtre mpv
 keys.watch=regarde le direct de cet onglet (p ou esc l'arrête sur la console)

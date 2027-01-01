@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=täällä ei ole heidän riviään · youtube modero
 copy.tmux_only=kopioitu vain tmuxin sisälle · liitä tmuxin näppäimellä ja sitten ]
 tmux.focus_hint=tmux ei kerro heatsyncille, kun poistut tästä ikkunasta, joten poissaolokello on hiljaa · lisää `set -g focus-events on` tiedostoon ~/.tmux.conf
 tmux.palette_hint=tmux pidättää konsolin tarkat värit · lisää `set -g allow-passthrough on` tiedostoon ~/.tmux.conf (siihen asti näkyvät konsolin omat värit)
+tmux.pass_hint=tmuxissa emoten kuva on syöttörivin yläpuolella · lisää `set -g allow-passthrough on` tiedostoon ~/.tmux.conf, niin se on rivin sisällä
 keys.feed=feed-välilehti on seuraamiesi julkaisut, /feed hot ja /feed new näyttävät kaikkien · kirjoita julkaistaksesi, kirjautumista ei tarvita · /feed hot|new|following|mine|#tag vaihtaa näkymän
 slash.d_watch=katso tämän välilehden livelähetystä: linuxin konsolilla se toistuu tässä värillisenä, työpöydällä mpv-ikkunassa
 keys.watch=katso tämän välilehden livelähetystä (p tai esc pysäyttää sen konsolilla)

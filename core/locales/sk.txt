@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=nevidím tu jeho riadok · youtube moderuje človeka
 copy.tmux_only=skopírované len v tmuxe · vlož klávesom tmuxu a potom ]
 tmux.focus_hint=tmux nehovorí heatsyncu, že si opustil toto okno, takže zvonček neprítomnosti mlčí · pridaj `set -g focus-events on` do ~/.tmux.conf
 tmux.palette_hint=tmux zadržiava presné farby konzoly · pridaj `set -g allow-passthrough on` do ~/.tmux.conf (dovtedy platia farby konzoly)
+tmux.pass_hint=v tmuxe je obrázok emotu nad vstupným riadkom · pridaj `set -g allow-passthrough on` do ~/.tmux.conf a bude vnútri
 keys.feed=karta feed sú príspevky ľudí, ktorých sleduješ, /feed hot a /feed new ukážu všetkých · píš a pridáš príspevok, prihlásenie netreba · /feed hot|new|following|mine|#tag zmení pohľad
 slash.d_watch=sleduj živé vysielanie tejto karty: na konzole linuxu sa hrá tu vo farbe, na desktope v okne mpv
 keys.watch=sleduj živé vysielanie tejto karty (p alebo esc ho na konzole zastaví)

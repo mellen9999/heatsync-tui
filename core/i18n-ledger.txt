@@ -1511,6 +1511,7 @@ tags.unfollowed	0d46a01f	16a65168
 tags.unknown	7c5d648e	a184f186
 tmux.focus_hint	be9274ea	5d533857
 tmux.palette_hint	44544b01	ac8cafd2
+tmux.pass_hint	2fd4a19f	1f417be3
 tour.c1	9f9359de	c46dc349
 tour.c2	2f2a4242	50c44fba
 tour.c3	c48838a4	6deedd36

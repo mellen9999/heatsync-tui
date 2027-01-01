@@ -57,6 +57,9 @@ pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<B
     let typing = app.line.mode() == edit::Mode::Insert;
     let chars = |bytes: usize| text[..bytes].chars().count();
     let set: &EmoteSet = &app.emotes[app.focus];
+    // a lifted box (the picture above its text row) holds its word's own cells in the text row: the row
+    // reads as the draft, whole, and the picture above stands over them (`words_under`)
+    let lifted = matches!(mode, EmoteMode::Term(s) if s.lifts_box());
     let pics: Vec<BoxPic> = stack_ranges(&text, set, &refs(app, &text))
         .into_iter()
         .filter_map(|(r, stack)| {
@@ -64,6 +67,8 @@ pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<B
             let w = mode.cells(&key)?;
             let (lo, hi) = (chars(r.start), chars(r.end));
             let inside = typing && lo < at && at < hi;
+            let words = u16::try_from(hi - lo).unwrap_or(u16::MAX);
+            let w = if lifted { w.max(words) } else { w };
             (!inside).then_some(BoxPic { lo, hi, key, w })
         })
         .collect();

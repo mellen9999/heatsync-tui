@@ -485,10 +485,16 @@ fn main() -> io::Result<()> {
         Some("--version") | Some("-V") => {
             // a person at a terminal sees `beta` after it, reversed; a pipe (the release check, a bug
             // report script) gets the bare line it always did
+            // and the commit it was built from, when git was there to say
             let beta = if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
-                " \x1b[7m beta \x1b[0m"
+                format!(
+                    " \x1b[7m beta \x1b[0m {}",
+                    option_env!("HS_BUILD_SHA").unwrap_or("")
+                )
+                .trim_end()
+                .to_string()
             } else {
-                ""
+                String::new()
             };
             println!(
                 "{} {}{beta}",
@@ -863,6 +869,15 @@ fn chat(args: &[String]) -> io::Result<()> {
         let hint = tmuxenv::started()
             .and_then(|f| f.hint(wants_away, app.alerts.notify, app.store.is_some()));
         app.status = hint.map(|k| heatsync_core::i18n::tr(k).to_string());
+    }
+    // the picture in the input bar sits above it where tmux will not pass pictures on: said once
+    if app.status.is_none()
+        && app
+            .store
+            .as_ref()
+            .is_some_and(emote::render::EmoteStore::wants_passthrough)
+    {
+        app.status = Some(heatsync_core::i18n::tr("tmux.pass_hint").to_string());
     }
     // tmux holds the console's colours back: said once, with the line that lets them out
     if app.status.is_none() && palette == conpal::Start::Blocked {
@@ -1777,6 +1792,9 @@ fn run(
                 }
                 Event::FocusGained => {
                     app.alerts.focus(true);
+                    if let Some(store) = &app.store {
+                        store.box_lost();
+                    }
                     tmuxenv::nudge();
                     conpal::refresh();
                     if let Some(fb) = &app.fb {

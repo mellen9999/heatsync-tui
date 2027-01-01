@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=hier staat geen regel van hen · youtube modereert i
 copy.tmux_only=alleen in tmux gekopieerd · plak met je tmux-toets en dan ]
 tmux.focus_hint=tmux vertelt heatsync niet dat je dit venster verlaat, dus de afwezigheidsbel blijft stil · zet `set -g focus-events on` in ~/.tmux.conf
 tmux.palette_hint=tmux houdt de exacte consolekleuren tegen · voeg `set -g allow-passthrough on` toe aan ~/.tmux.conf (tot dan zie je de eigen kleuren van de console)
+tmux.pass_hint=in tmux staat het emote-plaatje boven de invoerbalk · zet `set -g allow-passthrough on` in ~/.tmux.conf, dan staat het erin
 keys.feed=het feed-tabblad toont berichten van mensen die je volgt, /feed hot en /feed new tonen iedereen · typ om te posten, geen login nodig · /feed hot|new|following|mine|#tag wisselt de weergave
 slash.d_watch=kijk naar de livestream van dit tabblad: op de linux-console speelt hij hier in kleur, op een desktop in een mpv-venster
 keys.watch=kijk naar de livestream van dit tabblad (p of esc stopt hem op de console)

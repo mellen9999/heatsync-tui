@@ -1485,6 +1485,7 @@ input.status_mod_yt_no_line=hier ist keine zeile von ihnen · youtube moderiert 
 copy.tmux_only=nur in tmux kopiert · einfügen mit deiner tmux-taste, dann ]
 tmux.focus_hint=tmux sagt heatsync nicht, wenn du dieses fenster verlässt, darum bleibt die abwesenheitsglocke still · setze `set -g focus-events on` in ~/.tmux.conf
 tmux.palette_hint=tmux hält die genauen konsolenfarben zurück · setze `set -g allow-passthrough on` in ~/.tmux.conf (bis dahin gelten die eigenen farben der konsole)
+tmux.pass_hint=in tmux steht das emote-bild über der eingabezeile · setze `set -g allow-passthrough on` in ~/.tmux.conf, dann sitzt es darin
 keys.feed=der feed-tab zeigt beiträge von leuten, denen du folgst, /feed hot und /feed new zeigen alle · tippen zum posten, kein login nötig · /feed hot|new|following|mine|#tag wechselt die ansicht
 slash.d_watch=sieh dir den livestream dieses tabs an: auf der linux-konsole läuft er hier in farbe, auf einem desktop in einem mpv-fenster
 keys.watch=sieh dir den livestream dieses tabs an (p oder esc beendet ihn auf der konsole)

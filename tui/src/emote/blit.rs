@@ -132,6 +132,19 @@ impl Blitter {
         self.kept.clear();
     }
 
+    /// a picture was not written after all: the next frame writes it.
+    pub fn forget(&mut self, rect: Rect) {
+        self.last.remove(&rect);
+        self.kept.remove(&rect);
+    }
+
+    /// the pictures that reach the screen's last row are not on it any more (the window was drawn again by tmux).
+    pub fn forget_last_row(&mut self) {
+        let end = self.area.bottom();
+        self.last.retain(|r, _| r.bottom() < end);
+        self.kept.retain(|r, _| r.bottom() < end);
+    }
+
     /// what the terminal shows now: each picture's rect, emote, plate and cell colour.
     pub fn shown(&self) -> Vec<(Rect, String, bool, Color)> {
         self.last
