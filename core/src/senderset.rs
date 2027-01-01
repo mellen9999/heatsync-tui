@@ -31,6 +31,9 @@ pub struct Held {
     pub added_ms: u64,
     /// the last time they used the word (ms), for one they no longer own: a line said after this does not.
     pub until_ms: u64,
+    /// when we learned they dropped it (ms, our own clock), 0 = still theirs: a line said after this does not
+    /// draw it, one said while they held it still does. desktop's tombstone (`heatsync/senders.rs`).
+    pub removed_ms: u64,
 }
 
 /// the site's `deriveProvider`: where the picture comes from.
@@ -106,7 +109,60 @@ pub fn parse(rows: &Value, now_ms: u64) -> Vec<Held> {
             emote,
             added_ms: when(r.get("added_at"), now_ms),
             until_ms: when(r.get("until"), now_ms),
+            removed_ms: 0,
         });
+    }
+    out
+}
+
+/// a sender's set read again: what `fresh` holds is theirs now; a name it lacks is tombstoned (lines said while
+/// they had it keep it), never dropped, unless no start was ever known (nothing confirms a line was theirs). a
+/// name it holds again with the same picture clears the tombstone and keeps the earliest start, so a re-add
+/// never takes the emote off lines it already drew on. bounded at [`MAX_SET`], the oldest tombstones out first.
+pub fn merge(old: &[Held], fresh: Vec<Held>, now_ms: u64) -> Vec<Held> {
+    let mut out = fresh;
+    let names: HashSet<String> = out.iter().map(|h| h.emote.name.clone()).collect();
+    for h in &mut out {
+        if let Some(was) = old
+            .iter()
+            .find(|o| o.emote.name == h.emote.name && o.emote.url == h.emote.url)
+        {
+            if was.added_ms != 0 && h.added_ms != 0 {
+                h.added_ms = h.added_ms.min(was.added_ms);
+            }
+        }
+    }
+    for o in old {
+        if names.contains(&o.emote.name) {
+            continue;
+        }
+        if o.removed_ms != 0 {
+            out.push(o.clone());
+        } else if o.added_ms != 0 {
+            let mut gone = o.clone();
+            gone.removed_ms = now_ms.max(1);
+            out.push(gone);
+        }
+    }
+    if out.len() > MAX_SET {
+        let mut dead: Vec<(u64, usize)> = out
+            .iter()
+            .enumerate()
+            .filter(|(_, h)| h.removed_ms != 0)
+            .map(|(i, h)| (h.removed_ms, i))
+            .collect();
+        dead.sort_unstable();
+        let cut: HashSet<usize> = dead
+            .into_iter()
+            .take(out.len() - MAX_SET)
+            .map(|(_, i)| i)
+            .collect();
+        let mut i = 0;
+        out.retain(|_| {
+            i += 1;
+            !cut.contains(&(i - 1))
+        });
+        out.truncate(MAX_SET);
     }
     out
 }
@@ -132,6 +188,7 @@ pub fn used(held: &[Held], text: &str, at_ms: u64, personal: bool) -> Vec<Emote>
         .filter(|h| personal || h.emote.provider != "7tv")
         .filter(|h| at_ms == 0 || h.added_ms == 0 || at_ms.saturating_add(SKEW_MS) >= h.added_ms)
         .filter(|h| at_ms == 0 || h.until_ms == 0 || at_ms <= h.until_ms.saturating_add(SKEW_MS))
+        .filter(|h| at_ms == 0 || h.removed_ms == 0 || at_ms < h.removed_ms)
         .take(MAX_DRAW)
         .map(|h| h.emote.clone())
         .collect()
@@ -256,6 +313,7 @@ mod tests {
                 lower: "a".into(),
                 added_ms: added,
                 until_ms: until,
+                removed_ms: 0,
             }]
         };
         // a line said at the end of time, a set row that ends at the end of time: no panic, and the
@@ -346,5 +404,46 @@ mod tests {
         let h = parse(&rows, NOW);
         let n = |p| used(&h, "Seven Mine", 0, p).len();
         assert_eq!((n(true), n(false)), (2, 1));
+    }
+
+    #[test]
+    fn a_name_a_read_lacks_is_tombstoned_and_a_re_add_clears_it_keeping_the_earliest_start() {
+        let mine = |extra: Value| parse(&json!([row("cards", extra)]), NOW);
+        let old = mine(json!({"added_at": 1_000_000u64}));
+        // the next read lacks it: kept, closed at our clock; said before draws, said after does not
+        let gone = merge(&old, Vec::new(), 5_000_000);
+        assert_eq!(gone.len(), 1);
+        assert_eq!(used(&gone, "cards", 2_000_000, true).len(), 1);
+        assert_eq!(used(&gone, "cards", 5_000_000, true).len(), 0);
+        // read again and still lacking: the first tombstone stands, the clock does not move
+        let again = merge(&gone, Vec::new(), 9_000_000);
+        assert_eq!(again[0].removed_ms, 5_000_000);
+        // a name with no known start was never confirmed theirs: nothing to keep it for
+        assert!(merge(&mine(json!({})), Vec::new(), 5_000_000).is_empty());
+        // added back the same picture later: theirs again, and the lines it drew on are still covered
+        let back = merge(&gone, mine(json!({"added_at": 7_000_000u64})), 8_000_000);
+        assert_eq!(back.len(), 1);
+        assert_eq!((back[0].added_ms, back[0].removed_ms), (1_000_000, 0));
+        assert_eq!(used(&back, "cards", 9_000_000, true).len(), 1);
+    }
+
+    #[test]
+    fn tombstones_stay_inside_the_set_bound_and_the_oldest_go_first() {
+        let old: Vec<Held> = (0..MAX_SET)
+            .map(|i| {
+                let mut h = held(&[&format!("e{i}")]).remove(0);
+                h.added_ms = 1;
+                h.removed_ms = 10 + i as u64;
+                h
+            })
+            .collect();
+        let merged = merge(&old, held(&["fresh"]), NOW);
+        assert_eq!(merged.len(), MAX_SET);
+        assert!(merged.iter().any(|h| h.emote.name == "fresh"));
+        assert!(
+            !merged.iter().any(|h| h.emote.name == "e0"),
+            "the oldest tombstone went"
+        );
+        assert!(merged.iter().any(|h| h.emote.name == "e5"));
     }
 }

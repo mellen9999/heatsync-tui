@@ -173,3 +173,100 @@ fn a_set_holding_another_case_draws_on_the_word_only_while_the_case_reading_is_o
         "case reading off: the word stays text"
     );
 }
+
+// an emote of yours leaves your set: the lines you said while you held it keep its picture, live and after a
+// restart, and a line said after it left is the plain word (the site's rule: removing is no eraser).
+
+const CARDS: &str = "hi cards";
+
+fn cards_row(extra: serde_json::Value) -> serde_json::Value {
+    let mut r = json!({"custom_name": "cards", "url": "https://cdn.7tv.app/emote/MINE/1x.webp",
+        "source": "extension", "added_at": 1_000_000u64});
+    r.as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    r
+}
+
+fn has_cards(p: &Paints, said: u64) -> bool {
+    !p.sender_refs(Some(ME), CARDS, said, true).is_empty()
+}
+
+#[test]
+fn a_removed_emote_keeps_its_picture_on_the_lines_said_while_it_was_held_and_not_on_later_ones() {
+    let mut p = Paints::new();
+    p.hold_for_test(
+        ME,
+        heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), 0),
+    );
+    assert!(has_cards(&p, 2_000_000));
+    // the read after the removal no longer names it
+    p.hold_for_test(ME, Vec::new());
+    assert!(
+        has_cards(&p, 2_000_000),
+        "a line said while it was held keeps it"
+    );
+    assert!(
+        !has_cards(&p, u64::MAX / 2),
+        "a line said after it left is the word"
+    );
+}
+
+#[test]
+fn a_restart_reads_the_servers_last_use_and_agrees_with_the_live_tombstone() {
+    // live: the tombstone our own clock wrote when the read after the removal lacked the name
+    let mut live = Paints::new();
+    let held = heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), 0);
+    let merged = heatsync_core::senderset::merge(&held, Vec::new(), 5_000_000);
+    live.hold_for_test(ME, merged);
+    // restart: nothing in memory; the server's answer keeps the emote with the time it was last used
+    let mut fresh = Paints::new();
+    fresh.hold_for_test(
+        ME,
+        heatsync_core::senderset::parse(&json!([cards_row(json!({"until": 5_000_000u64}))]), 0),
+    );
+    for said in [500_000u64, 1_500_000, 4_000_000, 9_000_000_000] {
+        assert_eq!(
+            has_cards(&live, said),
+            has_cards(&fresh, said),
+            "said {said}"
+        );
+    }
+    assert!(has_cards(&live, 4_000_000) && !has_cards(&live, 9_000_000_000));
+}
+
+#[test]
+fn a_room_emote_of_the_same_name_stays_whatever_happens_to_your_copy() {
+    let mut p = Paints::new();
+    p.hold_for_test(
+        ME,
+        heatsync_core::senderset::parse(&json!([cards_row(json!({}))]), 0),
+    );
+    let mut room = set()[0].emote.clone();
+    room.name = "cards".into();
+    room.zero_width = false;
+    room.url = "https://cdn.7tv.app/emote/ROOM/1x.webp".into();
+    let room = EmoteSet::from_list([room]);
+    let shows = |p: &Paints, said: u64| {
+        let mut m = own_line();
+        m.text = CARDS.into();
+        let extra = p.sender_refs(Some(ME), &m.text, said, true);
+        m.emotes = Some(std::sync::Arc::new(EmoteSet::none().with_refs(extra)));
+        segments_fold(&m.text, &room, m.refs(), false)
+            .iter()
+            .filter_map(|s| match s {
+                Segment::Stack(s) => s.layers.first().map(|l| l.url.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let room_url = vec!["https://cdn.7tv.app/emote/ROOM/1x.webp".to_string()];
+    assert_eq!(shows(&p, 2_000_000), room_url);
+    p.hold_for_test(ME, Vec::new());
+    assert_eq!(
+        shows(&p, 2_000_000),
+        room_url,
+        "before the removal: the room's"
+    );
+    assert_eq!(shows(&p, u64::MAX / 2), room_url, "after: still the room's");
+}

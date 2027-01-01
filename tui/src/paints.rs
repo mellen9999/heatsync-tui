@@ -404,7 +404,16 @@ impl Paints {
     }
 
     fn hold_set(&mut self, id: String, set: Vec<Held>) {
+        // read again: a name the new read lacks is tombstoned, so lines said while they held it still draw it
+        let set = match self.sets.get(&id) {
+            Some(old) => senderset::merge(old, set, crate::clock::now_ms().max(0) as u64),
+            None => set,
+        };
         if set.is_empty() {
+            if let Some(gone) = self.sets.remove(&id) {
+                self.sets_emotes -= gone.len();
+                self.sets_order.retain(|k| *k != id);
+            }
             return;
         }
         self.sets_emotes += set.len();
@@ -433,7 +442,11 @@ impl Paints {
             match got {
                 Some((mut got, mut sets)) => {
                     for id in ids {
-                        if let Some(set) = sets.remove(&id).filter(|s| !s.is_empty()) {
+                        // an emptied set matters only to a sender already held: the next read tombstones it
+                        if let Some(set) = sets
+                            .remove(&id)
+                            .filter(|s| !s.is_empty() || self.sets.contains_key(&id))
+                        {
                             fresh.insert(id.clone());
                             self.hold_set(id.clone(), set);
                         }
@@ -519,8 +532,9 @@ fn sets_of(answer: &Value, ids: &[String], now_ms: u64) -> HashMap<String, Vec<H
     ids.iter()
         .filter_map(|id| {
             let rows = sets.get(sender_key(id)?)?;
-            let held = senderset::parse(rows, now_ms);
-            (!held.is_empty()).then(|| (id.clone(), held))
+            // an answer that names the sender with no rows is a set emptied (the next read tombstones what it held)
+            rows.is_array()
+                .then(|| (id.clone(), senderset::parse(rows, now_ms)))
         })
         .collect()
 }
@@ -738,11 +752,12 @@ mod tests {
             0,
         );
         assert_eq!(
-            got.len(),
-            1,
-            "a stub, an empty set, an unanswered id and an id with no key are none: {got:?}"
+            got.keys().cloned().collect::<HashSet<_>>(),
+            HashSet::from(["1".into(), "kick_2".into(), "yt_UCexample000000000000004".into()]),
+            "an unanswered id and an id with no key are none; a stub or an empty answer is an empty set: {got:?}"
         );
         assert_eq!(got["1"][0].emote.name, "catJAM");
+        assert!(got["kick_2"].is_empty() && got["yt_UCexample000000000000004"].is_empty());
         assert!(sets_of(&json!({}), &ids(&["1"]), 0).is_empty());
     }
 
