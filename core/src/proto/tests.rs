@@ -855,12 +855,27 @@ fn an_added_emote_frame_reads_the_same_with_a_relative_or_an_absolute_address() 
 fn your_own_emote_changes_are_told_from_a_streamers_by_having_no_account_name() {
     for f in [
         r#"{"type":"emote:added","slot":3,"name":"Pog","hash":"ab"}"#,
-        r#"{"type":"emote:removed","slot":3,"name":"Pog"}"#,
-        r#"{"type":"emote:removed","emoteId":"01ABC","hardDeleted":true,"ver":4}"#,
         r#"{"type":"emotes:refresh"}"#,
     ] {
         assert_eq!(parse(f), Event::Inventory, "{f}");
     }
+    // a removal names what left: the hash when it says one, else the name (today's frame has no hash)
+    let gone = |h: Option<&str>, n: Option<&str>| Event::InventoryRemoved {
+        hash: h.map(String::from),
+        name: n.map(String::from),
+    };
+    assert_eq!(
+        parse(r#"{"type":"emote:removed","slot":3,"name":"Pog"}"#),
+        gone(None, Some("Pog"))
+    );
+    assert_eq!(
+        parse(r#"{"type":"emote:removed","slot":3,"name":"Pog","hash":"ab","ver":9}"#),
+        gone(Some("ab"), Some("Pog"))
+    );
+    assert_eq!(
+        parse(r#"{"type":"emote:removed","emoteId":"01ABC","hardDeleted":true,"ver":4}"#),
+        gone(None, None)
+    );
     // a streamer's change carries their name: the room refresh, not ours
     assert!(matches!(
         parse(r#"{"type":"emote:added","username":"x_7","slot":3,"senderKeys":["twitch:7"]}"#),
@@ -3854,4 +3869,21 @@ fn a_youtube_name_never_wears_the_frames_colour() {
         },
         e => panic!("{e:?}"),
     }
+}
+
+#[test]
+fn emotes_ver_is_the_accounts_set_counter_or_unknown() {
+    assert_eq!(
+        parse(r#"{"type":"emotes:ver","ver":7}"#),
+        Event::EmoteVer(Some(7))
+    );
+    assert_eq!(
+        parse(r#"{"type":"emotes:ver","ver":0}"#),
+        Event::EmoteVer(Some(0))
+    );
+    assert_eq!(parse(r#"{"type":"emotes:ver"}"#), Event::EmoteVer(None));
+    assert_eq!(
+        parse(r#"{"type":"emotes:ver","ver":"x"}"#),
+        Event::EmoteVer(None)
+    );
 }

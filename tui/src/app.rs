@@ -204,8 +204,8 @@ pub(crate) struct App {
     pub(crate) device: crate::liststore::Device,
     /// your own heatsync emotes are offered as you type and at tab (`suggest_heatsync_emotes`)
     pub(crate) suggest_mine: bool,
-    pub(crate) inv_rx: Receiver<Option<Vec<heatsync_core::emote::Emote>>>,
-    pub(crate) inv_tx: Sender<Option<Vec<heatsync_core::emote::Emote>>>,
+    pub(crate) inv_rx: Receiver<Option<(Vec<heatsync_core::emote::Emote>, Option<u64>)>>,
+    pub(crate) inv_tx: Sender<Option<(Vec<heatsync_core::emote::Emote>, Option<u64>)>>,
     pub(crate) inv_due: std::time::Instant,
     pub(crate) inv_busy: bool,
     /// the emotes this person sends, for Tab (local only), and its saver.

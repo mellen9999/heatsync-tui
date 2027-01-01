@@ -1118,6 +1118,10 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::Follows => talk::refresh_follows(app),
             ChatEvent::AccountSync => special::account_catch_up(app),
             ChatEvent::Inventory => crate::emotesync::inventory_changed(app),
+            ChatEvent::InventoryRemoved { hash, name } => {
+                crate::emotesync::inventory_removed(app, hash.as_deref(), name.as_deref())
+            }
+            ChatEvent::EmoteVer(v) => crate::emotesync::ver_seen(app, v),
             ChatEvent::SettingsPatch(keys) => special::settings_patched(app, &keys),
             ChatEvent::EmoteBlocked => crate::blocks::pushed(app),
             ChatEvent::Tabs { tabs, raw, rev } => crate::accounttabs::arrived(app, tabs, raw, rev),

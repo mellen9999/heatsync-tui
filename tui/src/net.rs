@@ -287,6 +287,13 @@ pub enum ChatEvent {
     AccountSync,
     /// your own emotes changed elsewhere: read the inventory now.
     Inventory,
+    /// one of your emotes left the list elsewhere: gone from it now, read again as the check.
+    InventoryRemoved {
+        hash: Option<String>,
+        name: Option<String>,
+    },
+    /// the account's emote-set counter, right after every connect.
+    EmoteVer(Option<u64>),
     /// the site changed these settings keys.
     SettingsPatch(Vec<String>),
     /// an emote was blocked on another device.
@@ -418,6 +425,10 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Follows => tx.send(ChatEvent::Follows).is_ok(),
         Event::AccountSync => tx.send(ChatEvent::AccountSync).is_ok(),
         Event::Inventory => tx.send(ChatEvent::Inventory).is_ok(),
+        Event::InventoryRemoved { hash, name } => {
+            tx.send(ChatEvent::InventoryRemoved { hash, name }).is_ok()
+        }
+        Event::EmoteVer(v) => tx.send(ChatEvent::EmoteVer(v)).is_ok(),
         Event::SettingsPatch(k) => tx.send(ChatEvent::SettingsPatch(k)).is_ok(),
         Event::EmoteBlocked => tx.send(ChatEvent::EmoteBlocked).is_ok(),
         Event::Tabs { tabs, raw, rev } => tx.send(ChatEvent::Tabs { tabs, raw, rev }).is_ok(),

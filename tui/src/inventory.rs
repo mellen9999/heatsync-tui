@@ -164,8 +164,19 @@ impl Client {
 
     /// your inventory as pictures (Tab's "yours" tier).
     pub fn my_emotes(&self) -> Result<Vec<Emote>, String> {
+        self.my_emotes_ver().map(|(list, _)| list)
+    }
+
+    /// the same, with the answer's `ver` (the account's set counter, read just before the rows); `None` when
+    /// the server sends none.
+    pub fn my_emotes_ver(&self) -> Result<(Vec<Emote>, Option<u64>), String> {
         self.emote_call("GET", "/api/cli/emotes", None)
-            .map(|v| parse_own(&v, self.base()))
+            .map(|v| {
+                (
+                    parse_own(&v, self.base()),
+                    v.get("ver").and_then(Value::as_u64),
+                )
+            })
             .map_err(|r| r.words)
     }
 

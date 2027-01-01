@@ -293,6 +293,7 @@ pub(crate) fn account_is(app: &mut App, list: Vec<Emote>) {
 
 /// the account's list is gone (logged out, or another account): nothing of it is kept.
 pub(crate) fn account_gone(app: &mut App) {
+    app.special.inv_ver = None;
     app.inv_account.clear();
     rebuild(app);
 }

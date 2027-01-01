@@ -313,6 +313,16 @@ pub enum Event {
     /// your own emotes changed on another device or the site (`emote:added` / `emote:removed` that name a
     /// slot or an emote id and no account, or `emotes:refresh`): read the inventory again.
     Inventory,
+    /// `emote:removed` for your own account (another device, the site): `hash` and `name` as the frame names
+    /// them, either may be missing (a slot alone, an emote deleted for everyone). the row leaves the list at
+    /// once by its hash, else its name; a read follows as the check.
+    InventoryRemoved {
+        hash: Option<String>,
+        name: Option<String>,
+    },
+    /// `emotes:ver`: the account's emote-set counter, sent right after `authenticated` on every connect. `None` =
+    /// the server could not read it (or sent none): unknown.
+    EmoteVer(Option<u64>),
     /// `site-settings:patch`: the settings keys that changed on the site (names only, at most 32).
     SettingsPatch(Vec<String>),
     /// `emote:blocked`: an emote was blocked on another device — read the account's list again.
@@ -633,9 +643,25 @@ pub fn parse(raw: &str) -> Event {
                 username: name.to_ascii_lowercase(),
             },
             // your own change (another device, the site) names a slot or an emote id and no account
-            _ if v.get("slot").is_some() || v.get("emoteId").is_some() => Event::Inventory,
+            _ if v.get("slot").is_some() || v.get("emoteId").is_some() => {
+                let text = |k: &str| {
+                    v.get(k)
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty() && s.len() <= 200)
+                        .map(String::from)
+                };
+                if v.get("type").and_then(Value::as_str) == Some("emote:removed") {
+                    Event::InventoryRemoved {
+                        hash: text("hash"),
+                        name: text("name"),
+                    }
+                } else {
+                    Event::Inventory
+                }
+            }
             _ => Event::Ignore,
         },
+        "emotes:ver" => Event::EmoteVer(v.get("ver").and_then(Value::as_u64)),
         "emotes:refresh" => Event::Inventory,
         "channel-emotes:changed" => {
             let text = |k: &str| v.get(k).and_then(Value::as_str);

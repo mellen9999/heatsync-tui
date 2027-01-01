@@ -1,7 +1,7 @@
 //! the app side of [`crate::refresh`]: which rooms are open, starting their
 //! fetches, and swapping a finished set into every tab that holds it.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::app::{App, Feed};
 use crate::feed::request_stacks;
@@ -277,10 +277,17 @@ fn swap_in(app: &mut App, key: &Key) -> bool {
 /// does not have the route yet (or a login without the permission) just leaves
 /// the tier empty and asks again next time: nothing is said about it.
 fn pump_inventory(app: &mut App, now: Instant) {
+    // a reconnect that heard no `emotes:ver` in time (an older server) reads once
+    if app.special.ver_wait.is_some_and(|t| now >= t) {
+        app.special.ver_wait = None;
+        inventory_changed(app);
+    }
     while let Ok(got) = app.inv_rx.try_recv() {
         app.inv_busy = false;
-        if let Some(list) = got {
+        if let Some((list, ver)) = got {
             crate::liststore::account_is(app, list);
+            // the version of the answer applied, never of a push
+            app.special.inv_ver = ver;
         }
         // a change that landed while this read was out may be newer than it: read once more
         app.inv_due = if std::mem::take(&mut app.special.inv_again) {
@@ -297,10 +304,59 @@ fn pump_inventory(app: &mut App, now: Instant) {
     let tx = app.inv_tx.clone();
     std::thread::spawn(move || {
         // a read that blows up reads nothing: the next one must still be asked for
-        let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| c.my_emotes().ok()));
+        let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| c.my_emotes_ver().ok()));
         let _ = tx.send(got.unwrap_or(None));
     });
 }
+
+/// how long a reconnect waits for `emotes:ver` before it reads once anyway.
+const VER_WAIT: Duration = Duration::from_secs(4);
+
+/// the socket is back: `emotes:ver` says whether the set moved while it was away. a server that does not say it
+/// gets one read after [`VER_WAIT`].
+pub(crate) fn wait_for_ver(app: &mut App) {
+    if app.hs.is_some() {
+        app.special.ver_wait = Some(Instant::now() + VER_WAIT);
+    }
+}
+
+/// `emotes:ver` (right after every connect): the same version as the last answer applied = nothing, no request;
+/// any other (or a frame with none) = one read. a held version that is unknown (this run has not read one yet, or the
+/// read route carries none) is nothing at start, and one read on a reconnect, which is what a reconnect always did.
+pub(crate) fn ver_seen(app: &mut App, ver: Option<u64>) {
+    let reconnect = app.special.ver_wait.take().is_some();
+    match (app.special.inv_ver, ver) {
+        (None, _) if !reconnect => {}
+        (Some(held), Some(v)) if held == v => {}
+        _ => inventory_changed(app),
+    }
+}
+
+/// one of your emotes left the list elsewhere: gone from it at once (by its hash, else its name; the account's
+/// rows only), then read again shortly as the check.
+pub(crate) fn inventory_removed(app: &mut App, hash: Option<&str>, name: Option<&str>) {
+    let hit = |e: &heatsync_core::emote::Emote| match (hash, name) {
+        (Some(h), _) if !e.id.is_empty() => e.id == h,
+        (_, Some(n)) => e.name == n,
+        _ => false,
+    };
+    if app.inv_account.iter().any(hit) {
+        let left: Vec<_> = app
+            .inv_account
+            .iter()
+            .filter(|e| !hit(e))
+            .cloned()
+            .collect();
+        crate::liststore::account_is(app, left);
+    }
+    if app.hs.is_some() {
+        app.inv_due = Instant::now() + CHECK_WAIT;
+        app.special.inv_again = app.inv_busy;
+    }
+}
+
+/// the check read after a removal waits this long, so a burst is one read.
+const CHECK_WAIT: Duration = Duration::from_millis(300);
 
 /// your own emotes changed on another device or the site: read the inventory now, and once more when a read
 /// was already out (it may have started before this change).
@@ -753,6 +809,130 @@ mod tests {
         a.inv_due = Instant::now() + refresh::PERIOD;
         inventory_changed(&mut a);
         assert!(a.inv_due > Instant::now() + refresh::PERIOD / 2);
+    }
+
+    // the site's contract: `emote:removed {slot, name, hash?, ver?}`, `emotes:ver {ver}` after every connect,
+    // `ver` on the inventory answer. every new field is optional; each frame below is exactly what the server sends
+    fn two_rows(ver: Option<u64>) -> serde_json::Value {
+        let mut v = serde_json::json!({"emotes":[
+            {"slot_number":1,"custom_name":"cards","url":"https://cdn.7tv.app/emote/c/1x.webp","source":"7tv","hash":"hc"},
+            {"slot_number":2,"custom_name":"pog","url":"https://cdn.7tv.app/emote/p/1x.webp","source":"7tv","hash":"hp"}]});
+        if let Some(n) = ver {
+            v["ver"] = n.into();
+        }
+        v
+    }
+
+    fn with_inventory(
+        ver: Option<u64>,
+        more: Vec<serde_json::Value>,
+    ) -> (App, std::sync::Arc<crate::hsauth::testkit::Fake>) {
+        let mut answers = vec![Ok((200, two_rows(ver)))];
+        answers.extend(more.into_iter().map(|v| Ok((200, v))));
+        let f = crate::hsauth::testkit::Fake::new(answers);
+        let mut a = live_app_with(&f);
+        pump_inventory(&mut a, Instant::now());
+        settle(&mut a);
+        (a, f)
+    }
+
+    fn names(a: &App) -> Vec<String> {
+        a.inv_account.iter().map(|e| e.name.clone()).collect()
+    }
+
+    #[test]
+    fn a_removal_frame_drops_the_row_at_once_by_hash_else_name_and_a_read_checks() {
+        let (mut a, f) = with_inventory(Some(4), vec![two_rows(Some(5))]);
+        assert_eq!(names(&a), ["cards", "pog"]);
+        assert_eq!(a.special.inv_ver, Some(4));
+        // the new frame: a hash
+        wire(
+            &mut a,
+            r#"{"type":"emote:removed","slot":1,"name":"cards","hash":"hc","ver":5}"#,
+        );
+        assert_eq!(names(&a), ["pog"], "gone before any read");
+        assert_eq!(
+            a.special.inv_ver,
+            Some(4),
+            "an event never sets the held version"
+        );
+        assert!(a.inv_due > Instant::now(), "the check waits a moment");
+        assert!(a.inv_due <= Instant::now() + std::time::Duration::from_secs(1));
+        // today's frame: no hash, the name
+        let (mut b, _) = with_inventory(None, vec![]);
+        wire(&mut b, r#"{"type":"emote:removed","slot":2,"name":"pog"}"#);
+        assert_eq!(names(&b), ["cards"]);
+        // the check read lands and is the truth
+        a.inv_due = Instant::now();
+        pump_inventory(&mut a, Instant::now());
+        settle(&mut a);
+        assert_eq!(f.seen.lock().unwrap().len(), 2);
+        assert_eq!(a.special.inv_ver, Some(5));
+    }
+
+    #[test]
+    fn a_removal_that_names_nothing_we_hold_changes_nothing_but_still_checks() {
+        let (mut a, _) = with_inventory(Some(4), vec![]);
+        wire(
+            &mut a,
+            r#"{"type":"emote:removed","emoteId":"01ABC","hardDeleted":true,"ver":5}"#,
+        );
+        wire(
+            &mut a,
+            r#"{"type":"emote:removed","slot":9,"name":"nope","hash":"zz"}"#,
+        );
+        assert_eq!(names(&a), ["cards", "pog"]);
+    }
+
+    #[test]
+    fn emotes_ver_reads_once_only_when_the_set_moved() {
+        let (mut a, f) = with_inventory(Some(4), vec![two_rows(Some(6))]);
+        a.inv_due = Instant::now() + refresh::PERIOD;
+        // the same version: no request
+        wire(&mut a, r#"{"type":"emotes:ver","ver":4}"#);
+        assert!(a.inv_due > Instant::now() + refresh::PERIOD / 2);
+        // unknown held version at start (no reconnect waiting): nothing
+        a.special.inv_ver = None;
+        wire(&mut a, r#"{"type":"emotes:ver","ver":9}"#);
+        assert!(a.inv_due > Instant::now() + refresh::PERIOD / 2);
+        // the same on a reconnect: one read (a read route with no `ver` must not lose the catch-up)
+        wait_for_ver(&mut a);
+        wire(&mut a, r#"{"type":"emotes:ver","ver":9}"#);
+        assert!(a.inv_due <= Instant::now());
+        a.inv_due = Instant::now() + refresh::PERIOD;
+        // another version: read now, once
+        a.special.inv_ver = Some(4);
+        wire(&mut a, r#"{"type":"emotes:ver","ver":6}"#);
+        assert!(a.inv_due <= Instant::now());
+        pump_inventory(&mut a, Instant::now());
+        settle(&mut a);
+        assert_eq!(f.seen.lock().unwrap().len(), 2);
+        assert_eq!(a.special.inv_ver, Some(6));
+        // a frame that left the version out (unreadable) is a read too
+        a.inv_due = Instant::now() + refresh::PERIOD;
+        wire(&mut a, r#"{"type":"emotes:ver"}"#);
+        assert!(a.inv_due <= Instant::now());
+    }
+
+    #[test]
+    fn a_reconnect_waits_for_emotes_ver_and_an_older_server_gets_one_read() {
+        let (mut a, _) = with_inventory(Some(4), vec![]);
+        a.inv_due = Instant::now() + refresh::PERIOD;
+        wait_for_ver(&mut a);
+        assert!(a.special.ver_wait.is_some());
+        // emotes:ver came and the set did not move: no wait left, no read
+        wire(&mut a, r#"{"type":"emotes:ver","ver":4}"#);
+        assert!(a.special.ver_wait.is_none());
+        assert!(a.inv_due > Instant::now() + refresh::PERIOD / 2);
+        // none came: after the wait, one read
+        wait_for_ver(&mut a);
+        let t = a.special.ver_wait.unwrap();
+        assert!(t > Instant::now() + std::time::Duration::from_secs(2));
+        pump_inventory(&mut a, t - std::time::Duration::from_millis(1));
+        assert!(a.special.ver_wait.is_some(), "not yet");
+        pump_inventory(&mut a, t);
+        assert!(a.special.ver_wait.is_none());
+        assert!(a.inv_busy, "the one read is out");
     }
 
     // a whisper told in a chat tab once drew a plain word as that channel's emote

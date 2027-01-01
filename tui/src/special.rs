@@ -135,6 +135,10 @@ pub(crate) struct State {
     pub(crate) catch_at: Option<Instant>,
     /// your emotes changed again while an inventory read was out (see `emotesync::inventory_changed`).
     pub(crate) inv_again: bool,
+    /// `ver` of the last inventory answer applied; never set from a push. `None` = unknown (a server that sends none).
+    pub(crate) inv_ver: Option<u64>,
+    /// a reconnect is waiting this long for `emotes:ver`: an older server never says it, and gets one read instead.
+    pub(crate) ver_wait: Option<Instant>,
     /// the account's synced settings this run (see `acctset`).
     pub(crate) acct: crate::acctset::State,
     /// what this run told the account it did (dm threads read, a dm typed, post clicks).
@@ -209,6 +213,8 @@ impl State {
             settings_at: None,
             catch_at: None,
             inv_again: false,
+            inv_ver: None,
+            ver_wait: None,
             acct: Default::default(),
             sync: Default::default(),
         }
@@ -585,7 +591,7 @@ pub(crate) fn account_catch_up(app: &mut App) {
     crate::mutesync::repull(app);
     crate::blocks::pull(app);
     talk::refresh_follows(app);
-    crate::emotesync::inventory_changed(app);
+    crate::emotesync::wait_for_ver(app);
 }
 
 /// the socket's answer to `authenticate`. a login without the `account`
