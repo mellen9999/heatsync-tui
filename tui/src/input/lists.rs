@@ -9,6 +9,11 @@ use heatsync_core::edit;
 use heatsync_core::Platform;
 use std::time::Instant;
 
+/// who spoke within this many seconds leads the emotes' people.
+const LATELY_SECS: u64 = 10 * 60;
+/// the most distinct names one tab press gathers (the extension keeps 2000).
+const SEEN_MAX: usize = 2000;
+
 /// `/emotes`: the emotes you can use here, from what the app already holds (no login needed).
 pub(super) fn open_emotes(app: &mut App) {
     app.status = None;
@@ -429,22 +434,12 @@ pub(crate) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
 /// the globals, the people): the one place the order is made.
 pub(crate) fn local_walk(app: &App) -> Option<Completion> {
     let ch = app.channels.get(app.focus)?;
-    // recent chatters, newest first, deduped — the people you'd reply to.
-    let mut users: Vec<&str> = Vec::new();
-    for m in ch.messages.iter().rev() {
-        // actorless event lines (live/offline/raid) have no user to offer.
-        if !m.user.is_empty() && !users.iter().any(|u| u.eq_ignore_ascii_case(&m.user)) {
-            users.push(&m.user);
-        }
-        if users.len() >= 50 {
-            break;
-        }
-    }
-    let text = app.line.text();
     let now = crate::clock::now_secs();
+    let (users, older) = chatters(ch, now);
+    let text = app.line.text();
     let season = app.season();
     let pins = crate::shelf::favorites(app);
-    Completion::build(
+    Completion::build_with(
         &text,
         app.line.cursor(),
         app.colon_order,
@@ -460,7 +455,38 @@ pub(crate) fn local_walk(app: &App) -> Option<Completion> {
             )
         },
         users.into_iter(),
+        older.into_iter(),
     )
+}
+
+/// who spoke in the tab (every leg of a merged one: the one ring holds them all), newest first, each name once:
+/// the ones who spoke in the last ten minutes, and everyone older the ring still holds, up to `SEEN_MAX`. read
+/// at a tab press only, never as lines land. a line with no time known counts as lately said, as everywhere
+/// else (`moderation`'s stale check).
+fn chatters(ch: &heatsync_core::Channel, now: u64) -> (Vec<&str>, Vec<&str>) {
+    let floor = now.saturating_sub(LATELY_SECS);
+    let mut seen = std::collections::HashSet::new();
+    let (mut lately, mut older) = (Vec::new(), Vec::new());
+    for m in ch.messages.iter().rev() {
+        // actorless event lines (live/offline/raid) have no user to offer.
+        if m.user.is_empty() || !seen.insert(m.user.to_ascii_lowercase()) {
+            continue;
+        }
+        let at = if m.extra.said_ms > 0 {
+            m.extra.said_ms / 1000
+        } else {
+            m.extra.ts
+        };
+        if at == 0 || at >= floor {
+            lately.push(m.user.as_str());
+        } else {
+            older.push(m.user.as_str());
+        }
+        if seen.len() >= SEEN_MAX {
+            break;
+        }
+    }
+    (lately, older)
 }
 
 /// one tab press: start or continue a completion walk over the focused

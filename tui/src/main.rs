@@ -271,6 +271,8 @@ mod suspend;
 mod tablabel;
 mod tablink;
 mod tablist;
+#[cfg(test)]
+mod tabnames_tests;
 mod tabonly;
 #[cfg(test)]
 mod tabtime_tests;

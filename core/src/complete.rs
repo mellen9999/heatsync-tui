@@ -6,10 +6,11 @@
 //! other edit drops the state (the face clears it), which is what makes the
 //! walk feel like one gesture.
 //!
-//! `@word` completes usernames only (the `@` is kept); a bare word offers, in
-//! this order: the exact emote name, the room's emotes, the people, then every
-//! other emote (the emote law's order inside each: see `law::offer`). an emote
-//! needs two typed characters — one letter would offer half the set.
+//! `@word` completes usernames only (the `@` is kept): who spoke lately, then everyone else the tab has
+//! seen. a bare word offers, in this order: the exact emote name, the room's emotes, the people who spoke
+//! lately, every other emote (the emote law's order inside each: see `law::offer`), then the older names
+//! the tab has seen, so anyone in the history is a few more tabs away. an emote needs two typed
+//! characters — one letter would offer half the set.
 
 /// the fewest typed characters that offer emotes.
 pub const MIN_EMOTE: usize = 2;
@@ -132,6 +133,19 @@ impl Completion {
         emotes: impl FnOnce(&str, Ask) -> Ranked,
         users: impl Iterator<Item = &'a str>,
     ) -> Option<Completion> {
+        Self::build_with(text, cursor, order, emotes, users, std::iter::empty())
+    }
+
+    /// `build`, and `older`: the names seen in the tab that did not speak lately. they follow the emotes
+    /// after a bare word, and the lately-spoken names after `@`.
+    pub fn build_with<'a>(
+        text: &str,
+        cursor: usize,
+        order: ColonOrder,
+        emotes: impl FnOnce(&str, Ask) -> Ranked,
+        users: impl Iterator<Item = &'a str>,
+        older: impl Iterator<Item = &'a str>,
+    ) -> Option<Completion> {
         // None: nothing typed to complete
         let (start, word) = word_at(text, cursor)?;
         let cursor = start + word.chars().count();
@@ -182,13 +196,30 @@ impl Completion {
         for (i, e) in ranked.first.iter().enumerate() {
             push(e.clone(), alt_of(true, i));
         }
-        let mut hits: Vec<&str> = users.filter(|u| matches(u)).collect();
-        hits.sort_unstable_by_key(|a| twin_key(a, prefix));
-        for u in hits {
-            push(if at { format!("@{u}") } else { u.to_string() }, None);
+        let sorted = |names: &mut dyn Iterator<Item = &'a str>| {
+            let mut hits: Vec<&str> = names.filter(|u| matches(u)).collect();
+            hits.sort_unstable_by_key(|a| twin_key(a, prefix));
+            hits
+        };
+        let name = |u: &str| if at { format!("@{u}") } else { u.to_string() };
+        let (mut users, mut older) = (users, older);
+        let (lately, older) = (sorted(&mut users), sorted(&mut older));
+        for u in lately {
+            push(name(u), None);
+        }
+        // after `@` everyone follows at once; after a bare word the other emotes come first
+        if at {
+            for u in &older {
+                push(name(u), None);
+            }
         }
         for (i, e) in ranked.rest.iter().enumerate() {
             push(e.clone(), alt_of(false, i));
+        }
+        if !at {
+            for u in older {
+                push(name(u), None);
+            }
         }
 
         (!items.is_empty()).then_some(Completion {
