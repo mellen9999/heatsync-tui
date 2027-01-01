@@ -162,13 +162,8 @@ impl Client {
             .map(|v| parse_slots(&v))
     }
 
-    /// your inventory as pictures (Tab's "yours" tier).
-    pub fn my_emotes(&self) -> Result<Vec<Emote>, String> {
-        self.my_emotes_ver().map(|(list, _)| list)
-    }
-
-    /// the same, with the answer's `ver` (the account's set counter, read just before the rows); `None` when
-    /// the server sends none.
+    /// your inventory as pictures (Tab's "yours" tier), with the answer's `ver` (the account's set counter);
+    /// `None` when the server sends none.
     pub fn my_emotes_ver(&self) -> Result<(Vec<Emote>, Option<u64>), String> {
         self.emote_call("GET", "/api/cli/emotes", None)
             .map(|v| {
