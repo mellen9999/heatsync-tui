@@ -358,6 +358,8 @@ pub(crate) fn restore_terminal_to(o: &mut impl std::io::Write) {
     }
     // the terminal's own cursor shape back (nothing when the app never asked for the bar)
     crate::cursorbar::release(o);
+    // a terminal that needed DECSET 8452 for a picture on the last row gets it turned off again
+    crate::emote::lastrow::release(o);
     // the linux console gets its own colours back (nothing when the app never set them)
     crate::conpal::release(o);
 }

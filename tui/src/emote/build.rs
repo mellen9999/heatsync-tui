@@ -13,7 +13,10 @@ use super::render::{
     MAX_FRAMES, MIN_DELAY_MS,
 };
 use super::stillkey::split_still;
-use super::wrap::{fix_tmux_passthrough, peel_iterm2_clear, unwrap_tmux_passthrough, SixelWrap};
+use super::wrap::{
+    end_without_newline, fix_tmux_passthrough, peel_iterm2_clear, unwrap_tmux_passthrough,
+    SixelWrap,
+};
 use crate::http;
 use heatsync_core::emote::Layer;
 use image::imageops::FilterType;
@@ -412,6 +415,7 @@ pub(super) fn encode_cells(
             .new_protocol(DynamicImage::ImageRgba8(canvas), size, Resize::Fit(None))
             .ok()?;
         peel_iterm2_clear(&mut proto);
+        end_without_newline(&mut proto);
         match wrap {
             SixelWrap::Passthrough => fix_tmux_passthrough(&mut proto),
             SixelWrap::Native => unwrap_tmux_passthrough(&mut proto),

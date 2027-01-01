@@ -33,6 +33,7 @@ use super::detect::{
     terminal_says_sixel, tmux_outer_protocol, tmux_outer_protocol_live, tmux_outer_protocol_now,
 };
 use super::kittycells::KittyPic;
+use super::lastrow::{self, LastRow};
 use super::pixels::frame_at;
 use super::wrap::{
     bg_sgr, in_place_payload, pane_offset, payload_at, under_colour, Around, Offset, SixelWrap,
@@ -309,6 +310,8 @@ pub struct EmoteStore {
     tmux: bool,
     /// tmux draws sixel itself (raw sixel in, tmux's own grid owns the pixels).
     native: bool,
+    /// what this terminal does for a picture that ends on the screen's last row (see lastrow.rs).
+    last_row: LastRow,
     /// pictures one frame may hold while it does (see picbudget.rs), asked of this tmux once at start
     cap: usize,
     outer_ok: Arc<AtomicBool>,
@@ -475,6 +478,20 @@ impl EmoteStore {
             (true, false) => SixelWrap::Passthrough,
             _ => SixelWrap::Bare,
         };
+        let last_row = if tmux {
+            let f = crate::tmuxenv::live().or_else(|| crate::tmuxenv::started().cloned());
+            f.map_or(LastRow::Scrolls, |f| {
+                lastrow::in_tmux(&f.termname, &f.termtype, native)
+            })
+        } else {
+            let e = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+            let has = |k: &str| e(k).is_some();
+            lastrow::bare(
+                &e("TERM").unwrap_or_default(),
+                &e("TERM_PROGRAM").unwrap_or_default(),
+                has,
+            )
+        };
         let (jobs_tx, done_rx) = start_pools(&picker, ch, wrap, LOADERS);
         let outer_ok = Arc::new(AtomicBool::new(true));
         let pane_off = Arc::new(AtomicU32::new(NO_OFFSET));
@@ -504,6 +521,7 @@ impl EmoteStore {
             proto,
             tmux,
             native,
+            last_row,
             cap: if native {
                 crate::picbudget::ask_cap()
             } else {
@@ -928,6 +946,18 @@ impl EmoteStore {
         matches!(self.proto, ProtocolType::Sixel | ProtocolType::Iterm2)
     }
 
+    /// does a picture that ends on the screen's last row scroll the whole screen on this terminal (see
+    /// lastrow.rs)? then nothing is drawn there, and the box stands one row taller with its picture
+    /// above the text row (`draw::lifts`). kitty draws cells and halfblocks a widget: never.
+    pub fn scrolls_on_last_row(&self) -> bool {
+        self.leaves_cursor_below() && self.last_row == LastRow::Scrolls
+    }
+
+    /// this terminal needs DECSET 8452 for a picture on the last row (`lastrow::on`).
+    pub fn wants_8452(&self) -> bool {
+        self.proto == ProtocolType::Sixel && self.last_row == LastRow::NeedsMode
+    }
+
     /// can rows of this pane be scrolled for real? sixel only, and only where
     /// the terminal (or tmux, which keeps sixel in its own grid) owns the
     /// pixels — passthrough images are invisible to tmux's scroll.
@@ -1011,11 +1041,12 @@ impl EmoteStore {
             let Some(f) = a.frames.get(q.idx) else {
                 continue;
             };
-            // a picture that ends on the last row is never written: the terminal makes the row for its
-            // cursor by scrolling the whole screen up (the tabs go off the top and the diff never writes
-            // them back). the layout keeps a row under every picture it draws (`draw::ui`); this is the
-            // net under it, for a screen too short to give one
-            if self.leaves_cursor_below() && q.rect.bottom() >= area.bottom() {
+            // where the terminal scrolls for a picture that ends on the last row (tmux drawing sixel
+            // itself, a terminal nobody checked) it is never written: the terminal makes the row for
+            // its cursor by scrolling the whole screen up (the tabs go off the top and the diff never
+            // writes them back). the layout keeps such a picture off that row (`draw::ui`); this is the
+            // net under it, for a screen too short to lift it
+            if self.scrolls_on_last_row() && q.rect.bottom() >= area.bottom() {
                 continue;
             }
             if let Protocol::ITerm2(i) = &f.proto {
@@ -1170,6 +1201,7 @@ impl EmoteStore {
             proto: ProtocolType::Halfblocks,
             tmux: false,
             native: false,
+            last_row: LastRow::Fine,
             cap: crate::picbudget::TMUX,
             outer_ok: Arc::new(AtomicBool::new(true)),
             pane_off: Arc::new(AtomicU32::new(NO_OFFSET)),
@@ -1226,6 +1258,36 @@ impl EmoteStore {
         self.proto = ProtocolType::Sixel;
         self.tmux = true;
         self.native = true;
+        self.last_row = LastRow::Scrolls;
+        self
+    }
+
+    /// the same store, inside tmux that hands the sixel to foot (nothing of it in tmux's own grid).
+    pub(crate) fn test_around_tmux(mut self) -> Self {
+        self.proto = ProtocolType::Sixel;
+        self.tmux = true;
+        self.native = false;
+        self
+    }
+
+    /// the same store on the iterm2 tier (wezterm, iterm2): its pictures are inline images (foot-like
+    /// on the last row).
+    pub(crate) fn test_iterm2(mut self) -> Self {
+        self.proto = ProtocolType::Iterm2;
+        self
+    }
+
+    /// a sixel terminal nobody looked at in its source: the lifted box stays.
+    pub(crate) fn test_unchecked(mut self) -> Self {
+        self.proto = ProtocolType::Sixel;
+        self.last_row = LastRow::Scrolls;
+        self
+    }
+
+    /// a terminal that wants DECSET 8452 (mlterm).
+    pub(crate) fn test_needing_8452(mut self) -> Self {
+        self.proto = ProtocolType::Sixel;
+        self.last_row = LastRow::NeedsMode;
         self
     }
 
@@ -1261,6 +1323,23 @@ impl EmoteStore {
             ),
         }
         .expect("a flat square encodes");
+        let mut built = built;
+        if self.proto == ProtocolType::Iterm2 {
+            // the frames are iterm2 pictures of the same size: `doNotMoveCursor` is what the crate writes
+            for f in &mut built.frames {
+                if let Protocol::Sixel(s) = &f.proto {
+                    f.proto = Protocol::ITerm2(ratatui_image::protocol::iterm2::Iterm2 {
+                        data: format!(
+                            "\x1b]1337;File=inline=1;size=4;width={}px;height={}px;doNotMoveCursor=1:AAAA\x07",
+                            u32::from(s.area.width) * 8,
+                            u32::from(s.area.height) * 16
+                        ),
+                        area: s.area,
+                        is_tmux: false,
+                    });
+                }
+            }
+        }
         let bytes = built.frames.iter().map(frame_bytes).sum();
         self.live_frames += built.frames.len();
         self.live_bytes += bytes;

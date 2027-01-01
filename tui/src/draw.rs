@@ -67,10 +67,11 @@ pub(crate) fn frame_budget(app: &App, mode: EmoteMode) -> Budget {
     b
 }
 
-/// does a box holding `pics` pictures stand one row taller on this terminal (see `ui`)? needs a chat row left.
+/// does a box holding `pics` pictures stand one row taller on this terminal (see `ui`)? only where a picture on the
+/// last row scrolls the screen (`scrolls_on_last_row`); needs a chat row left.
 pub(crate) fn lifts(mode: EmoteMode, pics: usize, screen_h: u16) -> bool {
     pics > 0
-        && matches!(mode, EmoteMode::Term(s) if s.leaves_cursor_below())
+        && matches!(mode, EmoteMode::Term(s) if s.scrolls_on_last_row())
         && screen_h > EMOTE_H + 1
 }
 
@@ -153,9 +154,10 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // box grows to hold it. one row (and zero cost) when the draft holds none: the box always sits on
     // the window's last rows, in every mode, with nothing empty under it.
     let pics = crate::boxpics::pictures(app, mode, &mut budget);
-    // a picture written at the cursor (sixel, tmux's sixel, iterm2) that ends on the screen's last row makes
-    // the terminal scroll the whole screen to put its cursor under it, so there the box stands one row taller:
-    // the picture is in the rows above, its text row stays the window's last row, nothing is left under it
+    // the box's picture stands at its word's place, inside the bar, and the bar is the window's last row:
+    // foot, xterm, contour, wezterm, iterm2 and mlterm leave the cursor on a picture's last row, so nothing
+    // scrolls (emote/lastrow.rs). where one does (tmux drawing sixel itself, a terminal nobody checked) the
+    // box stands one row taller: the picture is in the rows above, its text row stays the window's last row
     let lifted = lifts(mode, pics.len(), f.area().height);
     let box_h = if pics.is_empty() && !crate::boxemoji::tall(app, mode) {
         crate::composer::height(app, f.area().width, f.area().height)
@@ -1721,10 +1723,11 @@ pub(crate) fn draw_footer(
         // the picture box (or the console's emoji row): one row of the draft, as the text box draws it
         let readonly = crate::composer::readonly(app, here);
         let (mut spans, chip_pics) = crate::composer::lead(app, here);
-        // the text row is the box's last row; a lifted box (see `ui`) has its pictures in the rows above it
+        // the text row is the box's last row; a lifted box (see `ui`) has its pictures in the rows above it,
+        // any other has them on it
         let lifted = !pics.is_empty()
             && area.height > EMOTE_H
-            && matches!(emote_mode(app), EmoteMode::Term(s) if s.leaves_cursor_below());
+            && matches!(emote_mode(app), EmoteMode::Term(s) if s.scrolls_on_last_row());
         let text_row = Rect {
             y: area.bottom().saturating_sub(1).max(area.y),
             height: 1,

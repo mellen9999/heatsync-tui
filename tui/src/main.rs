@@ -874,6 +874,14 @@ fn chat(args: &[String]) -> io::Result<()> {
         let _ = io::Write::flush(&mut io::stdout());
     }
     cursorbar::on();
+    // mlterm leaves the cursor one row under a picture unless told not to, which scrolls the screen for a
+    // picture on the last row: told once here, given back in `restore_terminal` (exit, suspend, panic)
+    emote::lastrow::want(
+        app.store
+            .as_ref()
+            .is_some_and(emote::render::EmoteStore::wants_8452),
+    );
+    emote::lastrow::on();
     emote::decode::install_hook();
     let sync_gate = sched::SyncGate::default();
     let mut terminal = match Terminal::new(held::HeldBackend::new(sync_gate.out(io::stdout()))) {

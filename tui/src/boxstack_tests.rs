@@ -61,6 +61,12 @@ fn frame(a: &App) -> (Vec<String>, Vec<(u16, u16, u16)>) {
 
 /// [`frame`] on a screen of `w` x `h`.
 fn frame_at(a: &App, w: u16, h: u16) -> (Vec<String>, Vec<(u16, u16, u16)>) {
+    let (rows, out) = frame_bytes(a, w, h);
+    (rows, placed(&out))
+}
+
+/// [`frame_at`] with the bytes the pictures were written as.
+fn frame_bytes(a: &App, w: u16, h: u16) -> (Vec<String>, Vec<u8>) {
     let store = a.store.as_ref().unwrap();
     store.begin_frame();
     let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
@@ -74,23 +80,34 @@ fn frame_at(a: &App, w: u16, h: u16) -> (Vec<String>, Vec<(u16, u16, u16)>) {
                 .collect()
         })
         .collect();
-    (rows, placed(&out))
+    (rows, out)
 }
 
-/// where the bytes put pictures: the cursor move before each sixel, and how many rows the sixel is tall
-/// (its raster height over the 16px cells the test store lays out on).
+/// where the bytes put pictures: the cursor move before each picture (a sixel, or an iterm2 inline image),
+/// and how many rows it is tall (its raster height, or `height=`, over the 16px cells the test store lays
+/// out on).
 fn placed(out: &[u8]) -> Vec<(u16, u16, u16)> {
     let text = String::from_utf8_lossy(out);
     let mut found = Vec::new();
     let mut rest: &str = &text;
-    while let Some(at) = rest.find("\x1bP") {
+    loop {
+        let (sixel, iterm) = (rest.find("\x1bP"), rest.find("\x1b]1337;File="));
+        if let (Some(at), true) = (iterm, iterm < sixel || sixel.is_none()) {
+            let (head, osc) = rest.split_at(at);
+            let (row, col) = cursor_move(head);
+            let end = osc.find('\x07').expect("the picture ends");
+            let tall: u16 = osc[..end]
+                .split(';')
+                .find_map(|p| p.strip_prefix("height=")?.strip_suffix("px")?.parse().ok())
+                .expect("a height");
+            found.push((row - 1, tall.div_ceil(16), col - 1));
+            rest = &osc[end + 1..];
+            continue;
+        }
+        let Some(at) = sixel else { break };
         // the first cursor move since the last picture ended is where this one goes
         let (head, dcs) = rest.split_at(at);
-        let mv = head.split("\x1b[").find_map(|c| {
-            let (row, col) = c.split_once('H').map(|(m, _)| m)?.split_once(';')?;
-            Some((row.parse::<u16>().ok()?, col.parse::<u16>().ok()?))
-        });
-        let (row, col) = mv.expect("a cursor move before the picture");
+        let (row, col) = cursor_move(head);
         let end = dcs.find("\x1b\\").expect("the picture ends");
         let tall = dcs[..end]
             .split('"')
@@ -106,12 +123,92 @@ fn placed(out: &[u8]) -> Vec<(u16, u16, u16)> {
     found
 }
 
-#[test]
-fn the_stack_is_one_picture_and_leaves_the_last_row_to_text() {
-    for (name, store) in [
+/// the first cursor move (1-based row, column) in `head`: where the picture after it goes.
+fn cursor_move(head: &str) -> (u16, u16) {
+    head.split("\x1b[")
+        .find_map(|c| {
+            let (row, col) = c.split_once('H').map(|(m, _)| m)?.split_once(';')?;
+            Some((row.parse::<u16>().ok()?, col.parse::<u16>().ok()?))
+        })
+        .expect("a cursor move before the picture")
+}
+
+/// would this picture's escape, written with the cursor on its first row, take the cursor off the row it ends
+/// on? a sixel that ends its band with a graphics newline does (xterm and contour move the cursor down for
+/// it), and so does an iterm2 image that is not asked to leave the cursor.
+fn escape_moves_cursor(out: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(out);
+    let sixel = text
+        .split("\x1bP")
+        .skip(1)
+        .any(|d| d.split("\x1b\\").next().is_some_and(|d| d.ends_with('-')));
+    let iterm = text.split("\x1b]1337;File=").skip(1).any(|d| {
+        !d.split('\x07')
+            .next()
+            .unwrap_or("")
+            .contains("doNotMoveCursor=1")
+    });
+    sixel || iterm
+}
+
+/// the terminals that leave the cursor on a picture's last row (emote/lastrow.rs): foot and the bare sixel
+/// ones, foot around tmux, wezterm and iterm2, mlterm with 8452 on. the box's picture stands inside the bar.
+fn inline_kinds() -> [(&'static str, EmoteStore); 4] {
+    [
         ("sixel", EmoteStore::test_store(8, 16).test_flattening()),
+        (
+            "around tmux",
+            EmoteStore::test_store(8, 16).test_around_tmux(),
+        ),
+        ("iterm2", EmoteStore::test_store(8, 16).test_iterm2()),
+        ("mlterm", EmoteStore::test_store(8, 16).test_needing_8452()),
+    ]
+}
+
+/// the terminals where a picture ending on the last row scrolls the screen: tmux drawing sixel itself
+/// (measured), and a sixel terminal nobody checked. the box stands a row taller there, picture above.
+fn lifted_kinds() -> [(&'static str, EmoteStore); 2] {
+    [
         ("tmux", EmoteStore::test_store(8, 16).test_in_tmux()),
-    ] {
+        ("unchecked", EmoteStore::test_store(8, 16).test_unchecked()),
+    ]
+}
+
+#[test]
+fn the_stack_sits_inside_the_bar_on_the_terminals_that_do_not_scroll() {
+    for (name, store) in inline_kinds() {
+        let a = app("hi Kappa fog0", ready(store));
+        let (rows, out) = frame_bytes(&a, W, H);
+        let pics = placed(&out);
+        assert_eq!(pics.len(), 1, "{name}: one picture for the stack, {pics:?}");
+        let (row, tall, col) = pics[0];
+        // the picture ends on the window's last row, where the bar's text row is: it is IN the bar
+        assert_eq!(row + tall, H, "{name}: {rows:#?}");
+        // and at the word's place: the text row holds the draft up to it, at the picture's column
+        let text = &rows[usize::from(H - 1)];
+        let at = text.find("hi ").expect("the draft is on the last row") + 3;
+        assert_eq!(
+            usize::from(col),
+            at,
+            "{name}: the picture is at its word: {rows:#?}"
+        );
+        // the bar is the last row, nothing blank under it, and the emote's word is not spelled out above it
+        assert!(!text.trim().is_empty(), "{name}: {rows:#?}");
+        assert!(
+            !rows.iter().any(|r| r.contains("Kapp")),
+            "{name}: no dim words under the picture: {rows:#?}"
+        );
+        // nothing the picture writes takes the cursor off its last row, so nothing scrolls
+        assert!(
+            !escape_moves_cursor(&out),
+            "{name}: a picture's escape moves the cursor"
+        );
+    }
+}
+
+#[test]
+fn the_stack_is_lifted_a_row_where_a_picture_on_the_last_row_scrolls() {
+    for (name, store) in lifted_kinds() {
         let a = app("Kappa fog0", ready(store));
         let (rows, pics) = frame(&a);
         assert_eq!(pics.len(), 1, "{name}: one picture for the stack, {pics:?}");
@@ -129,6 +226,20 @@ fn the_stack_is_one_picture_and_leaves_the_last_row_to_text() {
             "{name}: {rows:#?}"
         );
     }
+}
+
+#[test]
+fn a_sixel_never_ends_its_last_band_with_a_graphics_newline() {
+    let mut s = EmoteStore::test_store(8, 16).test_flattening();
+    s.test_ready_sixel(STACK, &[60]);
+    let a = app("Kappa fog0", s);
+    let (_, out) = frame_bytes(&a, W, H);
+    assert!(!out.is_empty());
+    let text = String::from_utf8_lossy(&out);
+    assert!(text.contains("\x1bP"), "a sixel was written");
+    assert!(!escape_moves_cursor(&out), "{text:?}");
+    // the middle bands keep theirs: only the last goes
+    assert!(text.contains('-'), "{text:?}");
 }
 
 #[test]
@@ -322,13 +433,15 @@ fn a_short_screen_writes_no_picture_for_the_chips() {
     }
 }
 
-/// the net under the layout: whatever is queued, a sixel that ends on the last row is not written, one above it is
+/// the net under the layout: where a picture on the last row scrolls the screen, whatever is queued, a sixel
+/// that ends on the last row is not written, one above it is. where nothing scrolls it is written there.
 #[test]
-fn a_picture_queued_to_end_on_the_last_row_is_never_written() {
-    for store in [
-        EmoteStore::test_store(8, 16).test_flattening(),
-        EmoteStore::test_store(8, 16).test_in_tmux(),
-    ] {
+fn a_picture_queued_to_end_on_the_last_row_is_written_only_where_it_does_not_scroll() {
+    let all = lifted_kinds()
+        .into_iter()
+        .map(|(n, s)| (n, s, false))
+        .chain(inline_kinds().into_iter().map(|(n, s)| (n, s, true)));
+    for (name, store, written) in all {
         let store = ready(store);
         let area = Rect::new(0, 0, W, H);
         let write = |y: u16| {
@@ -343,8 +456,15 @@ fn a_picture_queued_to_end_on_the_last_row_is_never_written() {
             store.blit(area, &mut out).unwrap();
             out
         };
-        assert!(write(H - 2).is_empty(), "rows H-2..H end on the last row");
-        assert!(!write(H - 3).is_empty(), "one row above it is written");
+        assert_eq!(
+            !write(H - 2).is_empty(),
+            written,
+            "{name}: rows H-2..H end on the last row"
+        );
+        assert!(
+            !write(H - 3).is_empty(),
+            "{name}: one row above it is written"
+        );
     }
 }
 
@@ -355,12 +475,25 @@ fn a_picture_queued_to_end_on_the_last_row_is_never_written() {
 fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
     use crate::config::TabPos;
     type Make = fn() -> EmoteStore;
-    let kinds: [(&str, Make); 3] = [
+    let kinds: [(&str, Make); 7] = [
         ("sixel", || EmoteStore::test_store(8, 16).test_flattening()),
+        ("around tmux", || {
+            EmoteStore::test_store(8, 16).test_around_tmux()
+        }),
+        ("iterm2", || EmoteStore::test_store(8, 16).test_iterm2()),
+        ("mlterm", || {
+            EmoteStore::test_store(8, 16).test_needing_8452()
+        }),
         ("tmux", || EmoteStore::test_store(8, 16).test_in_tmux()),
+        ("unchecked", || {
+            EmoteStore::test_store(8, 16).test_unchecked()
+        }),
         ("cells", || EmoteStore::test_store(8, 16)),
     ];
     for (kind, make) in kinds {
+        // the terminals that leave the cursor on a picture's last row draw the box's picture inside the bar;
+        // tmux drawing sixel itself and a terminal nobody checked keep it a row above
+        let inline = matches!(kind, "sixel" | "around tmux" | "iterm2" | "mlterm");
         for merged_tab in [false, true] {
             for (pn, pos) in [
                 ("top", TabPos::Top),
@@ -392,7 +525,13 @@ fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
                             format!("{kind} merged={merged_tab} tabs={pn} strip={strip} {w}x{h}");
                         let last = usize::from(h - 1);
                         let check = |a: &App, step: &str, typed: &str| -> usize {
-                            let (rows, pics) = frame_at(a, w, h);
+                            let (rows, out) = frame_bytes(a, w, h);
+                            let pics = placed(&out);
+                            // no picture's escape moves the cursor off the row it ends on, so none scrolls
+                            assert!(
+                                !escape_moves_cursor(&out),
+                                "{at} {step}: a picture's escape would scroll"
+                            );
                             assert!(
                                 !rows[last].trim().is_empty(),
                                 "{at} {step}: the window ends in a blank row: {rows:#?}"
@@ -405,11 +544,38 @@ fn the_bar_stays_on_the_last_row_through_i_typing_esc_and_i_again() {
                             }
                             // cell tiers never move the cursor: no sixel is written for them
                             let n = pics.len();
-                            for (row, tall, _) in pics.into_iter().filter(|_| kind != "cells") {
-                                assert!(
-                                    row + tall < h,
-                                    "{at} {step}: a picture ends on the last row: {rows:#?}"
-                                );
+                            for (row, tall, col) in pics.into_iter().filter(|_| kind != "cells") {
+                                if inline {
+                                    // inside the bar: the picture ends on the bar's own text row, the
+                                    // window's last, at the word's column, and the row is the draft
+                                    assert_eq!(
+                                        row + tall,
+                                        h,
+                                        "{at} {step}: the picture is not inside the bar: {rows:#?}"
+                                    );
+                                    let text = &rows[last];
+                                    // the picture's own cells (blank, no break) are on the bar's text
+                                    // row at its column; while the draft's start is in view ("hi "), the
+                                    // picture follows it
+                                    let cells = text.chars().position(|c| c == '\u{a0}');
+                                    assert_eq!(
+                                        cells,
+                                        Some(usize::from(col)),
+                                        "{at} {step}: the picture is not on the bar's cells: {rows:#?}"
+                                    );
+                                    if let Some(i) = text.find("hi ") {
+                                        assert_eq!(
+                                            text[..i].chars().count() + 3,
+                                            usize::from(col),
+                                            "{at} {step}: the picture is not at its word: {rows:#?}"
+                                        );
+                                    }
+                                } else {
+                                    assert!(
+                                        row + tall < h,
+                                        "{at} {step}: a picture ends on the last row: {rows:#?}"
+                                    );
+                                }
                             }
                             n
                         };

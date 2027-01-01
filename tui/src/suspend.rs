@@ -23,6 +23,7 @@ fn take_back(mouse: bool, palette: bool) {
     let _ = crossterm::execute!(std::io::stdout(), crossterm::terminal::EnterAlternateScreen);
     crate::alert::enable_reports();
     crate::cursorbar::on();
+    crate::emote::lastrow::on();
     if palette {
         crate::conpal::resume();
     }

@@ -25,6 +25,23 @@ fn peel_tmux(data: &str) -> Option<String> {
     (sixel.starts_with("\x1bP") && sixel.ends_with("\x1b\\")).then_some(sixel)
 }
 
+/// a sixel that ends its last band without a graphics newline. the encoder writes `-` after EVERY band,
+/// the last too: a terminal then takes the cursor down past the picture (xterm and contour do, and scroll
+/// for it when the picture ends on the last row), instead of leaving it on the picture's last row like the
+/// spec's own sixel would. found by the last `-` straight before the closing `ESC \` (doubled inside the
+/// crate's tmux wrapper); any other shape is left as it is.
+pub(super) fn end_without_newline(proto: &mut Protocol) {
+    let Protocol::Sixel(s) = proto else {
+        return;
+    };
+    let tail = s.data.trim_end_matches(['\x1b', '\\']);
+    if tail.len() == s.data.len() || !tail.ends_with('-') {
+        return;
+    }
+    let at = tail.len() - 1;
+    s.data.remove(at);
+}
+
 /// peel the crate's passthrough wrapper off a sixel so tmux sees the plain
 /// sixel and keeps it in its own grid (redrawn with the pane, never torn by a
 /// repaint). cleared cells first, same as the passthrough path, so a loading
