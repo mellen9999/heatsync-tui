@@ -227,6 +227,62 @@ fn r_fills_the_box_for_the_new_name_and_x_removes_it_from_your_emotes() {
 }
 
 #[test]
+fn x_removes_a_saved_picture_the_room_draws_at_another_size() {
+    // mellen 01-01: `cards`, saved from the extension (the account files its source as "extension", its id
+    // is the server's hash), drawn as the room's copy of the same 7tv picture: the menu said it was not his
+    let mine = "https://cdn.7tv.app/emote/01G1PZV2BG0009P4EEGHN9X79F/1x.webp";
+    let room = "https://cdn.7tv.app/emote/01G1PZV2BG0009P4EEGHN9X79F/4x.webp";
+    let set = || {
+        let mut e = msg_ref("cards", room, "7tv", false).unwrap();
+        e.id = "01G1PZV2BG0009P4EEGHN9X79F".into();
+        EmoteSet::from_list([e])
+    };
+    let mut a = app("cards");
+    a.emotes[0] = set().into();
+    a.inventory = vec![{
+        let mut e = msg_ref("cards", mine, "extension", false).unwrap();
+        e.id = "31f2056c481f80a78e86118b91b217f7daf8acfb7a503848d92d6bc0d9e76194".into();
+        e
+    }];
+    let f = Fake::new(vec![
+        Ok((
+            200,
+            json!({"emotes": [{"slot_number": 4, "custom_name": "cards", "source": "extension"}]}),
+        )),
+        Ok((200, json!({"success": true}))),
+    ]);
+    a.hs = Some(client(&f));
+    menu(&mut a);
+    press(&mut a, 'x');
+    assert!(!a
+        .status
+        .as_deref()
+        .is_some_and(|s| s.contains("you don't have")));
+    wait_for(&f, 2);
+    assert_eq!(seen(&f)[1].0, "DELETE");
+    // another picture under the word is not his
+    let mut b = app("cards");
+    b.emotes[0] = set().into();
+    b.inventory = vec![{
+        let mut e = msg_ref(
+            "cards",
+            "https://cdn.7tv.app/emote/01ZZZZZZZZZZZZZZZZZZZZZZZZ/1x.webp",
+            "extension",
+            false,
+        )
+        .unwrap();
+        e.id = "other".into();
+        e
+    }];
+    menu(&mut b);
+    press(&mut b, 'x');
+    assert!(b
+        .status
+        .as_deref()
+        .is_some_and(|s| s.contains("you don't have")));
+}
+
+#[test]
 fn b_blocks_the_one_the_menu_points_at() {
     // the block store is process-wide: an emote of this test's own
     let mut a = app("PogU Kappa");

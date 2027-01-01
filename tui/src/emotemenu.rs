@@ -8,6 +8,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 use heatsync_core::emote::{emotes_in, Emote};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::law::key_of;
+use heatsync_core::mark::same_picture;
 use heatsync_core::slash::EmoteOp;
 use ratatui::text::Span;
 
@@ -68,11 +69,13 @@ pub(crate) fn open(app: &mut App) {
     app.emote_menu = Some(Menu { emotes, at: 0 });
 }
 
+/// in your emotes: this word and this picture. the room draws yours at its own size and format, and the
+/// account files a saved row under where it was saved from (`extension`, with the server's hash as its id),
+/// so the picture the address names is what says it is the same one.
 fn yours(app: &App, e: &Emote) -> bool {
-    app.inventory
-        .iter()
-        .any(|h| h.name == e.name && (key_of(h) == key_of(e) || h.url == e.url))
-        || app.inventory.iter().any(|h| key_of(h) == key_of(e))
+    app.inventory.iter().any(|h| {
+        (h.name == e.name && (h.url == e.url || same_picture(h, e))) || key_of(h) == key_of(e)
+    })
 }
 
 /// a key while the menu is up. it takes every key.
