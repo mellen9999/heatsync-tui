@@ -2,6 +2,54 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.29 - 2026-12-31
+
+### login
+
+- a login made in another terminal (`heatsync-tui login`, `login twitch`, `login kick`) reaches the running app within a second or two, no restart, on windows too: twitch's connection dials again with the new token, kick sends with it from the next line, the heatsync socket signs in again. tabs, scrollback, the box and settings stay, and one row says you signed in to that platform as your name. a login file that is missing, cut, unreadable or half written changes nothing and never signs anyone out
+- nothing about a login changes: a login made before this keeps working and is never signed out, and no login file or setting is rewritten or moved. the one saved file with a new shape is the pinned emotes file (below); one from before is read whole
+- a reply to a locked thread says "this thread is locked" in your language
+
+### chat
+
+- a hot chatter wears a heat emoji before the name in place of the heat bar: ⚡ from 10, 🌡️ from 100, 🌶️ from 500, 🌋 from 2000, on the 7-day heat (a star a level on the linux console). the setting keeps its key, `heat_bars`; its label says badges
+- a went-live or switched row reads `switched — game` like a go-live, in the darker yellow; a go-live and the switch into its game are one row, live or from the scrollback, in either order, and a real switch still shows. both rows wear the same badges
+- the source label on an emote is a solid plate in the source's colour with black text, in the message box and the emote menu footer, as on the extension and desktop app
+- a dm or group dm line wears no platform mark in a merged chat tab: it lives on heatsync alone
+- a channel's own mod badge sits on the mod green square and its vip badge on black, in every picture tier and inside tmux
+- platform logos draw inside tmux's own sixel, and the youtube logo draws on every youtube line: the line's video, else the tab's live video, else the channel page. only a line with none keeps `[Y]`
+- a youtube member's badge draws as the channel's member picture, taken from the line that carries it; the letter until then
+- an animated 7tv picture paint moves in the terminal as in the extension, following `animate_paints`, only while on screen, 8 steps a second, and keys never wait on it
+- a link ending in a `#fragment` stays one whole link; a tag with a host-shaped tail is a tag, not a link
+- the tour is three cards that each teach something: the live list, how to chat with no heatsync account, the line picker and the mention alert. the empty follows line signed out leads with `o` for who's live
+
+### emotes
+
+- `:word` searches every emote heatsync knows, not only the room's, yours and the globals: after a 100ms rest (3+ letters) the search tab uses is asked, and what it finds joins the end of the list with its own picture. the pick never moves
+- an emoji in a chat line is a picture as tall as an emote on kitty, sixel and iterm2 terminals, not a small glyph. an overlay on an emoji or an emote stays one picture. on the linux console an emoji in the message box is a picture two rows tall, and `emoji_size 1x` keeps it on the text row
+- an overlay emote like RainTime lies on an emoji, and a screen with no pictures keeps the overlay words of a stack as typed: `Praying RainTime` reads in full, the text tier says the overlay after the base
+- a chatter's heatsync emotes are fetched even when their colour was heard first: RainTime and fog0 no longer stay words on their lines, or yours
+- the echo of a line you sent draws its emote picture at once, not the word until the picture lands
+- a just-uploaded emote is read from our own server when the cdn copy is not there yet, and asked for again at 2s, 5s, 15s, 45s, then slower for 15 minutes
+
+### the message box
+
+- `i` on a merged tab no longer moves the bar up a line and leaves a gap under it: sixel and tmux keep the send chips' letters, and the bar always owns the last row
+- an emote in the draft no longer leaves a blank row under the bar: on sixel, tmux and iterm2 the box stands one row taller, the picture a row above and the words dim under it
+- a struck send chip says why in the status line: not logged in, or youtube not live right now
+- a send that youtube refuses is a red ✗ row every time, with youtube's own reason when it gives one (cleaned, one line, cut short), also when no stand-in is left. a send refused because the account is not linked says so every time, not only the first
+
+### no restart, no refresh
+
+- an emote change in an open room is read again within seconds (the 5 minute read stays as the fallback)
+- a long run asks for a newer version every 6 hours, not only at start; a failed ask keeps the footer word it had
+- the mouse setting takes effect at once: clicks are asked for or given back the moment it flips
+- a pushed whole-row update to a feed row moves its heat as well as its text
+
+### pinned emotes
+
+- a pin never says full: past the limit the one used longest ago quietly drops. the account keeps its 32 newest, this machine keeps up to 300 with when each was last used. the pinned emotes file is written in that longer form the next time a pin changes; a file from before is read whole, none lost
+
 ## 0.20.28 - 2026-12-30
 
 ### logins and settings
