@@ -41,6 +41,9 @@ pub struct Blitter {
     kept: HashMap<Rect, usize>,
     /// this frame scrolled or wrote cells: tmux draws every copy it keeps again when the frame ends.
     redraws: bool,
+    /// a picture on the screen's last row goes around tmux (the box's, see `EmoteStore::box_around`): tmux
+    /// holds no copy of it, so a row it repaints is no concern of the picture's, only its own cells are
+    own_last: bool,
 }
 
 impl Blitter {
@@ -64,6 +67,18 @@ impl Blitter {
             in_place: false,
             after: false,
         });
+    }
+
+    /// the pictures that reach the last row go around tmux (see `own_last`): only a write on their own cells
+    /// makes them be written again.
+    pub fn own_last_row(&mut self, own: bool) {
+        self.own_last = own;
+    }
+
+    /// is a picture shown that reaches the last row?
+    pub fn has_last_row(&self) -> bool {
+        let end = self.area.bottom();
+        self.last.keys().any(|r| r.bottom() >= end)
     }
 
     /// tmux keeps the pictures itself (it draws sixel, see detect.rs) for the frame about to be taken.
@@ -188,17 +203,25 @@ impl Blitter {
         for q in std::mem::take(&mut self.queue) {
             let ident = (q.key, q.idx, q.plated, q.bg);
             let prev = self.last.get(&q.rect);
-            let same = prev == Some(&ident) && !row_hit(&q.rect);
+            // a picture tmux holds no copy of answers only to writes on its own cells
+            let own = self.own_last && q.rect.bottom() >= area.bottom();
+            let hit = if own {
+                cell_hit(&q.rect)
+            } else {
+                row_hit(&q.rect)
+            };
+            let same = prev == Some(&ident) && !hit;
             let in_place =
                 prev.is_some_and(|p| p.0 == ident.0 && p.2 == ident.2) && !cell_hit(&q.rect);
             // the same picture, and the copy tmux is about to draw is another frame of it
             let behind = keeps.is_some()
+                && !own
                 && redraws
                 && in_place
                 && self.kept.get(&q.rect).is_some_and(|&k| k != ident.1);
             let around = in_place && keeps == Some(true);
             match self.kept.get(&q.rect) {
-                _ if keeps.is_some() && (behind || !same) && !around => {
+                _ if keeps.is_some() && !own && (behind || !same) && !around => {
                     kept.insert(q.rect, ident.1);
                 }
                 Some(&k) if prev.is_some_and(|p| p.0 == ident.0) => {
@@ -388,6 +411,41 @@ mod tests {
         );
         b.written(&[(70, 9)]);
         assert_eq!(frame(&mut b, A, &ps), 1, "the bottom row of a picture");
+    }
+
+    #[test]
+    fn a_picture_around_tmux_on_the_last_row_answers_only_to_writes_on_its_own_cells() {
+        let mut b = Blitter::default();
+        b.own_last_row(true);
+        let bar = Rect::new(12, 22, 4, 2); // the window's last two rows
+        let frame = |b: &mut Blitter, cells: &[(u16, u16)]| {
+            b.push(bar, "k", 0, false);
+            b.tmux_keeps(true);
+            b.written(cells);
+            b.take_emits(A).len()
+        };
+        assert_eq!(frame(&mut b, &[]), 1, "first time");
+        assert!(b.has_last_row());
+        // a key typed after it: the bar's row is written beside the picture, and tmux repaints the row
+        assert_eq!(
+            frame(&mut b, &[(20, 23), (21, 23)]),
+            0,
+            "unmoved, untouched"
+        );
+        assert_eq!(frame(&mut b, &[(30, 22)]), 0);
+        // a write on its own cells wipes it
+        assert_eq!(frame(&mut b, &[(13, 23)]), 1, "written again");
+        // the rows above it are another matter: a picture there answers to its row (tmux keeps its copy)
+        let mut b = Blitter::default();
+        b.own_last_row(true);
+        let chat = Rect::new(0, 5, 2, 2);
+        b.push(chat, "c", 0, false);
+        b.tmux_keeps(true);
+        assert_eq!(b.take_emits(A).len(), 1);
+        b.push(chat, "c", 0, false);
+        b.tmux_keeps(true);
+        b.written(&[(30, 5)]);
+        assert_eq!(b.take_emits(A).len(), 1, "its row was repainted");
     }
 
     #[test]

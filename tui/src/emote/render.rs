@@ -318,6 +318,8 @@ pub struct EmoteStore {
     /// the box's picture (the one picture that reaches the last row) goes around tmux to the terminal, which
     /// does not scroll for it, and tmux's grid never holds it (see `blit`)
     box_around: bool,
+    /// the frame being drawn is wrapped in synchronized output (see `frame_synced`)
+    synced: Cell<bool>,
     /// pictures one frame may hold while it does (see picbudget.rs), asked of this tmux once at start
     cap: usize,
     outer_ok: Arc<AtomicBool>,
@@ -533,6 +535,7 @@ impl EmoteStore {
             native,
             last_row,
             box_around,
+            synced: Cell::new(true),
             cap: if native {
                 crate::picbudget::ask_cap()
             } else {
@@ -980,6 +983,19 @@ impl EmoteStore {
             && !self.box_around
     }
 
+    /// the next frame is wrapped in synchronized output, or not. tmux repaints every row a synchronized frame
+    /// wrote when it ends, which wipes a picture that went around it: one on the last row is then written
+    /// again after any write on its row, and only on its own cells when the frame was not synchronized.
+    pub fn frame_synced(&self, on: bool) {
+        self.synced.set(on);
+    }
+
+    /// the box's picture stands on the last row, around tmux: a frame that only echoes a key is not wrapped in
+    /// synchronized output then (see main.rs), or the repaint of the bar's row would wipe it on every key.
+    pub fn box_standing(&self) -> bool {
+        self.box_around && self.blit.borrow().has_last_row()
+    }
+
     /// tmux drew the screen again under us (the window or pane came back): the box's picture, which tmux does
     /// not hold, is written by the next frame.
     pub fn box_lost(&self) {
@@ -1046,6 +1062,7 @@ impl EmoteStore {
             let mut blit = self.blit.borrow_mut();
             if self.tmux && self.native {
                 blit.tmux_keeps(at.is_some());
+                blit.own_last_row(self.box_around && !self.synced.get());
             }
             blit.take_emits(area)
         };
@@ -1270,6 +1287,7 @@ impl EmoteStore {
             native: false,
             last_row: LastRow::Fine,
             box_around: false,
+            synced: Cell::new(true),
             cap: crate::picbudget::TMUX,
             outer_ok: Arc::new(AtomicBool::new(true)),
             pane_off: Arc::new(AtomicU32::new(NO_OFFSET)),

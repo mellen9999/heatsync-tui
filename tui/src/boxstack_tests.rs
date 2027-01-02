@@ -711,3 +711,56 @@ fn tmux_that_will_not_pass_pictures_keeps_the_box_lifted_and_the_app_says_how_to
     let foot = EmoteStore::test_store(8, 16).test_flattening();
     assert!(!foot.lifts_box() && !foot.wants_passthrough());
 }
+
+/// the picture bytes of one frame (sixels, whole or around tmux).
+fn sixels(out: &[u8]) -> usize {
+    String::from_utf8_lossy(&unwrapped(out))
+        .matches("\x1bP")
+        .count()
+}
+
+/// a second key typed after an emote that did not move writes no picture at all: nothing is wiped, nothing
+/// is written again, so nothing flashes. the same on a bare terminal (foot) and around tmux, with the
+/// bar's row written by every key (and repainted by tmux where it keeps the pictures).
+#[test]
+fn a_key_typed_after_an_emote_that_stays_writes_no_picture() {
+    for (name, store, tmux) in [
+        (
+            "foot",
+            ready(EmoteStore::test_store(8, 16).test_flattening()),
+            false,
+        ),
+        (
+            "tmux, passthrough on",
+            ready(EmoteStore::test_store(8, 16).test_in_tmux_passing()),
+            true,
+        ),
+    ] {
+        let mut a = app("hi Kappa fog0 ", store);
+        let (_, first) = frame_bytes(&a, W, H);
+        assert_eq!(sixels(&first), 1, "{name}: drawn once");
+        // a frame that only echoes a key is not wrapped in synchronized output (main.rs)
+        a.store.as_ref().unwrap().frame_synced(false);
+        for (n, c) in "abc".chars().enumerate() {
+            a.line.key(KeyEvent::bare(KeyCode::Char(c)));
+            if tmux {
+                // the cell the key wrote, past the picture
+                a.store
+                    .as_ref()
+                    .unwrap()
+                    .cells_written(&[(20 + n as u16, H - 1)]);
+            }
+            let (_, out) = frame_bytes(&a, W, H);
+            assert_eq!(sixels(&out), 0, "{name}: key {n} wrote a picture again");
+        }
+        if tmux {
+            let store = a.store.as_ref().unwrap();
+            assert!(store.box_standing());
+            // a synchronized frame is repainted by tmux when it ends, the bar's row with it: written again
+            store.frame_synced(true);
+            store.cells_written(&[(30, H - 1)]);
+            let (_, out) = frame_bytes(&a, W, H);
+            assert_eq!(sixels(&out), 1, "{name}: a repainted row wipes it");
+        }
+    }
+}

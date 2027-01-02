@@ -1468,7 +1468,7 @@ fn run(
             layout::EmoteMode::Term(s) => (false, Some(s.sync_ok())),
             layout::EmoteMode::Text => (false, None),
         };
-        let sync = sched::sync_wanted(tmux, store_sync, console_tier);
+        let base_sync = sched::sync_wanted(tmux, store_sync, console_tier);
         drain_emotes(&mut app);
         drain_history(&mut app);
         drain_pins(&mut app);
@@ -1501,9 +1501,11 @@ fn run(
         // per gap, wider while typing, so keys repaint only the input line.
         let now = Instant::now();
         let mut dirty = woke;
+        let mut fed = false;
         if !app.paused && gate.due(now) && drain_feed(&mut app) {
             gate.mark(now);
             dirty = true;
+            fed = true;
         }
         // a prediction row that is switched off is not asked for either
         let asking = app
@@ -1548,6 +1550,15 @@ fn run(
             && sched::animation_frame(true, event::poll(Duration::ZERO)?);
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full
+        // the emote standing in the bar goes around tmux, which repaints every row a synchronized frame wrote when
+        // it ends: a frame that only echoes a key is not synchronized then, so the bar's row is written as cells
+        // and the picture on it is left alone. a frame that redraws chat stays whole (no half frames)
+        let echo_only = !fed && !loaded && !changed && !motion;
+        let standing = matches!(emote_mode(&app), layout::EmoteMode::Term(s) if s.box_standing());
+        let sync = base_sync && !(standing && echo_only);
+        if let layout::EmoteMode::Term(s) = emote_mode(&app) {
+            s.frame_synced(sync);
+        }
         let alone = motion
             && !loaded
             && !paint_due
