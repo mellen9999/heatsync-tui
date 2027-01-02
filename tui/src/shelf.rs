@@ -213,6 +213,15 @@ pub(crate) fn toggle(app: &mut App, e: &Emote) -> Pinned {
     }
 }
 
+/// a picture of yours got a new word (renamed here, or on the account by any app): its favorite follows, and the
+/// account is told when its copy changed.
+pub(crate) fn renamed(app: &mut App, key: &str, old: &str, new: &str) {
+    if app.shelf.favs.rename(key, old, new) {
+        persist(app);
+        file_on_account(app, None);
+    }
+}
+
 /// the account's list was read (at start, and when its settings change): taken in, unless a change of ours is on its
 /// way to it (the answer to an older ask must not undo it).
 pub(crate) fn pulled(app: &mut App, list: Vec<favorites::Fav>) {

@@ -260,6 +260,28 @@ impl Favorites {
         }
     }
 
+    /// a picture of yours got a new word: its favorite follows, in its place and with its time. only a favorite that
+    /// carries the word it had (`old`) follows: one pinned under another word of that picture keeps its own. true = a
+    /// favorite was renamed.
+    pub fn rename(&mut self, key: &str, old: &str, new: &str) -> bool {
+        if new.is_empty() || new.chars().count() > 100 || old == new {
+            return false;
+        }
+        let mut any = false;
+        for f in self
+            .list
+            .iter_mut()
+            .filter(|f| f.key() == key && f.emote.name == old)
+        {
+            f.emote.name = new.to_string();
+            if let Some(o) = f.raw.as_object_mut() {
+                o.insert("name".into(), json!(new));
+            }
+            any = true;
+        }
+        any
+    }
+
     /// the account's list was read: its records are the list in its order, each with the time this machine had
     /// for it (new to this machine: used now); one the account carried when we last looked and no longer does
     /// was unpinned elsewhere, so it goes; what only this machine keeps stays after them. true = what is shown changed.

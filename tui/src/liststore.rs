@@ -16,6 +16,7 @@ use crate::usagestore::{read_capped, write_atomic, Read};
 use heatsync_core::emote::Emote;
 use heatsync_core::history::{self, History};
 use heatsync_core::i18n::{tr, trf};
+use heatsync_core::law::key_of;
 use heatsync_core::list::{self, fold, DecodeOpts, ListEntry, ListState, Renamed, Saved};
 use heatsync_core::notice::{self, Id};
 
@@ -287,7 +288,19 @@ pub(crate) fn rebuild(app: &mut App) {
 /// the account's list came in (or went away): the pictures it shows are met, and the tier is rebuilt.
 pub(crate) fn account_is(app: &mut App, list: Vec<Emote>) {
     app.device.learn(&list);
+    // a picture of yours that came back under another word was renamed (here or in another app): its favorite follows
+    let renamed: Vec<(String, String, String)> = list
+        .iter()
+        .filter_map(|e| {
+            let key = key_of(e);
+            let was = app.inv_account.iter().find(|w| key_of(*w) == key)?;
+            (was.name != e.name).then(|| (key, was.name.clone(), e.name.clone()))
+        })
+        .collect();
     app.inv_account = list;
+    for (key, old, new) in renamed {
+        crate::shelf::renamed(app, &key, &old, &new);
+    }
     rebuild(app);
 }
 
@@ -353,8 +366,17 @@ pub(crate) fn rename(app: &mut App, old: &str, new: &str) -> String {
         Renamed::Missing => notice::line(Id::RenameFailed, new),
         Renamed::Same => notice::line(Id::RenameOk, new.trim()),
         Renamed::Ok => {
+            let old_word = find(app.device.entries(), old).map(|e| e.word().to_string());
+            let now = entries
+                .iter()
+                .find(|e| e.key() == key)
+                .map(|e| e.word().to_string());
             if !changed(app, entries) {
                 return notice::line(Id::RenameFailed, new);
+            }
+            // its favorite follows the word
+            if let (Some(old_word), Some(now)) = (old_word, now) {
+                crate::shelf::renamed(app, &key, &old_word, &now);
             }
             notice::line(Id::RenameOk, new.trim())
         }
@@ -481,6 +503,42 @@ mod tests {
         twitch.url = "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/1.0".into();
         assert!(save(&mut a, &twitch, false).contains("Kappa"));
         assert_eq!(a.device.entries().len(), 1);
+    }
+
+    #[test]
+    fn a_favorite_follows_the_word_you_give_its_picture() {
+        let mut a = app();
+        save(&mut a, &pic("KEKW", K1), false);
+        save(&mut a, &pic("Pog", K2), false);
+        crate::shelf::toggle(&mut a, &pic("KEKW", K1));
+        crate::shelf::toggle(&mut a, &pic("Pog", K2));
+        rename(&mut a, "KEKW", "kek");
+        let names: Vec<_> = crate::shelf::favorites(&a)
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(
+            names,
+            ["kek", "Pog"],
+            "the same favorite, in its place, under the new word"
+        );
+        assert!(crate::shelf::pinned(&a, &pic("kek", K1)));
+        // the picture's own name again: it follows back
+        rename(&mut a, "kek", "KEKW");
+        assert_eq!(crate::shelf::favorites(&a)[0].name, "KEKW");
+    }
+
+    #[test]
+    fn a_rename_on_the_account_takes_its_favorite_along_whoever_made_it() {
+        let mut a = app();
+        account_is(&mut a, vec![pic("KEKW", K1), pic("Pog", K2)]);
+        crate::shelf::toggle(&mut a, &pic("KEKW", K1));
+        // the account's list comes back with the picture under another word (renamed here or in another app)
+        account_is(&mut a, vec![pic("kek", K1), pic("Pog", K2)]);
+        assert_eq!(crate::shelf::favorites(&a)[0].name, "kek");
+        // a list that did not rename it changes nothing
+        account_is(&mut a, vec![pic("kek", K1)]);
+        assert_eq!(crate::shelf::favorites(&a).len(), 1);
     }
 
     #[test]
