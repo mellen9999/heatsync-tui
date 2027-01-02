@@ -83,6 +83,7 @@ draw.add_slot=เพิ่มช่อง
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=เพิ่ม
+draw.h_save=บันทึก
 draw.h_back=กลับ
 draw.h_block_emote=บล็อก emote
 draw.h_chan=ช่อง

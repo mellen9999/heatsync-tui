@@ -1,5 +1,5 @@
 //! `e` in the message cursor: a menu for the emotes on the line under it. h and l (or tab) pick one of them;
-//! y copies its name, o opens its page on its provider's site, a adds it to your emotes, r renames it
+//! y copies its name, o opens its page on its provider's site, a saves it to your emotes, r renames it
 //! (yours), x removes it (yours), b blocks it, esc closes. add, rename and remove are the `/emote` commands,
 //! so the account's own rules (slot limits, one emote a name) answer them. nothing here calls out by itself:
 //! the page opens in your browser, the rest is a heatsync login's own calls.
@@ -77,6 +77,13 @@ fn yours(app: &App, e: &Emote) -> bool {
     app.inventory.iter().any(|h| {
         (h.name == e.name && (h.url == e.url || same_picture(h, e))) || key_of(h) == key_of(e)
     })
+}
+
+/// is the emote the menu points at one of yours: the footer offers rename and remove for one, save for one that is not.
+pub(crate) fn mine(app: &App) -> bool {
+    app.emote_menu
+        .as_ref()
+        .is_some_and(|m| yours(app, m.current()))
 }
 
 /// a key while the menu is up. it takes every key.

@@ -83,6 +83,7 @@ draw.add_slot=thêm kênh
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=thêm
+draw.h_save=lưu
 draw.h_back=quay lại
 draw.h_block_emote=chặn emote
 draw.h_chan=kênh

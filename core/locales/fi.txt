@@ -83,6 +83,7 @@ draw.add_slot=lisää kanava
 draw.footer_count={n} kan
 draw.footer_state={state} · {n} kan
 draw.h_add=lisää
+draw.h_save=tallenna
 draw.h_back=takaisin
 draw.h_block_emote=estä emote
 draw.h_chan=kanava

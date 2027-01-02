@@ -83,6 +83,7 @@ draw.add_slot=aggiungi un canale
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=aggiungi
+draw.h_save=salva
 draw.h_back=indietro
 draw.h_block_emote=blocca emote
 draw.h_chan=canale

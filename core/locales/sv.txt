@@ -83,6 +83,7 @@ draw.add_slot=lägg till en kanal
 draw.footer_count={n} kan.
 draw.footer_state={state} · {n} kan.
 draw.h_add=lägg till
+draw.h_save=spara
 draw.h_back=tillbaka
 draw.h_block_emote=blockera emote
 draw.h_chan=kanal

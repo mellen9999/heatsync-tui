@@ -83,6 +83,7 @@ draw.add_slot=أضف قناة
 draw.footer_count={n} قناة
 draw.footer_state={state} · {n} قناة
 draw.h_add=إضافة
+draw.h_save=حفظ
 draw.h_back=رجوع
 draw.h_block_emote=حظر emote
 draw.h_chan=قناة

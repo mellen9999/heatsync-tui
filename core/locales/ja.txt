@@ -83,6 +83,7 @@ draw.add_slot=チャンネルを追加
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=追加
+draw.h_save=保存
 draw.h_back=戻る
 draw.h_block_emote=emote ブロック
 draw.h_chan=ch

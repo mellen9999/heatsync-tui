@@ -83,6 +83,7 @@ draw.add_slot=magdagdag ng channel
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=dagdag
+draw.h_save=i-save
 draw.h_back=balik
 draw.h_block_emote=i-block ang emote
 draw.h_chan=chan

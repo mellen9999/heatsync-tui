@@ -879,23 +879,67 @@ fn action_words_wear_the_map_in(a: &App, acts: &[(&str, &str, &str)], plain: &[(
     }
 }
 
-/// the emote menu's own row: the words that are the map's actions wear its colours (add and remove are its
-/// `add_to_set` and `remove_from_set`), the way out is as before.
-#[test]
-fn the_emote_menus_action_words_are_bold_in_the_maps_colour() {
+/// an emote to point the menu at, and whether the account's list already holds it
+fn menu_on(mine: bool) -> App {
     let mut a = app();
     a.mode = InputMode::Cursor;
     let mut e =
         heatsync_core::emote::msg_ref("PogU", "https://cdn.example/7tv/01F/2x.webp", "7tv", false)
             .unwrap();
     e.id = "01F".into();
+    if mine {
+        a.inventory = vec![e.clone()];
+    }
     a.emote_menu = Some(crate::emotemenu::Menu::stand_in(vec![e]));
+    a
+}
+
+/// the emote menu's own row: the words that are the map's actions wear its colours (save and remove are its
+/// `add_to_set` and `remove_from_set`), the way out is as before.
+#[test]
+fn the_emote_menus_action_words_are_bold_in_the_maps_colour() {
+    // one that is not yours: save, no rename or remove
+    let a = menu_on(false);
     let mut acts = EMOTE_ACTS.to_vec();
-    acts.push(("a", "draw.h_add", "add_to_set"));
-    acts.push(("x", "draw.h_remove", "remove_from_set"));
+    acts.retain(|x| x.0 != "r");
+    acts.push(("a", "draw.h_save", "add_to_set"));
     // favorites: pin and unpin are the map's own ids
     acts.push(("f", "draw.h_favorite", "pin"));
     action_words_wear_the_map_in(&a, &acts, &[("hl", "draw.h_move"), ("esc", "draw.h_close")]);
+    // one that is: rename and remove, no save
+    let a = menu_on(true);
+    let mut acts = EMOTE_ACTS.to_vec();
+    acts.push(("x", "draw.h_remove", "remove_from_set"));
+    acts.push(("f", "draw.h_favorite", "pin"));
+    action_words_wear_the_map_in(&a, &acts, &[("hl", "draw.h_move"), ("esc", "draw.h_close")]);
+}
+
+/// a hint for a key that would only say "you don't have that" is not on the row: rename and remove are for your own
+/// emote, save is for one that is not (the site's and the desktop app's menu offer the same)
+#[test]
+fn the_emote_menu_offers_only_what_works_on_the_emote_it_points_at() {
+    let theirs = row(&menu_on(false), 200);
+    assert!(theirs.contains("a save"), "{theirs:?}");
+    assert!(
+        !theirs.contains("r rename") && !theirs.contains("x remove"),
+        "{theirs:?}"
+    );
+    let mine = row(&menu_on(true), 200);
+    assert!(
+        mine.contains("r rename") && mine.contains("x remove"),
+        "{mine:?}"
+    );
+    assert!(
+        !mine.contains("a save") && !mine.contains("a add"),
+        "{mine:?}"
+    );
+    // the rest is there either way, and the favorite word is the one the emote list's own footer says
+    for r in [&theirs, &mine] {
+        assert!(
+            r.contains("y copy name") && r.contains("b block emote") && r.contains("f favorite"),
+            "{r:?}"
+        );
+    }
 }
 
 /// the same key, the same word: `f` is "favorite" in the emote list's footer as in the menu's (it said "pin")

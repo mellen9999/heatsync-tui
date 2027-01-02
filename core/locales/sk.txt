@@ -83,6 +83,7 @@ draw.add_slot=pridať kanál
 draw.footer_count={n} kan.
 draw.footer_state={state} · {n} kan.
 draw.h_add=pridať
+draw.h_save=uložiť
 draw.h_back=späť
 draw.h_block_emote=blokovať emote
 draw.h_chan=kan.

@@ -83,6 +83,7 @@ draw.add_slot=προσθήκη καναλιού
 draw.footer_count={n} κανάλ.
 draw.footer_state={state} · {n} κανάλ.
 draw.h_add=προσθήκη
+draw.h_save=αποθήκευση
 draw.h_back=πίσω
 draw.h_block_emote=μπλοκ emote
 draw.h_chan=κανάλι

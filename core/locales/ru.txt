@@ -83,6 +83,7 @@ draw.add_slot=добавить канал
 draw.footer_count={n} кан.
 draw.footer_state={state} · {n} кан.
 draw.h_add=добавить
+draw.h_save=сохранить
 draw.h_back=назад
 draw.h_block_emote=блок эмоута
 draw.h_chan=кан.

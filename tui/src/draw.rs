@@ -1911,13 +1911,21 @@ pub(crate) fn draw_footer(
     if let (InputMode::Cursor, Some(menu)) = (app.mode, &app.emote_menu) {
         spans.extend(crate::emotemenu::footer(app, menu));
         spans.extend(hint("hl", "draw.h_move"));
+        // only what works on this emote: rename and remove are for one of yours, save is for one that is not
+        let mine = crate::emotemenu::mine(app);
         for (k, d, id) in EMOTE_ACTS {
+            if k == "r" && !mine {
+                continue;
+            }
             spans.extend(act_hint(k, d, id));
         }
-        // add to your set and take it out again wear the map's ids for them
+        // save to your emotes and take it out again wear the map's ids for them
         for pair in [
-            act_hint("a", "draw.h_add", "add_to_set"),
-            act_hint("x", "draw.h_remove", "remove_from_set"),
+            if mine {
+                act_hint("x", "draw.h_remove", "remove_from_set")
+            } else {
+                act_hint("a", "draw.h_save", "add_to_set")
+            },
             if crate::emotemenu::fav_words(app) == "draw.h_unfavorite" {
                 act_hint("f", "draw.h_unfavorite", "unpin")
             } else {

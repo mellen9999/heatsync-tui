@@ -83,6 +83,7 @@ draw.add_slot=csatorna hozzáadása
 draw.footer_count={n} csat.
 draw.footer_state={state} · {n} csat.
 draw.h_add=új
+draw.h_save=mentés
 draw.h_back=vissza
 draw.h_block_emote=emote tiltás
 draw.h_chan=csat.

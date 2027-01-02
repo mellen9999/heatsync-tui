@@ -83,6 +83,7 @@ draw.add_slot=चैनल जोड़ें
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=जोड़ो
+draw.h_save=सेव
 draw.h_back=वापस
 draw.h_block_emote=emote ब्लॉक
 draw.h_chan=चैनल

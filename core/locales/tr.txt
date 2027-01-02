@@ -83,6 +83,7 @@ draw.add_slot=kanal ekle
 draw.footer_count={n} kanal
 draw.footer_state={state} · {n} kanal
 draw.h_add=ekle
+draw.h_save=kaydet
 draw.h_back=geri
 draw.h_block_emote=emote engelle
 draw.h_chan=kanal

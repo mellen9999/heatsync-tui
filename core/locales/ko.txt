@@ -83,6 +83,7 @@ draw.add_slot=채널 추가
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=추가
+draw.h_save=저장
 draw.h_back=뒤로
 draw.h_block_emote=emote 차단
 draw.h_chan=채널

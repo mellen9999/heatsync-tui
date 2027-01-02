@@ -83,6 +83,7 @@ draw.add_slot=新增頻道
 draw.footer_count={n} 個頻道
 draw.footer_state={state} · {n} 個頻道
 draw.h_add=新增
+draw.h_save=儲存
 draw.h_back=返回
 draw.h_block_emote=封鎖 emote
 draw.h_chan=頻道

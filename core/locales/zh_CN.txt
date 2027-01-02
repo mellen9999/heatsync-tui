@@ -83,6 +83,7 @@ draw.add_slot=添加频道
 draw.footer_count={n} 个频道
 draw.footer_state={state} · {n} 个频道
 draw.h_add=添加
+draw.h_save=保存
 draw.h_back=返回
 draw.h_block_emote=屏蔽 emote
 draw.h_chan=频道

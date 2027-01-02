@@ -83,6 +83,7 @@ draw.add_slot=tambah saluran
 draw.footer_count={n} sal
 draw.footer_state={state} · {n} sal
 draw.h_add=tambah
+draw.h_save=simpan
 draw.h_back=balik
 draw.h_block_emote=sekat emote
 draw.h_chan=sal

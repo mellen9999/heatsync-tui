@@ -83,6 +83,7 @@ draw.add_slot=הוסף ערוץ
 draw.footer_count={n} ערוצים
 draw.footer_state={state} · {n} ערוצים
 draw.h_add=הוסף
+draw.h_save=שמור
 draw.h_back=חזרה
 draw.h_block_emote=חסום emote
 draw.h_chan=ערוץ

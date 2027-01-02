@@ -83,6 +83,7 @@ draw.add_slot=ajouter une chaîne
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=ajouter
+draw.h_save=enregistrer
 draw.h_back=retour
 draw.h_block_emote=bloquer l'emote
 draw.h_chan=chaîne

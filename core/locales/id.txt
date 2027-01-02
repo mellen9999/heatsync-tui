@@ -83,6 +83,7 @@ draw.add_slot=tambah kanal
 draw.footer_count={n} ch
 draw.footer_state={state} · {n} ch
 draw.h_add=tambah
+draw.h_save=simpan
 draw.h_back=kembali
 draw.h_block_emote=blokir emote
 draw.h_chan=channel

@@ -83,6 +83,7 @@ draw.add_slot=tilføj en kanal
 draw.footer_count={n} kan.
 draw.footer_state={state} · {n} kan.
 draw.h_add=tilføj
+draw.h_save=gem
 draw.h_back=tilbage
 draw.h_block_emote=bloker emote
 draw.h_chan=kanal
