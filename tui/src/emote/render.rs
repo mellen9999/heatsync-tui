@@ -55,7 +55,10 @@ use ratatui_image::protocol::Protocol;
 const AFTER_TMUX: [u8; 8192] = [0; 8192];
 
 // every name the rest of the program reaches through `render::` stays reachable here
-pub use super::build::{composite_frames, composite_own};
+pub use super::build::composite_frames;
+// the console framebuffer's own-size read (linux only)
+#[cfg(target_os = "linux")]
+pub use super::build::composite_own;
 pub use super::detect::tier_report;
 pub(crate) use super::pixels::{
     fit_center, flatten_onto_black, stabilize_palette, width_cells, width_cells_in,
