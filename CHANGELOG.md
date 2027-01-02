@@ -2,6 +2,35 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.30 - 2027-01-01
+
+### login
+
+- nothing about a login changes: no login, token or saved file is read differently, rewritten or moved, and nobody is signed out. the new account data this release reads (the channels you hid, the emote set counter) is held in memory only
+
+### emotes
+
+- an emote you remove on the site or another device leaves your emote list at once, with no restart. after a reconnect the list is read once, decided by the account's emote set counter, not on every comeback. a name a chatter's set no longer holds keeps its picture on the lines they said while they held it
+- an emote smaller than its block draws at its own 1x size, centred, in the cells its pixels need, never stretched up, as on the site; the block keeps its row height
+- a season copy you picked in the box stops being a pick when its season ends, so a box left open over new year's midnight sends the plain word. an empty answer from the season route is plain
+- `f` in the emote menu pins or unpins the emote: the same favorites the emote list keeps
+- the emote menu knows a saved picture the room draws at another size: `x` no longer says you don't have it
+
+### the message box
+
+- an emote in the draft is back inside the bar at its word, the bar still on the last row, on foot, xterm, contour, wezterm, iterm2 and mlterm (mode 8452, set once and given back on exit, suspend and panic). tmux drawing sixel itself and unchecked terminals keep the lifted box
+- in tmux with passthrough on, the input bar's picture goes around tmux onto the bar, so the bar stays on the last row and the lifted bar shows the draft whole. without passthrough a status line says to set `allow-passthrough on`
+- an emote standing in the bar in tmux is no longer written again on every key: the picture is drawn again only when its cells, its place or a redraw change it, so it stops flashing while you type
+- tab reaches every name the tab has seen, not the newest 50: older names follow a bare word's emotes, and `@` offers them all
+
+### chat
+
+- a channel you hid on your account (the phone's or the site's "hide events from") draws no went-live, switched, offline, raid or hot-chat line here, in its own tab or any other, and its rows already drawn leave. signed out, this machine's own list does the same
+
+### under the hood
+
+- a beta build prints the commit it was built from
+
 ## 0.20.29 - 2026-12-31
 
 ### login
