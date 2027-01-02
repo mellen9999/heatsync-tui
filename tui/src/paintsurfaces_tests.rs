@@ -71,6 +71,8 @@ fn colours(a: &App, word: &str) -> Vec<Color> {
     for y in 0..24 {
         let row: String = (0..COLS).map(|x| b[(x, y)].symbol()).collect();
         if let Some(at) = row.find(word) {
+            // cells, not bytes: a row that opens with the reply arrow has a multibyte glyph before the word
+            let at = row[..at].chars().count();
             return (at as u16..at as u16 + word.chars().count() as u16)
                 .map(|x| b[(x, y)].fg)
                 .collect();
@@ -208,38 +210,38 @@ fn replied(a: &mut App, to: &str) {
 }
 
 #[test]
-fn the_reply_row_of_a_plus_members_line_carries_their_h_after_the_name_and_a_plain_chatters_does_not(
-) {
+fn the_reply_row_is_arrow_name_words_with_the_name_painted_and_no_badge_of_any_kind() {
     let mut a = app();
     said(&mut a, "mellen", Some(ID), "first");
     replied(&mut a, "mellen");
+    a.channels[0].messages.back_mut().unwrap().extra.reply_text = "the deck".into();
+    // the paint lands after the row was drawn: the next frame wears it
+    let plain = colours(&a, "@mellen");
+    assert!(!is_painted(&plain), "{plain:?}");
     a.paints.insert_for_test(ID, painted());
-    let months = painted().plus_months().unwrap();
-    let c = colours(&a, "↪ @mellen H");
-    assert_eq!(
-        c.last().copied(),
-        crate::palette::plus_mark(months).fg,
-        "{c:?}"
-    );
-    // someone with no plus has no mark after the name
-    let mut b = app();
-    said(&mut b, "mellen", Some(ID), "first");
-    replied(&mut b, "mellen");
-    let mut plain = painted();
-    plain.plus = None;
-    b.paints.insert_for_test(ID, plain);
-    let rows: Vec<String> = {
-        let buf = screen(&b);
-        (0..24)
-            .map(|y| {
-                (0..COLS)
-                    .map(|x| buf[(x, y)].symbol().to_string())
-                    .collect()
-            })
-            .collect()
-    };
-    let at = rows.iter().find(|r| r.contains("↪ @mellen")).unwrap();
-    assert!(!at.contains("↪ @mellen H"), "{at:?}");
+    let name = colours(&a, "@mellen");
+    assert_eq!(name, wanted(&painted(), "@mellen"));
+    // a plus member (the fixture is one) gets no `H` after the name, and no mark anywhere on the row
+    assert!(painted().plus_months().is_some());
+    let b = screen(&a);
+    let row: String = (0..COLS)
+        .map(|x| {
+            b[(
+                x,
+                (0..24)
+                    .find(|y| {
+                        (0..COLS)
+                            .map(|x| b[(x, *y)].symbol())
+                            .collect::<String>()
+                            .contains("↪ @mellen")
+                    })
+                    .unwrap(),
+            )]
+                .symbol()
+                .to_string()
+        })
+        .collect();
+    assert!(row.contains("↪ @mellen: the deck"), "{row:?}");
     crate::layout::pretend_colorterm(false);
 }
 

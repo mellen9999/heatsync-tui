@@ -366,9 +366,6 @@ pub(crate) struct Look<'a> {
     pub(crate) yt_tab: (&'a str, &'a str),
     /// `emoji_size=1x`: a line's emoji on the console stay one row tall, not the emotes' height.
     pub(crate) emoji_small: bool,
-    /// the whole months the person this line answers has been a heatsync plus member (None = not one, or not
-    /// heard here): their `H` stands after the name on the reply row, as the other apps draw it.
-    pub(crate) reply_plus: Option<u32>,
 }
 
 /// (platform of the line, the room it was said in) → the channel's number among that platform's in the tab.
@@ -1652,27 +1649,9 @@ fn layout_rows(
         } else {
             format!(": {}", m.extra.reply_text)
         };
-        // a plus member's `H` stands after the name (a pane too narrow to hold it draws the row without)
-        let with_h = look
-            .reply_plus
-            .map(|months| (months, format!("{head} H")))
-            .and_then(|(months, lead)| {
-                fit(format!("{lead}{tail}"), maxw)
-                    .strip_prefix(&lead)
-                    .map(|rest| (months, rest.to_string()))
-            });
         // on a fill the words are white, and the name keeps its colour and paint on a black cutout (the red for-you
-        // row and an event), as the other apps draw it
-        let spans = match with_h {
-            Some((months, rest)) => {
-                let mut v = reply_spans(head, m.platform, look, cut);
-                v.push(Span::styled(" ", palette::DIM_TAG));
-                v.push(crate::plusmark::text(months));
-                v.extend(reply_spans(rest, m.platform, look, cut));
-                v
-            }
-            None => reply_spans(fit(format!("{head}{tail}"), maxw), m.platform, look, cut),
-        };
+        // row and an event), as the other apps draw it. arrow, name, words: no badge of any kind on this row
+        let spans = reply_spans(fit(format!("{head}{tail}"), maxw), m.platform, look, cut);
         // the console draws an emoji of it as a picture, as the line's own body does
         let plan = match mode {
             EmoteMode::Fb(fb) if spans.iter().any(|s| heatsync_core::emoji::any(&s.content)) => {
@@ -4002,7 +3981,6 @@ mod big_tests {
         tagged: None,
         tag_paint: None,
         emoji_small: false,
-        reply_plus: None,
     };
 
     fn plan(m: &Message, s: &EmoteStore, maxw: u16, look: &Look) -> Vec<RowPlan> {

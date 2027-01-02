@@ -281,7 +281,6 @@ mod tests {
         tagged: None,
         tag_paint: None,
         emoji_small: false,
-        reply_plus: None,
     };
 
     #[test]

@@ -664,13 +664,6 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
             // a chatter whose paint is hidden here draws with a plain name (their picked colour stays)
             let hide = crate::paintoff::is_hidden(app, uid);
             let user = crate::paintoff::unpainted(user, hide, !app.show.seventv);
-            // a plus member the line answers wears their `H` after the name on the reply row
-            let reply_plus = m.reply_to.as_deref().and_then(|r| {
-                let uid = crate::paintoff::heard(app, ch, m.platform, r, true)?
-                    .uid
-                    .as_deref()?;
-                app.paints.cached(uid)?.plus_months()
-            });
             let mut rows = layout_message(
                 m,
                 crate::titleemotes::row_set(app, app.focus, m),
@@ -709,7 +702,6 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                     tagged: Some(&tagged),
                     tag_paint: Some(&tag_paint),
                     emoji_small: app.emoji_small,
-                    reply_plus,
                 },
             );
             if let Some(f) = find {
