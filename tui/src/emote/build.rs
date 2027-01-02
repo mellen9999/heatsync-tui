@@ -68,6 +68,8 @@ pub(super) fn source_url(url: &str, min_px: u32) -> Option<String> {
 /// we were given if the higher tier 404s or the host is unknown. with the bytes, how many times its 1x
 /// the file that answered is (`None`: a logo, an emoji or a host whose rungs are not known).
 fn fetch_at(url: &str, min_px: u32) -> Option<(Vec<u8>, Option<u32>)> {
+    // a chatter's ffz badge carries its tile colour in its address: the file is asked for without it
+    let url = super::plate::source(url);
     // a platform's logo is inside the binary, never downloaded
     if let Some(bytes) = super::logo::bytes(url) {
         return Some((bytes.to_vec(), None));
@@ -324,6 +326,8 @@ fn run_tiles(fetched: &[(Layer, Vec<u8>)], cw: u16, ch: u16) -> Option<Vec<(Rgba
     let mut tiles = Vec::with_capacity(fetched.len());
     for (spec, bytes) in fetched {
         let mut img = decode::decode(bytes).ok()?.frames.into_iter().next()?.img;
+        // a logo on a filled row stands on its black square inside a run too
+        super::plate::behind(&spec.url, &mut img);
         let cells = if super::logo::bytes(&spec.url).is_some() {
             let (w, h) = img.dimensions();
             if w == 0 || h == 0 {
@@ -331,7 +335,6 @@ fn run_tiles(fetched: &[(Layer, Vec<u8>)], cw: u16, ch: u16) -> Option<Vec<(Rgba
             }
             super::logo::cells_for(w as f32 / h as f32, cw, ch)
         } else {
-            super::plate::behind(&spec.url, &mut img);
             slot
         };
         tiles.push((img, cells));

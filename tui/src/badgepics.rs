@@ -447,8 +447,8 @@ impl BadgePics {
         }
     }
 
-    /// ask the image loader for the pictures this line's badges wear. `stv` is the 7tv badge the paint
-    /// lookup holds for the chatter (none when 7tv's are off).
+    /// ask the image loader for the pictures this line's badges wear. `with` is what the chatter's other lookups
+    /// hold for the line (the 7tv badge, the id).
     pub(crate) fn request(
         &self,
         store: &mut Option<EmoteStore>,
@@ -456,12 +456,18 @@ impl BadgePics {
         ch: &Channel,
         m: &Message,
         under: crate::zebra::Under,
-        stv: Option<&str>,
+        with: Lookups,
     ) {
         if !self.on {
             return;
         }
-        let row = slots(Some((self, ch)), m, stv, true);
+        let row = slots(
+            Some((self, ch)),
+            m,
+            with.stv,
+            with.uid.and_then(|u| u.parse().ok()),
+            true,
+        );
         // only the store joins runs, and only when it is the backend that draws now
         let join = crate::backends::pick(store, fb) == crate::backends::Pick::Term
             && store.as_ref().is_some_and(|s| s.picture_cap().is_some());
@@ -595,6 +601,7 @@ fn slots<'a>(
     view: Option<(&'a BadgePics, &'a Channel)>,
     m: &Message,
     stv: Option<&'a str>,
+    uid: Option<u64>,
     pictures: bool,
 ) -> Vec<Slot<'a>> {
     let mut out = Vec::new();
@@ -613,7 +620,7 @@ fn slots<'a>(
         });
     }
     if let (true, Some((pics, _))) = (pictures, view) {
-        out.extend(pics.extra.urls(m, stv).into_iter().map(Slot::Extra));
+        out.extend(pics.extra.urls(m, stv, uid).into_iter().map(Slot::Extra));
     }
     out
 }
@@ -661,7 +668,7 @@ fn lay_lead(
     let Some(w) = slot.filter(|_| n > 0 && !held) else {
         return alone(b);
     };
-    let urls: Vec<&str> = std::iter::once(logo::url(p))
+    let urls: Vec<&str> = std::iter::once(logo::url_for(p, b.cut))
         .chain(row[..n].iter().filter_map(Slot::url))
         .collect();
     let Some(rk) = run_key(&urls) else {
@@ -692,6 +699,14 @@ fn lay_lead(
     n
 }
 
+/// what the lookups of the chatter hold for a line, beside the line itself: the 7tv badge the paint lookup has for
+/// them (none when 7tv's are off) and their twitch id when the line carried none of its own.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Lookups<'a> {
+    pub(crate) stv: Option<&'a str>,
+    pub(crate) uid: Option<&'a str>,
+}
+
 /// a name's badges, in the row: a letter as before, or (pictures on, a graphics
 /// tier) a slot of one fixed width holding the picture once it is ready, else the
 /// letter. a badge whose room has no picture for it is its letter alone. at most [`MAX_BADGES`].
@@ -712,7 +727,14 @@ pub(crate) fn lay(
     let slot = look.badges.and(mode.badge_cells());
     let held = look.badges.is_some_and(|v| v.held);
     let stv = look.user.and_then(|u| u.stv_badge.as_deref());
-    let row = slots(look.badges.map(|v| (v.pics, v.ch)), m, stv, slot.is_some());
+    let uid = look.user.and_then(|u| u.uid);
+    let row = slots(
+        look.badges.map(|v| (v.pics, v.ch)),
+        m,
+        stv,
+        uid,
+        slot.is_some(),
+    );
     let join = mode.joins_badges();
     let mut i = lead.map_or(0, |p| lay_lead(b, m, mode, p, &row, slot, held));
     while i < row.len() {

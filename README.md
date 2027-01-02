@@ -166,9 +166,9 @@ on that console an emoji in a line is as tall as an emote (two rows, four cells 
 
 a terminal that draws pictures (kitty, foot, wezterm) does the same, with the emoji from the colour emoji font you have, and an overlay emote typed right after an emoji (`🏜️ RainTime`) is drawn on it as one picture.
 
-beside a chatter's role badges, on a picture tier with `badges=pictures`: the sub badge they picked on heatsync (`sub_flair=off` hides it), chatterino's badges (`third_party_badges=off`) and their 7tv badge (`seventv_paints=off`). a text-only terminal draws none.
+beside a chatter's role badges, on a picture tier with `badges=pictures`: the sub badge they picked on heatsync (`sub_flair=off`), chatterino's and frankerfacez's badges (`third_party_badges=off`) and their 7tv badge (`seventv_paints=off`). a text-only terminal draws none.
 
-both lists come through heatsync.org, so chatterino and 7tv never see you. betterttv's badges are svg and frankerfacez has no list on heatsync, so neither shows.
+chatterino's list and the 7tv badge come through heatsync.org, so neither sees you. frankerfacez's badge list (read every six hours) and pictures come from frankerfacez itself, which sees this machine's address; `third_party_badges=off` never asks. betterttv's badges are svg, so they do not show.
 
 an active heatsync plus member wears heatsync's badge among their badges, before their name, from day one, with art for how long they have been subbed (seventeen steps, to ten years): a picture on a picture tier, an `H` in the step's colour elsewhere. it replaces any heatsync badge they picked.
 

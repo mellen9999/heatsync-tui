@@ -110,7 +110,7 @@ pub struct Config {
     /// the sub badge a chatter picked on heatsync draws before their name (`sub_flair=off`; the account's
     /// `subFlair`; on by default, so only the off is written).
     pub sub_flair: bool,
-    /// chatterino's badges draw on a chatter (`third_party_badges=off`; the account's `thirdPartyBadges`; on by
+    /// chatterino's and frankerfacez's badges draw on a chatter (`third_party_badges=off`; the account's `thirdPartyBadges`; on by
     /// default, so only the off is written).
     pub third_party_badges: bool,
     /// the emote list holds only what works in this room (`picker_here=on`, its `h` key; the account's

@@ -663,7 +663,10 @@ fn the_screen_asks_the_loader_for_an_extra_picture_unless_letters_are_on() {
         &f.ch,
         &m,
         crate::zebra::Under::default(),
-        Some(STV),
+        Lookups {
+            stv: Some(STV),
+            uid: None,
+        },
     );
     let sent = st.as_ref().unwrap();
     assert!(sent.test_asked(&badge_key(FLAIR)) && sent.test_asked(&badge_key(STV)));
@@ -677,7 +680,7 @@ fn the_screen_asks_the_loader_for_an_extra_picture_unless_letters_are_on() {
         &off.ch,
         &m,
         crate::zebra::Under::default(),
-        None,
+        Lookups::default(),
     );
     assert!(!st.as_ref().unwrap().test_asked(&badge_key(FLAIR)));
 }
@@ -753,7 +756,7 @@ fn a_line_from_another_room_wears_its_own_rooms_pictures_not_letters() {
     let sub = vec![badge("subscriber", 12)];
     let mut m = msg(Platform::Twitch, sub);
     let at = |pics: &BadgePics, ch: &Channel, m: &Message| {
-        slots(Some((pics, ch)), m, None, true)
+        slots(Some((pics, ch)), m, None, None, true)
             .iter()
             .map(|s| s.url().map(str::to_string))
             .collect::<Vec<_>>()
@@ -877,4 +880,63 @@ fn a_youtube_members_badge_is_drawn_as_its_picture() {
     );
     assert_eq!(rows[0].places.len(), 1);
     assert!(rows[0].places[0].key.starts_with(YT_MEMBER));
+}
+
+const FFZ_SUPPORTER: &str = "https://cdn.frankerfacez.com/badge/3/2?tile=755000";
+
+// knut's went-live line (the yellow one): no id of its own, the look that named the streamer found 5. his ffz
+// supporter badge draws between the logo and the name, on ffz's brown tile, as it does in the extension and desktop
+#[test]
+fn a_went_live_row_wears_its_streamers_ffz_badge_between_the_logo_and_the_name() {
+    use heatsync_core::{Note, NoteKind};
+    let mut f = fixture(Platform::Twitch, Some(twitch_map()));
+    f.pics
+        .extra
+        .seed_ffz(&json!({"badges": [{"id": 3, "color": "#755000",
+        "urls": {"2": "//cdn.frankerfacez.com/badge/3/2"}}], "users": {"3": [5]}}));
+    let mut m = msg(Platform::Twitch, Vec::new());
+    m.user = "knut".into();
+    m.uid = None;
+    m.note = Some(Note {
+        kind: NoteKind::Live,
+        what: "went live — Gym and finishing PC build".into(),
+    });
+    let mut s = store(&[FFZ_SUPPORTER]);
+    s.test_ready(
+        &crate::emote::render::mark_key(crate::emote::logo::url_on_black(Platform::Twitch)),
+        2,
+        &[100],
+    );
+    let lay = |uid: Option<u64>| {
+        let user = crate::paints::UserLook {
+            uid,
+            ..Default::default()
+        };
+        let look = Look {
+            tag_platform: true,
+            badges: Some(BadgeView {
+                pics: &f.pics,
+                ch: &f.ch,
+                held: false,
+            }),
+            user: Some(&user),
+            ..Look::default()
+        };
+        layout_message(&m, EmoteSet::none(), EmoteMode::Term(&s), 60, &look)
+    };
+    let rows = lay(Some(5));
+    let keys: Vec<&str> = rows[0].places.iter().map(|p| p.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        [
+            crate::emote::render::mark_key(crate::emote::logo::url_on_black(Platform::Twitch)),
+            badge_key(FFZ_SUPPORTER)
+        ],
+        "the logo on black, then his badge: {:?}",
+        text_of(&rows)
+    );
+    assert!(rows[0].places[0].col < rows[0].places[1].col);
+    assert!(text_of(&rows).contains("knut"), "{:?}", text_of(&rows));
+    // a streamer nobody knows the id of has no badge to show
+    assert_eq!(lay(None)[0].places.len(), 1);
 }

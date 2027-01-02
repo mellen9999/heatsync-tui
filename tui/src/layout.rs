@@ -2045,11 +2045,13 @@ mod wrap_tests {
             ..Look::default()
         };
         let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
-        store.test_ready(
-            &mark_key(logo::url(Platform::Twitch)),
-            logo::cells(Platform::Twitch, 8, 16),
-            &[100],
-        );
+        // a filled row asks for the logo on its black square, a plain one for the plain logo
+        for url in [
+            logo::url(Platform::Twitch),
+            logo::url_on_black(Platform::Twitch),
+        ] {
+            store.test_ready(&mark_key(url), logo::cells(Platform::Twitch, 8, 16), &[100]);
+        }
         let badge = || Badge {
             kind: BadgeKind::Moderator,
             ver: 0,

@@ -1574,7 +1574,17 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
                 .then(|| paints.look_for(uid, &m.user, m.color.is_some()))
                 .flatten()
                 .and_then(|l| l.stv_badge.clone());
-            badges.request(store, fb, ch, m, under, stv.as_deref());
+            badges.request(
+                store,
+                fb,
+                ch,
+                m,
+                under,
+                crate::badgepics::Lookups {
+                    stv: stv.as_deref(),
+                    uid,
+                },
+            );
             if let Some(months) = plus_months_of(paints, uid, m) {
                 crate::plusmark::request(store, fb, badges.on(), under, months);
             }

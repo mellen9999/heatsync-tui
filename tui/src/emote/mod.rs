@@ -43,7 +43,7 @@ pub mod lastrow;
 pub(crate) mod logo;
 mod native;
 mod pixels;
-mod plate;
+pub(crate) mod plate;
 pub mod render;
 pub mod retry;
 pub(crate) mod stillkey;

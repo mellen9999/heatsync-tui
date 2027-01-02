@@ -106,7 +106,12 @@ pub(crate) fn lay(
             took += w;
             continue;
         }
-        let key = crate::zebra::picture_key(mark_key(logo::url(*p)), b.under);
+        // a row that wears a fill has the logo on its own black square (opaque, so the fill's copy is the same picture)
+        let key = if b.cut {
+            mark_key(logo::url_on_black(*p))
+        } else {
+            crate::zebra::picture_key(mark_key(logo::url(*p)), b.under)
+        };
         let w = mode.cells(&key).unwrap_or_else(|| logo::cells(*p, cw, ch));
         if mode.cells(&key).is_some() {
             b.places.push(super::Place { col: b.col, w, key });

@@ -22,6 +22,10 @@ const TWITCH: &[u8] = include_bytes!("../../assets/logos/twitch.png");
 const KICK: &[u8] = include_bytes!("../../assets/logos/kick.png");
 const YOUTUBE: &[u8] = include_bytes!("../../assets/logos/youtube.png");
 const SCHEME: &str = "heatsync-logo:";
+/// ends the address of a logo that stands on its own black square (`plate::behind` lays it): on a filled row the
+/// fill would show through the logo's clear pixels, and the house rule is that the mark sits on black there, as
+/// the extension's and the site's do (`.hs-filled .hs-plat-logo { background: var(--hs-bg) }`)
+const BACKED: &str = "/black";
 
 /// whether a platform's mark is drawn as its logo on this line: twitch and kick always, youtube only on a line with
 /// a video to link to (`link`: the watch address its click opens)
@@ -36,6 +40,31 @@ pub(crate) fn url(p: Platform) -> &'static str {
         Platform::Kick => "heatsync-logo:kick",
         Platform::Youtube => "heatsync-logo:youtube",
     }
+}
+
+/// a platform's logo address on its black square, for a row that wears a fill
+pub(crate) fn url_on_black(p: Platform) -> &'static str {
+    match p {
+        Platform::Twitch => "heatsync-logo:twitch/black",
+        Platform::Kick => "heatsync-logo:kick/black",
+        Platform::Youtube => "heatsync-logo:youtube/black",
+    }
+}
+
+/// the address a row's logo is asked for by: on black when the row wears a fill
+pub(crate) fn url_for(p: Platform, on_fill: bool) -> &'static str {
+    if on_fill {
+        url_on_black(p)
+    } else {
+        url(p)
+    }
+}
+
+/// does this logo address name the one on its black square?
+pub(crate) fn on_black(url: &str) -> bool {
+    url.strip_prefix(SCHEME)
+        .and_then(|n| n.strip_suffix(BACKED))
+        .is_some_and(|n| matches!(n, "twitch" | "kick" | "youtube"))
 }
 
 /// where a line's youtube logo links: its own video, else the tab's live video, else its channel's page, else the
@@ -54,7 +83,8 @@ pub(crate) fn link_of(m: &heatsync_core::Message, tab: (&str, &str)) -> Option<S
 
 /// the logo an address names, as the png it is drawn from; `None` for any other address
 pub(crate) fn bytes(url: &str) -> Option<&'static [u8]> {
-    match url.strip_prefix(SCHEME)? {
+    let name = url.strip_prefix(SCHEME)?;
+    match name.strip_suffix(BACKED).unwrap_or(name) {
         "twitch" => Some(TWITCH),
         "kick" => Some(KICK),
         "youtube" => Some(YOUTUBE),
@@ -136,6 +166,14 @@ mod tests {
             let (w, h) = d.frames[0].img.dimensions();
             assert!((w as f32 / h as f32 - aspect(p)).abs() < 0.01, "{p:?}");
         }
+        // the same file on its black square, and only for a logo there is
+        for p in [Platform::Twitch, Platform::Kick, Platform::Youtube] {
+            assert_eq!(bytes(url_on_black(p)), bytes(url(p)), "{p:?}");
+            assert!(on_black(url_on_black(p)) && !on_black(url(p)), "{p:?}");
+        }
+        assert!(
+            bytes("heatsync-logo:mixer/black").is_none() && !on_black("heatsync-logo:mixer/black")
+        );
         assert!(bytes("heatsync-logo:mixer").is_none());
         assert!(bytes("https://x.example/a.png").is_none());
     }

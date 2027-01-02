@@ -476,8 +476,14 @@ fn a_run_is_asked_for_whole_and_each_badge_only_after_it_failed() {
     let mut owned = Some(tmux_store_with_runs(&[]));
     let ch = &a.channels[0];
     let m = ch.messages.back().unwrap();
-    a.badges
-        .request(&mut owned, &None, ch, m, Default::default(), None);
+    a.badges.request(
+        &mut owned,
+        &None,
+        ch,
+        m,
+        Default::default(),
+        Default::default(),
+    );
     let store = owned.unwrap();
     assert!(store.test_asked(&whole) && !store.test_asked(&single));
     // drawn while it loads: letters, and no single asked for

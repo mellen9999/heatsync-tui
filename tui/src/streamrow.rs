@@ -154,6 +154,7 @@ pub(crate) fn look(m: &Message, paints: &Paints, follow: &FollowLog, seen: &Seen
         badge: prof.badge,
         stv_badge: prof.stv_badge.clone(),
         plus: prof.plus,
+        uid: uid.and_then(|u| u.parse().ok()),
     }
 }
 

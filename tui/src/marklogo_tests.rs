@@ -345,3 +345,73 @@ fn a_send_wears_the_logo_of_each_chat_the_server_names() {
     let r = rows(&seen_on_kick, EmoteMode::Text, false, false, &pics, &ch);
     assert!(text(&r).starts_with("[T][K] "), "{:?}", text(&r));
 }
+
+/// a store where the platform's logo is ready both plain and on its black square
+fn store_both(p: Platform) -> EmoteStore {
+    let mut s = store(&[p]);
+    s.test_ready(
+        &mark_key(logo::url_on_black(p)),
+        logo::cells(p, 8, 16),
+        &[100],
+    );
+    s
+}
+
+// the house rule for a filled row: the logo stands on a black square, as the name on its cutout. every fill kind
+// (olive, stream, purple, navy, teal, green, and the red of a line aimed at you) and every platform; a plain row and
+// a striped one keep the clear pixels
+#[test]
+fn a_logo_on_a_filled_row_is_the_picture_on_its_black_square() {
+    use heatsync_core::{Note, NoteKind as K};
+    let (pics, ch) = fixture();
+    for p in [Platform::Twitch, Platform::Kick] {
+        let s = store_both(p);
+        let key = |m: &Message, me: &[String]| {
+            let look = Look {
+                tag_platform: true,
+                badges: Some(BadgeView {
+                    pics: &pics,
+                    ch: &ch,
+                    held: false,
+                }),
+                me: crate::layout::Names::all(me),
+                ..Look::default()
+            };
+            let r = layout_message(m, &EmoteSet::new(), EmoteMode::Term(&s), 60, &look);
+            assert_eq!(
+                r[0].places.len(),
+                1,
+                "{p:?}: the logo is drawn: {:?}",
+                text(&r)
+            );
+            r[0].places[0].key.clone()
+        };
+        for kind in [
+            K::Live,
+            K::Offline,
+            K::Category,
+            K::Hype,
+            K::Raid,
+            K::Sub,
+            K::Redeem,
+            K::ModAnniv,
+        ] {
+            let mut m = said(p);
+            m.user = "knut".into();
+            m.note = Some(Note {
+                kind,
+                what: "x".into(),
+            });
+            assert_eq!(
+                key(&m, &[]),
+                mark_key(logo::url_on_black(p)),
+                "{p:?} {kind:?}"
+            );
+        }
+        let mut aimed = said(p);
+        aimed.text = "hello @me".into();
+        assert_eq!(key(&aimed, &["me".into()]), mark_key(logo::url_on_black(p)));
+        // said plainly, it is the plain logo
+        assert_eq!(key(&said(p), &["me".into()]), mark_key(logo::url(p)));
+    }
+}

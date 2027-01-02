@@ -1,11 +1,14 @@
 //! what a chatter wears beside their room's badges: the sub flair they picked on heatsync (a twitch sub
 //! badge, `/api/users/flair`), chatterino's badges (heatsync's own mirror of the list, `/api/chatterino-badges`,
-//! so no third party ever sees this machine) and the 7tv badge the paint lookup already brings.
+//! so no third party ever sees this machine), the 7tv badge the paint lookup already brings, and their frankerfacez
+//! badge (ffz's own list, `api.frankerfacez.com/v1/badges/ids`: heatsync has no mirror of it yet, so that one read
+//! of the list, every six hours, is the one place ffz sees this machine; the extension and the desktop app read it
+//! the same way, and `third_party_badges=off` never asks).
 //!
 //! pictures only, like the rest of the badges: a text-only terminal has nothing to show them with and asks for
 //! nothing. a picture that is not ready holds its slot blank (a picture landing moves nothing); a chatter who
 //! wears none costs no cell. betterttv's art is svg (this terminal draws png, webp
-//! and gif) and frankerfacez has no list of its own on heatsync, so neither is asked for.
+//! and gif), so it is not asked for.
 //!
 //! all of it is hostile input: a picture must be https on a host this file names, an id a plain number, and
 //! every list is bounded.
@@ -40,6 +43,10 @@ const LIST_KINDS: usize = 50;
 pub(crate) const MAX_EXTRA: usize = 3;
 /// longest picture address kept.
 const MAX_URL: usize = 512;
+/// ffz's list: where it is read from, the kinds of badge kept and the people (about 85 thousand wear one today).
+const FFZ_LIST: &str = "https://api.frankerfacez.com/v1/badges/ids";
+const FFZ_KINDS: usize = 200;
+const FFZ_USERS: usize = 400_000;
 
 const TWITCH_CDN: &str = "https://static-cdn.jtvnw.net/";
 
@@ -49,6 +56,86 @@ fn chatterino_art(u: &str) -> bool {
         && ["https://fourtf.com/", "https://chatterino.com/"]
             .iter()
             .any(|p| u.starts_with(p))
+}
+
+/// a chatter's ffz badge picture: https on ffz's badge path, a plain file, no query of its own.
+fn ffz_art(u: &str) -> bool {
+    u.len() <= MAX_URL
+        && u.starts_with(crate::emote::plate::FFZ_USER_CDN)
+        && !u.contains("..")
+        && u.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'/' | b'.' | b'-' | b'_' | b':'))
+}
+
+/// `#rrggbb` → its pixel.
+fn hex_px(c: &str) -> Option<[u8; 3]> {
+    let h = c.strip_prefix('#').filter(|h| h.len() == 6)?;
+    let at = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok();
+    Some([at(0)?, at(2)?, at(4)?])
+}
+
+/// ffz's badge list: each kind's picture (on the tile colour ffz gives it), and who wears which, by twitch id.
+#[derive(Default)]
+pub(crate) struct Ffz {
+    art: Vec<String>,
+    /// (twitch id, kind), sorted: one binary search finds a person's kinds, in the list's order.
+    wearers: Vec<(u64, u16)>,
+}
+
+impl Ffz {
+    /// the pictures this person wears.
+    fn of(&self, id: u64) -> impl Iterator<Item = &str> {
+        let from = self.wearers.partition_point(|(w, _)| *w < id);
+        self.wearers[from..]
+            .iter()
+            .take_while(move |(w, _)| *w == id)
+            .filter_map(|(_, k)| self.art.get(usize::from(*k)).map(String::as_str))
+    }
+}
+
+/// `/v1/badges/ids` → the list: `{"badges": [{"id", "color", "urls": {"1", "2", "4"}}], "users": {"<badge id>": [twitch ids]}}`.
+/// its 2x picture first (36px, the size the row scales from), else 1x; a picture off ffz's badge path is dropped
+/// with every person who wore it. `None` = not the shape the route answers with (asked again soon).
+fn parse_ffz(v: &Value) -> Option<Ffz> {
+    let badges = v.get("badges")?.as_array()?;
+    let users = v.get("users")?.as_object()?;
+    let mut out = Ffz::default();
+    for b in badges.iter().take(FFZ_KINDS) {
+        let Some(art) = ["2", "1"]
+            .iter()
+            .find_map(|k| b.pointer(&format!("/urls/{k}"))?.as_str())
+            .map(|u| {
+                u.strip_prefix("//")
+                    .map_or_else(|| u.to_string(), |r| format!("https://{r}"))
+            })
+            .filter(|u| ffz_art(u))
+        else {
+            continue;
+        };
+        let Some(id) = b.get("id").and_then(Value::as_u64) else {
+            continue;
+        };
+        let Some(who) = users.get(&id.to_string()).and_then(Value::as_array) else {
+            continue;
+        };
+        let kind = out.art.len() as u16;
+        let art = match b.get("color").and_then(Value::as_str).and_then(hex_px) {
+            Some(px) => crate::emote::plate::user_badge(&art, px),
+            None => art,
+        };
+        out.art.push(art);
+        for u in who {
+            if out.wearers.len() >= FFZ_USERS {
+                break;
+            }
+            if let Some(id) = u.as_u64() {
+                out.wearers.push((id, kind));
+            }
+        }
+    }
+    out.wearers.sort_unstable();
+    out.wearers.dedup();
+    Some(out)
 }
 
 /// a 7tv badge picture: https on 7tv's badge path, a plain file.
@@ -126,6 +213,55 @@ struct Entry {
 enum Answer {
     Flairs(Vec<u64>, Option<HashMap<u64, Option<String>>>),
     List(Option<HashMap<u64, Vec<String>>>),
+    Ffz(Option<Ffz>),
+}
+
+/// a list read whole from one place: what it said, when it was asked, and whether an ask is out.
+struct Held<T> {
+    got: Option<T>,
+    at: Option<Instant>,
+    busy: bool,
+}
+
+impl<T> Held<T> {
+    fn new() -> Held<T> {
+        Held {
+            got: None,
+            at: None,
+            busy: false,
+        }
+    }
+
+    /// is it time to ask: nothing out, and the last answer old (or the last ask failed, a little while ago).
+    fn due(&self) -> bool {
+        let wait = if self.got.is_some() {
+            LIST_TTL
+        } else {
+            LIST_RETRY
+        };
+        !self.busy
+            && self
+                .at
+                .is_none_or(|at| Instant::now().saturating_duration_since(at) >= wait)
+    }
+
+    /// an answer came: a bad one leaves the old list standing.
+    fn land(&mut self, got: Option<T>) {
+        self.busy = false;
+        self.at = Some(Instant::now());
+        if got.is_some() {
+            self.got = got;
+        }
+    }
+}
+
+/// one read of a json list off the network, off the draw thread.
+fn read_list(url: &str) -> Option<Value> {
+    agent()
+        .get(url)
+        .call()
+        .ok()
+        .and_then(|mut r| r.body_mut().read_json::<Value>().ok())
 }
 
 pub(crate) struct Extras {
@@ -137,9 +273,8 @@ pub(crate) struct Extras {
     wanted: Vec<u64>,
     inflight: bool,
     next_at: Instant,
-    chatterino: Option<HashMap<u64, Vec<String>>>,
-    list_at: Option<Instant>,
-    list_busy: bool,
+    chatterino: Held<HashMap<u64, Vec<String>>>,
+    ffz: Held<Ffz>,
     tx: Sender<Answer>,
     rx: Receiver<Answer>,
 }
@@ -154,9 +289,8 @@ impl Extras {
             wanted: Vec::new(),
             inflight: false,
             next_at: Instant::now(),
-            chatterino: None,
-            list_at: None,
-            list_busy: false,
+            chatterino: Held::new(),
+            ffz: Held::new(),
             tx,
             rx,
         }
@@ -246,13 +380,8 @@ impl Extras {
                         }
                     }
                 }
-                Answer::List(got) => {
-                    self.list_busy = false;
-                    self.list_at = Some(Instant::now());
-                    if got.is_some() {
-                        self.chatterino = got;
-                    }
-                }
+                Answer::List(got) => self.chatterino.land(got),
+                Answer::Ffz(got) => self.ffz.land(got),
             }
         }
         if !on || !self.flair_on || self.inflight || self.wanted.is_empty() {
@@ -279,44 +408,51 @@ impl Extras {
         });
     }
 
-    /// once per tick: read the chatterino list when it is wanted and not held fresh. graphics tiers only.
+    /// once per tick: read the lists (chatterino's through heatsync, ffz's from ffz) that are wanted and not held
+    /// fresh. graphics tiers only.
     pub(crate) fn sweep(&mut self, tier: bool, on: bool) {
-        if !tier || !on || !self.third_on || self.list_busy {
+        if !tier || !on || !self.third_on {
             return;
         }
-        let wait = if self.chatterino.is_some() {
-            LIST_TTL
-        } else {
-            LIST_RETRY
-        };
-        if self
-            .list_at
-            .is_some_and(|at| Instant::now().saturating_duration_since(at) < wait)
-        {
-            return;
+        if self.chatterino.due() {
+            self.chatterino.busy = true;
+            let tx = self.tx.clone();
+            std::thread::spawn(move || {
+                let got = read_list(&format!("{BASE}/api/chatterino-badges"))
+                    .filter(|v| v.get("badges").is_some_and(Value::is_array))
+                    .map(|v| parse_chatterino(&v));
+                let _ = tx.send(Answer::List(got));
+            });
         }
-        self.list_busy = true;
-        let tx = self.tx.clone();
-        std::thread::spawn(move || {
-            let got = agent()
-                .get(&format!("{BASE}/api/chatterino-badges"))
-                .call()
-                .ok()
-                .and_then(|mut r| r.body_mut().read_json::<Value>().ok())
-                .filter(|v| v.get("badges").is_some_and(Value::is_array))
-                .map(|v| parse_chatterino(&v));
-            let _ = tx.send(Answer::List(got));
-        });
+        if self.ffz.due() {
+            self.ffz.busy = true;
+            let tx = self.tx.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(Answer::Ffz(read_list(FFZ_LIST).and_then(|v| parse_ffz(&v))));
+            });
+        }
     }
 
     /// the pictures this line's chatter wears beside the room's badges, in the order they draw: the 7tv badge
-    /// (`stv`, as the paint lookup holds it, already gated by the 7tv switch), chatterino's, then the sub flair.
-    pub(crate) fn urls<'a>(&'a self, m: &Message, stv: Option<&'a str>) -> Vec<&'a str> {
+    /// (`stv`, as the paint lookup holds it, already gated by the 7tv switch), chatterino's, ffz's, then the sub
+    /// flair. `known`: the chatter's twitch id from elsewhere (a went-live row carries none of its own: the look
+    /// that named the streamer knows it).
+    pub(crate) fn urls<'a>(
+        &'a self,
+        m: &Message,
+        stv: Option<&'a str>,
+        known: Option<u64>,
+    ) -> Vec<&'a str> {
         let mut out: Vec<&str> = Vec::new();
         out.extend(stv.filter(|u| stv_art(u)));
-        let id = Self::id_of(m);
-        if let (true, Some(id), Some(list)) = (self.third_on, id, &self.chatterino) {
-            out.extend(list.get(&id).into_iter().flatten().map(String::as_str));
+        let id = Self::id_of(m).or(known.filter(|_| m.platform == Platform::Twitch));
+        if let (true, Some(id)) = (self.third_on, id) {
+            if let Some(list) = &self.chatterino.got {
+                out.extend(list.get(&id).into_iter().flatten().map(String::as_str));
+            }
+            if let Some(list) = &self.ffz.got {
+                out.extend(list.of(id));
+            }
         }
         if let (true, Some(id)) = (self.flair_on, id) {
             out.extend(self.flairs.get(&id).and_then(|e| e.url.as_deref()));
@@ -339,8 +475,12 @@ impl Extras {
 
     #[cfg(test)]
     pub(crate) fn seed_chatterino(&mut self, v: &Value) {
-        self.chatterino = Some(parse_chatterino(v));
-        self.list_at = Some(Instant::now());
+        self.chatterino.land(Some(parse_chatterino(v)));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn seed_ffz(&mut self, v: &Value) {
+        self.ffz.land(parse_ffz(v));
     }
 }
 

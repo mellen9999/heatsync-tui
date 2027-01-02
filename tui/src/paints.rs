@@ -62,6 +62,9 @@ pub(crate) struct UserLook {
     /// when they first subscribed to heatsync plus, unix seconds: the server sends it only while the plus
     /// is active, so `Some` is an active member. it draws the plus mark, in place of any picked badge.
     pub(crate) plus: Option<i64>,
+    /// the twitch id the look was found by, when the row carried none of its own (a went-live row names its
+    /// streamer by the id chat taught us): the badges that hang off the id (ffz's, chatterino's) follow it
+    pub(crate) uid: Option<u64>,
 }
 
 impl UserLook {
@@ -642,6 +645,7 @@ pub(crate) fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String
                     badge,
                     stv_badge,
                     plus,
+                    uid: None,
                 },
             )
         })
