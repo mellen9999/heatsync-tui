@@ -123,13 +123,13 @@ fn f_pins_and_unpins_and_the_pin_leads_the_list() {
     let mut a = app();
     open(&mut a);
     press(&mut a, KeyCode::Char('f'));
-    assert_eq!(a.status.as_deref(), Some("pinned PogU"));
+    assert_eq!(a.status.as_deref(), Some("PogU added to favorites"));
     assert!(a.shelf.favs.has("7tv:PogU", false));
     let lines = shown(&a);
     assert!(lines[1].contains("favorites (1)"), "{lines:?}");
     assert!(lines[2].contains("*PogU"), "{lines:?}");
     press(&mut a, KeyCode::Char('f'));
-    assert_eq!(a.status.as_deref(), Some("unpinned PogU"));
+    assert_eq!(a.status.as_deref(), Some("PogU removed from favorites"));
     assert!(a.shelf.favs.is_empty());
     assert!(!shown(&a)[1].contains("favorites"));
 }
@@ -141,7 +141,7 @@ fn with_no_login_the_accounts_pins_are_not_shown_and_pinning_one_takes_it_over_f
     open(&mut a);
     assert!(!shown(&a)[1].contains("favorites"), "{:?}", shown(&a));
     press(&mut a, KeyCode::Char('f'));
-    assert_eq!(a.status.as_deref(), Some("pinned PogU"));
+    assert_eq!(a.status.as_deref(), Some("PogU added to favorites"));
     assert!(shown(&a)[1].contains("favorites (1)"));
     assert!(a.shelf.favs.has("7tv:PogU", false));
 }
@@ -343,7 +343,7 @@ fn a_pin_the_account_would_not_take_stays_pinned_here_and_is_said_once() {
     settle(&mut a, |a| {
         a.status
             .as_deref()
-            .is_some_and(|s| s.contains("stays pinned on this machine"))
+            .is_some_and(|s| s.contains("couldn't save your favorites"))
     });
     assert!(
         a.shelf.favs.has(&key_of(&em("PogU", "7tv")), true),
@@ -371,7 +371,7 @@ fn a_login_without_the_account_tick_is_told_to_tick_it_and_the_pin_is_kept_here(
     settle(&mut a, |a| a.status.is_some() && a.shelf.pending == 0);
     let s = a.status.clone().unwrap();
     assert!(
-        s.contains("tick account") && s.contains("stays pinned on this machine"),
+        s.contains("tick account") && s.contains("couldn't save your favorites"),
         "{s}"
     );
     assert!(a.shelf.favs.has(&key_of(&em("PogU", "7tv")), true));
@@ -419,7 +419,10 @@ fn a_full_account_list_never_says_full_and_a_refused_unpin_comes_back_with_the_a
     assert!(!a.shelf.favs.has("7tv:PogU", true));
     settle(&mut a, |a| a.status.is_some() && a.shelf.pending == 0);
     assert!(
-        a.status.as_deref().unwrap().contains("couldn't unpin PogU"),
+        a.status
+            .as_deref()
+            .unwrap()
+            .contains("couldn't save your favorites"),
         "{:?}",
         a.status
     );

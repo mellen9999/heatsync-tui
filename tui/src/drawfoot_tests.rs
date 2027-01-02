@@ -898,6 +898,15 @@ fn the_emote_menus_action_words_are_bold_in_the_maps_colour() {
     action_words_wear_the_map_in(&a, &acts, &[("hl", "draw.h_move"), ("esc", "draw.h_close")]);
 }
 
+/// the same key, the same word: `f` is "favorite" in the emote list's footer as in the menu's (it said "pin")
+#[test]
+fn the_emote_list_footer_says_favorite_for_f() {
+    let mut a = app();
+    a.mode = InputMode::Emotes;
+    let r = row(&a, 200);
+    assert!(r.contains("f favorite") && !r.contains("f pin"), "{r:?}");
+}
+
 #[test]
 fn a_coloured_action_hint_is_still_dropped_whole() {
     let sp = |t: &'static str, s| Span::styled(t, s);

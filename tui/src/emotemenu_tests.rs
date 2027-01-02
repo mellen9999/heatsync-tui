@@ -289,14 +289,14 @@ fn f_pins_the_emote_and_f_again_takes_it_off() {
     assert!(!crate::shelf::pinned(&a, &em("PogU", "7tv", ULID)));
     menu(&mut a);
     press(&mut a, 'f');
-    assert_eq!(a.status.as_deref(), Some("pinned PogU"));
+    assert_eq!(a.status.as_deref(), Some("PogU added to favorites"));
     assert!(crate::shelf::pinned(&a, &em("PogU", "7tv", ULID)));
     assert!(a.emote_menu.is_none());
     // the menu says what f would do now
     press(&mut a, 'e');
     assert_eq!(crate::emotemenu::fav_words(&a), "draw.h_unfavorite");
     press(&mut a, 'f');
-    assert_eq!(a.status.as_deref(), Some("unpinned PogU"));
+    assert_eq!(a.status.as_deref(), Some("PogU removed from favorites"));
     assert!(!crate::shelf::pinned(&a, &em("PogU", "7tv", ULID)));
     press(&mut a, 'e');
     assert_eq!(crate::emotemenu::fav_words(&a), "draw.h_favorite");

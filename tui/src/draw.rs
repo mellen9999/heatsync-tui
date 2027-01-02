@@ -1600,7 +1600,7 @@ pub(crate) fn draw_footer(
         for pair in [
             hint("jk", "draw.h_move"),
             hint("enter", "draw.h_put"),
-            hint("f", "draw.h_pin"),
+            hint("f", "draw.h_favorite"),
             hint("/", "draw.h_filter"),
             hint("esc", "draw.h_close"),
         ] {
