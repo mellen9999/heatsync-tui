@@ -756,8 +756,8 @@ list.imported	3f9fc7f9	9fa8c261
 list.kept	4c049f1f	021d9799
 list.left	dd3862a3	127e1fb3
 list.picks_saved	efb5bee6	7d47f738
-list.pinned	2bd8eb4b	ebb24496
-list.pins_skipped	bba83055	c762361c
+list.pinned	9e95f7aa	52337ef9
+list.pins_skipped	f119661a	d64917da
 list.platform	4dfcbb65	85465f4d
 list.renamed	9598292f	caf7812e
 list.took	cb4ce0b7	12d693df
@@ -1425,7 +1425,7 @@ slash.usage_delnote	067990e7	000c1913
 slash.usage_dm	523a3eec	84ed381b
 slash.usage_edit	6b2164a8	605c72af
 slash.usage_emote	11c0e673	b5f73eca
-slash.usage_emotes	f2bd80ac	3c93e19e
+slash.usage_emotes	8fb47b19	570cd48f
 slash.usage_feed	46fbde64	3bd80199
 slash.usage_follow	5c777eb9	796d7b6b
 slash.usage_group	667f169a	444c9e98
