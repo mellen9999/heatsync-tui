@@ -10,7 +10,6 @@ use image::imageops::FilterType;
 use image::RgbaImage;
 
 use super::pixels::resize_straight;
-use super::render::{EMOTE_H, MAX_W};
 
 /// how many times its 1x size the file at `url` is, or `None` for a file whose cdn has no known rungs. the
 /// ladders are the providers': 7tv 1-4x, bttv 1x 2x 3x (the 3x is a 4x), ffz 1 2 4, twitch 1.0 2.0 3.0 (the 3.0 is a 4x).
@@ -62,10 +61,9 @@ pub(super) fn own_size((w, h): (u32, u32), factor: u32) -> (u32, u32) {
 /// unit, as the site's cap is: a normal line's block is 32 CSS px tall (16 a row), a big line's twice that. an
 /// emote `own` px tall is `own`/32 of a normal block, whatever the cell is in device pixels: 20px is 20/32 of
 /// the block, centred, never stretched. `None` at 32px or taller: it fills the block, as it always did.
-/// the width is the same share of the block, ceil(pixels / cell) cells, at most `MAX_W` a scale; a wider
+/// the width is the same share of the block, ceil(pixels / cell) cells; past 96 CSS px (three blocks' height) a wider
 /// picture shrinks to the cap, aspect kept.
 pub(super) fn place(own: (u32, u32), cw: u16, ch: u16, rows: u16) -> Option<(u16, (u32, u32))> {
-    let scale = u32::from((rows / EMOTE_H).max(1));
     let (cw, ch) = (u64::from(cw.max(1)), u64::from(ch.max(1)));
     if own.1 >= NATIVE_CAP {
         return None;
@@ -76,7 +74,8 @@ pub(super) fn place(own: (u32, u32), cw: u16, ch: u16, rows: u16) -> Option<(u16
         ((u64::from(n.max(1)) * block_h + u64::from(NATIVE_CAP) / 2) / u64::from(NATIVE_CAP)).max(1)
     };
     let (w, h) = (px(own.0), px(own.1));
-    let cap_w = u64::from(MAX_W) * u64::from(scale) * cw;
+    // 96 CSS px, the site's cap: three blocks' height (see `max_cells`)
+    let cap_w = 3 * block_h;
     let (w, h) = if w > cap_w {
         (cap_w, ((h * cap_w + w / 2) / w).max(1))
     } else {
@@ -217,8 +216,12 @@ mod tests {
 
     #[test]
     fn a_very_wide_emote_is_capped_and_keeps_its_shape() {
-        // 96x16 native: 96px over the 64px cap (8 cells): 64x11
-        assert_eq!(place((96, 16), 8, 16, 2), Some((8, (64, 11))));
+        // 96x16 native is at the site's 96px cap: 12 cells of 8, whole
+        assert_eq!(place((96, 16), 8, 16, 2), Some((12, (96, 16))));
+        // 192x16 is twice it: 96 wide, half as tall
+        assert_eq!(place((192, 16), 8, 16, 2), Some((12, (96, 8))));
+        // the cap is the block's: 12x24 cells make a 48px block and 144px of width
+        assert_eq!(place((192, 16), 12, 24, 2), Some((12, (144, 12))));
     }
 
     #[test]

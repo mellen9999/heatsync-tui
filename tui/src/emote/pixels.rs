@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::decode;
-use super::render::{FrameProto, EMOTE_H, MAX_W, MIN_DELAY_MS, PALETTE_COLORS};
+use super::render::{FrameProto, EMOTE_H, MIN_DELAY_MS, PALETTE_COLORS};
 use image::imageops::FilterType;
 use image::RgbaImage;
 
@@ -49,8 +49,18 @@ pub(crate) fn width_cells(aspect: f32, cw: u16, ch: u16) -> u16 {
 pub(crate) fn width_cells_in(aspect: f32, cw: u16, ch: u16, rows: u16) -> u16 {
     let block_h = (rows as f32) * (ch.max(1) as f32);
     let want_px = block_h * aspect.max(0.01);
-    let cap = (MAX_W * (rows / EMOTE_H).max(1)) as i64;
-    ((want_px / cw.max(1) as f32).round() as i64).clamp(1, cap) as u16
+    (want_px / cw.max(1) as f32)
+        .round()
+        .clamp(1.0, f32::from(max_cells(cw, ch, rows))) as u16
+}
+
+/// widest an emote may get, in cells: 96 CSS px like the site's cap, and the block stands for 32 of them (see
+/// `native::place`), so three blocks' worth of height, at most. a hostile 20:1 image can't eat the row, and a
+/// 3:1 one like `hiii` is whole at any cell size. a big line's block is taller, so its cap is as many times wider.
+pub(crate) fn max_cells(cw: u16, ch: u16, rows: u16) -> u16 {
+    let px = 3 * u64::from(rows) * u64::from(ch.max(1));
+    px.div_ceil(u64::from(cw.max(1)))
+        .clamp(1, u64::from(u16::MAX)) as u16
 }
 
 /// scale `src` to fit inside `tw`×`th` preserving aspect, then CENTRE it on a

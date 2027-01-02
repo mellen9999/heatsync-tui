@@ -84,9 +84,6 @@ use image::{DynamicImage, RgbaImage};
 pub const EMOTE_H: u16 = 2;
 /// a big emote-only line's emote height in cells: EMOTE_H times the rule's scale.
 pub const BIG_H: u16 = EMOTE_H * heatsync_core::only::BIG_SCALE;
-/// widest an emote may get, in cells. a hostile 20:1 image can't eat the row.
-/// a big emote is as many times wider as it is taller.
-pub(crate) const MAX_W: u16 = 8;
 
 /// the cache key of a stack drawn BIG: its own key plus a tag no url, effect
 /// line or overlay can hold (a control byte; chat text never carries one). a big
@@ -1741,6 +1738,7 @@ mod tests {
     }
 
     use super::*;
+    use crate::emote::pixels::max_cells;
     use image::{Rgba, RgbaImage};
 
     /// a crate-encoded sixel without the cell clear it prefixes.
@@ -2261,18 +2259,19 @@ mod tests {
     #[test]
     fn wide_emote_gets_more_columns() {
         assert_eq!(width_cells(2.0, 8, 16), 8); // 2:1 → 64px → 8 cols
+        assert_eq!(width_cells(3.0, 12, 24), 12); // hiii, 96x32: 3:1 in a 48px block → 144px → 12 cols, whole
         assert_eq!(width_cells(0.5, 8, 16), 2); // 1:2 (tall) → 16px → 2 cols
     }
 
     #[test]
     fn absurd_aspect_is_clamped_not_unbounded() {
-        assert_eq!(width_cells(50.0, 8, 16), MAX_W);
+        assert_eq!(width_cells(50.0, 8, 16), max_cells(8, 16, EMOTE_H));
         assert_eq!(width_cells(0.0001, 8, 16), 1);
         // a terminal reporting a degenerate cell size must still yield a sane,
         // in-range footprint rather than panicking or dividing by zero.
-        assert!((1..=MAX_W).contains(&width_cells(1.0, 0, 0)));
-        assert!((1..=MAX_W).contains(&width_cells(f32::NAN, 8, 16)));
-        assert!((1..=MAX_W).contains(&width_cells(f32::INFINITY, 8, 16)));
+        assert!((1..=max_cells(0, 0, EMOTE_H)).contains(&width_cells(1.0, 0, 0)));
+        assert!((1..=max_cells(8, 16, EMOTE_H)).contains(&width_cells(f32::NAN, 8, 16)));
+        assert!((1..=max_cells(8, 16, EMOTE_H)).contains(&width_cells(f32::INFINITY, 8, 16)));
     }
 
     #[test]
@@ -2434,7 +2433,8 @@ mod tests {
     fn a_big_emote_is_as_wide_as_it_is_tall() {
         assert_eq!(width_cells_in(1.0, 8, 16, BIG_H), 8); // 4 rows of a 1:1 emote
         assert_eq!(width_cells_in(2.0, 8, 16, BIG_H), 16); // wide ones double the cap too
-        assert_eq!(width_cells_in(50.0, 8, 16, BIG_H), MAX_W * 2);
+        assert_eq!(width_cells_in(50.0, 8, 16, BIG_H), max_cells(8, 16, BIG_H));
+        assert_eq!(max_cells(8, 16, BIG_H), 2 * max_cells(8, 16, EMOTE_H));
         assert_eq!(width_cells_in(1.0, 8, 16, EMOTE_H), width_cells(1.0, 8, 16));
         let key = "https://cdn.7tv.app/emote/ABC/1x.webp\n#w";
         assert_eq!(split_big(&big_key(key)), (key, BIG_H));

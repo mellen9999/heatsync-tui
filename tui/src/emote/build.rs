@@ -890,4 +890,36 @@ mod tests {
         assert_eq!(cells(20, Some((20, 20)), EMOTE_H), 3);
         assert_eq!(cells(20, Some((20, 20)), BIG_H), 5);
     }
+
+    /// a wide emote (`hiii`, 96x32, 3:1) is whole at any cell size: the width cap is 96 CSS px, three blocks' height,
+    /// not a fixed eight cells. in 12x24 cells (a 48px block) it is 144px, 12 cells; in 8x16 the same 12. one twice as
+    /// wide is capped there.
+    #[test]
+    fn a_wide_emote_is_as_wide_as_the_block_says_not_eight_cells() {
+        use crate::emote::render::EMOTE_H;
+        let wide = |cw: u16, ch: u16, w: u32, h: u32| {
+            #[allow(deprecated)] // the one constructor that never asks stdin
+            let mut picker = Picker::from_fontsize((cw, ch));
+            picker.set_protocol_type(ProtocolType::Sixel);
+            let img = RgbaImage::from_pixel(w, h, image::Rgba([255, 0, 0, 255]));
+            encode_native(
+                &picker,
+                vec![(img, 0)],
+                Some((96, 32)),
+                EMOTE_H,
+                false,
+                SixelWrap::Bare,
+            )
+            .expect("builds")
+            .w_cells
+        };
+        assert_eq!(wide(12, 24, 96, 32), 12);
+        assert_eq!(wide(12, 24, 384, 128), 12, "its 4x file");
+        assert_eq!(wide(8, 16, 96, 32), 12);
+        assert_eq!(
+            wide(12, 24, 960, 160),
+            12,
+            "a 6:1 one is capped at the same 144px"
+        );
+    }
 }

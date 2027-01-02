@@ -196,6 +196,7 @@ mod tests {
     use crate::emote::fbpack::{test_format, Format};
     use crate::emote::render::EMOTE_H;
     use heatsync_core::emote::Emote;
+    use heatsync_core::only::BIG_SCALE;
     use image::{Rgba, RgbaImage};
     use std::sync::Arc;
 

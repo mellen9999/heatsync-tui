@@ -1,11 +1,11 @@
 use crate::emote::fb::FbEmotes;
-use crate::emote::render::{big_key, EmoteStore, BIG_H, EMOTE_H, MAX_W};
+use crate::emote::render::{big_key, EmoteStore, BIG_H, EMOTE_H};
 use crate::paints::UserLook;
 use crate::palette;
 use heatsync_core::emote::{segments_with, EmoteSet, Segment};
 use heatsync_core::i18n::tr;
 use heatsync_core::markup::{Mark, Style as MarkStyle};
-use heatsync_core::only::{self, BIG_SCALE};
+use heatsync_core::only;
 use heatsync_core::paint::Paint;
 use heatsync_core::{Badge, Message, Platform, SendMark, Tag, TagKind};
 use ratatui::style::{Color, Modifier, Style};
@@ -667,14 +667,14 @@ impl Rows {
         // a loaded emote knows its width; a loading one is laid out at the
         // provisional square footprint (doubled for w!/ffzW) so nothing
         // reflows when the image lands.
-        let (square, cap) = if self.big {
-            (mode.big_square_cells(), MAX_W * BIG_SCALE)
+        let square = if self.big {
+            mode.big_square_cells()
         } else {
-            (mode.square_cells(), MAX_W)
+            mode.square_cells()
         };
         let sized = match mode.cells(&key) {
             Some(w) => Some((w, true)),
-            None => square.map(|w| (if s.wide() { (w * 2).min(cap) } else { w }, false)),
+            None => square.map(|w| (if s.wide() { w * 2 } else { w }, false)),
         };
         let Some((w, ready)) = sized else {
             // text tier — the name is just a word on the line, and the overlay words typed after it.
