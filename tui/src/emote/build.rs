@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use super::decode;
 use super::kittycells::KittyPic;
+use super::native::{centred_at, own_size, place, rung_factor};
 use super::pixels::{
     alpha_over, cut_out, fit_center_in, sample_frame, stabilize_palette, subsample, width_cells_in,
 };
@@ -64,22 +65,23 @@ pub(super) fn source_url(url: &str, min_px: u32) -> Option<String> {
 }
 
 /// fetch an emote at a resolution that covers `min_px`, falling back to the url
-/// we were given if the higher tier 404s or the host is unknown.
-fn fetch_at(url: &str, min_px: u32) -> Option<Vec<u8>> {
+/// we were given if the higher tier 404s or the host is unknown. with the bytes, how many times its 1x
+/// the file that answered is (`None`: a logo, an emoji or a host whose rungs are not known).
+fn fetch_at(url: &str, min_px: u32) -> Option<(Vec<u8>, Option<u32>)> {
     // a platform's logo is inside the binary, never downloaded
     if let Some(bytes) = super::logo::bytes(url) {
-        return Some(bytes.to_vec());
+        return Some((bytes.to_vec(), None));
     }
     // an emoji under an overlay is made from the system's font, never downloaded
     if let Some(cluster) = heatsync_core::emoji::layer_cluster(url) {
-        return super::emojilayer::bytes(cluster, min_px);
+        return Some((super::emojilayer::bytes(cluster, min_px)?, None));
     }
     if let Some(alt) = source_url(url, min_px) {
         if let Some(bytes) = http::image_bytes(&alt) {
-            return Some(bytes);
+            return Some((bytes, rung_factor(&alt)));
         }
     }
-    http::image_bytes(url)
+    Some((http::image_bytes(url)?, rung_factor(url)))
 }
 
 /// the next item off a queue the pool shares. the lock is held only while receiving: the holder
@@ -94,11 +96,12 @@ fn take<T>(queue: &Mutex<Receiver<T>>) -> Option<T> {
 pub(super) fn fetcher(cell_h: u16, jobs: &Mutex<Receiver<Job>>, out: &SyncSender<Fetched>) {
     while let Some(job) = take(jobs) {
         let (stack, rows) = split_big(&job.key);
-        let layers = fetch_stack(stack, u32::from(rows) * u32::from(cell_h.max(1)));
+        let (layers, rung) = fetch_stack(stack, u32::from(rows) * u32::from(cell_h.max(1)));
         if out
             .send(Fetched {
                 key: job.key,
                 layers,
+                rung,
             })
             .is_err()
         {
@@ -117,7 +120,7 @@ pub(super) fn builder(
     // a sixel pixel is on or off: the see-through ones are cut out so the cell's own colour shows
     // (see `cut_out`). kitty and iterm2 blend alpha themselves.
     let flatten = picker.protocol_type() == ProtocolType::Sixel;
-    while let Some(Fetched { key, layers }) = take(fetched) {
+    while let Some(Fetched { key, layers, rung }) = take(fetched) {
         let (_, rows) = split_big(&key);
         let built = if is_run_key(&key) {
             layers.and_then(|l| compose_run(picker, l, flatten, wrap))
@@ -131,8 +134,8 @@ pub(super) fn builder(
                 .and_then(|frames| encode_mark(picker, frames, flatten, wrap))
         } else {
             layers
-                .and_then(composite_fetched)
-                .and_then(|frames| encode(picker, frames, rows, flatten, wrap))
+                .and_then(|l| composite_native(l, rung))
+                .and_then(|(frames, own)| encode_native(picker, frames, own, rows, flatten, wrap))
         };
         if done.send(Done { key, built }).is_err() {
             return;
@@ -148,18 +151,45 @@ pub(super) fn builder(
 /// encoding — the builders do the same in two halves; shared by the framebuffer tier and the
 /// render-test harness. any fetch/decode failure → None.
 pub fn composite_frames(key: &str, min_px: u32) -> Option<Vec<(RgbaImage, u32)>> {
-    composite_fetched(fetch_stack(key, min_px)?)
+    Some(composite_own(key, min_px)?.0)
 }
 
-/// every layer of a stack with its bytes: the network half of [`composite_frames`].
-fn fetch_stack(key: &str, min_px: u32) -> Option<Vec<(Layer, Vec<u8>)>> {
-    heatsync_core::emote::split_key(key)
+/// [`composite_frames`] and the emote's own 1x size in pixels when it has one (see [`composite_native`]).
+pub fn composite_own(key: &str, min_px: u32) -> Option<Composed> {
+    let (layers, rung) = fetch_stack(key, min_px);
+    composite_native(layers?, rung)
+}
+
+/// a stack's layers with their bytes.
+type Stack = Vec<(Layer, Vec<u8>)>;
+
+/// frames with their delays, and the own size `(w, h)` in pixels of a plain picture from a known rung.
+pub type Composed = (Vec<(RgbaImage, u32)>, Option<(u32, u32)>);
+
+/// every layer of a stack with its bytes: the network half of [`composite_frames`]. with them the rung of the
+/// file when the stack is one plain picture (no overlay, no effect, no tint), else `None`: only that one is
+/// drawn at its own size, the rest fill their block.
+fn fetch_stack(key: &str, min_px: u32) -> (Option<Stack>, Option<u32>) {
+    let specs = heatsync_core::emote::split_key(key);
+    let plain = specs.len() == 1 && specs[0].fx.is_empty() && specs[0].hue.is_none();
+    let mut rung = None;
+    let layers = specs
         .into_iter()
         .map(|spec| {
-            let bytes = fetch_at(&spec.url, min_px)?;
+            let (bytes, f) = fetch_at(&spec.url, min_px)?;
+            rung = f;
             Some((spec, bytes))
         })
-        .collect()
+        .collect();
+    (layers, rung.filter(|_| plain))
+}
+
+/// [`composite_fetched`], and the own size of a plain picture whose file has a known rung: the first
+/// decoded frame over that rung.
+fn composite_native(fetched: Vec<(Layer, Vec<u8>)>, rung: Option<u32>) -> Option<Composed> {
+    let frames = composite_fetched(fetched)?;
+    let own = rung.and_then(|f| frames.first().map(|(img, _)| own_size(img.dimensions(), f)));
+    Some((frames, own))
 }
 
 /// decode, effects and composite: the cpu half of [`composite_frames`].
@@ -359,6 +389,32 @@ pub(super) fn encode(
         return None;
     }
     let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
+    encode_cells(picker, frames, rows, w_cells, cut, wrap)
+}
+
+/// [`encode`] for an emote with an own size: when it is smaller than its block, it is drawn at that size
+/// centred, in the cells its pixels need, never stretched to the block (see `native::place`). one with no own
+/// size, or as big as its block, is [`encode`]'s fit.
+pub(super) fn encode_native(
+    picker: &Picker,
+    frames: Vec<(RgbaImage, u32)>,
+    own: Option<(u32, u32)>,
+    rows: u16,
+    cut: bool,
+    wrap: SixelWrap,
+) -> Option<Built> {
+    let (cw, ch) = picker.font_size();
+    let Some((w_cells, size)) = own.and_then(|o| place(o, cw, ch, rows)) else {
+        return encode(picker, frames, rows, cut, wrap);
+    };
+    let (tw, th) = (
+        u32::from(w_cells) * u32::from(cw.max(1)),
+        u32::from(rows) * u32::from(ch.max(1)),
+    );
+    let frames = subsample(frames, MAX_FRAMES)
+        .into_iter()
+        .map(|(f, ms)| (centred_at(&f, size, (tw, th), cut), ms))
+        .collect();
     encode_cells(picker, frames, rows, w_cells, cut, wrap)
 }
 
@@ -762,5 +818,34 @@ mod tests {
                 "{rows} rows: its own shape"
             );
         }
+    }
+
+    /// a 20x20 emote (a 7tv 1x) is drawn at 20 pixels, centred in the cells its pixels need, in a block as tall as
+    /// any other row: 3 cells of 8 across on a normal line, 5 on a big one. one as tall as its block, or one whose
+    /// file has no known rung, fills the block as before.
+    #[test]
+    fn an_emote_smaller_than_its_block_spans_the_cells_its_pixels_need() {
+        use crate::emote::render::{BIG_H, EMOTE_H};
+        let picker = super::super::render::test_picker();
+        let small = RgbaImage::from_pixel(20, 20, image::Rgba([255, 0, 0, 255]));
+        let wide = |own, rows| {
+            encode_native(
+                &picker,
+                vec![(small.clone(), 0)],
+                own,
+                rows,
+                false,
+                SixelWrap::Bare,
+            )
+            .expect("builds")
+            .w_cells
+        };
+        assert_eq!(wide(Some((20, 20)), EMOTE_H), 3);
+        assert_eq!(wide(Some((20, 20)), BIG_H), 5);
+        assert_eq!(wide(None, EMOTE_H), width_cells_in(1.0, 8, 16, EMOTE_H));
+        assert_eq!(
+            wide(Some((32, 32)), EMOTE_H),
+            width_cells_in(1.0, 8, 16, EMOTE_H)
+        );
     }
 }

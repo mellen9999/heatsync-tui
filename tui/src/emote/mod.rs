@@ -41,6 +41,7 @@ pub mod hsmark;
 pub mod kittycells;
 pub mod lastrow;
 pub(crate) mod logo;
+mod native;
 mod pixels;
 mod plate;
 pub mod render;

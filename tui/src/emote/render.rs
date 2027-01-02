@@ -55,7 +55,7 @@ use ratatui_image::protocol::Protocol;
 const AFTER_TMUX: [u8; 8192] = [0; 8192];
 
 // every name the rest of the program reaches through `render::` stays reachable here
-pub use super::build::composite_frames;
+pub use super::build::{composite_frames, composite_own};
 pub use super::detect::tier_report;
 pub(crate) use super::pixels::{
     fit_center, flatten_onto_black, stabilize_palette, width_cells, width_cells_in,
@@ -289,6 +289,8 @@ pub(super) struct Job {
 pub(super) struct Fetched {
     pub(super) key: String,
     pub(super) layers: Option<Vec<(Layer, Vec<u8>)>>,
+    /// how many times its 1x the file is, when the job is one plain picture from a cdn whose rungs are known.
+    pub(super) rung: Option<u32>,
 }
 pub(super) struct Done {
     pub(super) key: String,

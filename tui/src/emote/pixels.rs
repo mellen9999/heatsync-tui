@@ -100,7 +100,7 @@ pub(crate) fn fit_center_in(src: &RgbaImage, tw: u32, th: u32, straight: bool) -
 }
 
 /// a resize in premultiplied colour, handed back as straight colour (see `fit_center_in`).
-fn resize_straight(src: &RgbaImage, nw: u32, nh: u32, filter: FilterType) -> RgbaImage {
+pub(super) fn resize_straight(src: &RgbaImage, nw: u32, nh: u32, filter: FilterType) -> RgbaImage {
     let mut pre = src.clone();
     for px in pre.pixels_mut() {
         let a = px[3] as u16;

@@ -5,9 +5,10 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
 use super::fbpack::{pack_image, Format, PackedFrame};
+use super::native::{centred_at, place};
 use super::render::{
-    aspect_for, composite_frames, fit_center, flatten_onto, frame_in, split_big, split_under,
-    subsample, width_cells_in, MAX_FRAMES, MIN_DELAY_MS,
+    aspect_for, composite_frames, composite_own, fit_center, flatten_onto, frame_in, split_big,
+    split_under, subsample, width_cells_in, MAX_FRAMES, MIN_DELAY_MS,
 };
 use super::stillkey::split_still;
 
@@ -62,22 +63,31 @@ fn build(cw: u16, ch: u16, fmt: &Format, key: &str) -> Option<Anim> {
     let block_h = rows as u32 * ch.max(1) as u32;
     // key is one url or a '\n'-joined overlay stack — composite_frames
     // handles both (base at the bottom, zero-width overlays on top).
-    let frames = subsample(composite_frames(key, block_h)?, MAX_FRAMES);
+    let (frames, own) = composite_own(key, block_h)?;
+    let frames = subsample(frames, MAX_FRAMES);
     let (sw, sh) = frames[0].0.dimensions();
     if sw == 0 || sh == 0 {
         return None;
     }
+    // an emote smaller than its block is drawn at its own size, centred, in the cells its pixels need
+    let fitted = own.and_then(|o| place(o, cw, ch, rows));
     // width from the emote's REAL aspect — the old code stretched every emote
     // onto a fixed 3x2 block, so square emotes came out squashed and wide ones
     // came out mangled.
-    let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
+    let w_cells = fitted.map_or_else(
+        || width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows),
+        |(c, _)| c,
+    );
     let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
     let mut out = Vec::with_capacity(frames.len());
     let mut total_ms = 0u64;
     for (canvas, delay_ms) in frames {
         let delay_ms = delay_ms.max(MIN_DELAY_MS);
         total_ms += delay_ms as u64;
-        let mut placed = fit_center(&canvas, tw, th);
+        let mut placed = match fitted {
+            Some((_, size)) => centred_at(&canvas, size, (tw, th), false),
+            None => fit_center(&canvas, tw, th),
+        };
         if let Some(px) = under {
             flatten_onto(&mut placed, px);
         }
