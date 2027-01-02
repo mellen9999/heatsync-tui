@@ -2,6 +2,26 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.31 - 2027-01-02
+
+### login
+
+- nothing about a login changes: no login, token or saved file is read differently, rewritten or moved, and nobody is signed out
+
+### emotes
+
+- the widest an emote may get is 96 css px like the site's, three blocks' height, not eight cells: a 3:1 emote like hiii is whole in any cell size
+- the block is the unit, not the device pixel: a 32px emote fills it in any cell size and a 20px one is 20/32 of it. a terminal cannot report a display scale, so native px no longer draw as raw device px
+- one word for a favorite: `f` says favorite in the emote list as in the menu (it said pin), and the lines say added to and removed from favorites, or couldn't save your favorites, in 34 languages
+- a favorite follows its emote's new word, in its place: a rename here or on the account from any app
+- favorites sync with the account: a machine meeting an account with no list, or one it never saw, sends its pins up (nothing lost), a pin made elsewhere arrives live, a record goes up with the account's own fields only, and a refused save is sent again
+- the emote menu's footer names only what works on the emote it points at: rename and remove for one of yours, save for one that is not
+
+### chat
+
+- the reply line wears no heatsync plus mark after the quoted name; the name keeps its paint
+- a platform logo on a filled row sits on a black square like the desktop's, and frankerfacez's badges show beside the others (`third_party_badges=off` never asks)
+
 ## 0.20.30 - 2027-01-01
 
 ### login
