@@ -51,6 +51,16 @@ pub fn clean_key(raw: &str) -> Option<String> {
     (k.len() <= MAX_KEY_LEN && (bare_twitch(&k) || other(&k))).then_some(k)
 }
 
+/// a channel as the list holds it: a twitch login bare, any other platform `platform/login`, lowercase; none when it
+/// could not be a channel.
+pub fn key(platform: crate::Platform, channel: &str) -> Option<String> {
+    let login = channel.trim().trim_start_matches('@');
+    match platform {
+        crate::Platform::Twitch => clean_key(login),
+        p => clean_key(&format!("{}/{login}", p.id())),
+    }
+}
+
 /// the stored value, or none when it is not a well-formed one (wrong shape, a bad entry, too many).
 pub fn parse_channels(v: &Value) -> Option<Channels> {
     let o = v.as_object()?;

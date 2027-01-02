@@ -255,6 +255,8 @@ pub(crate) fn drain_history(app: &mut App) {
         marks,
         status,
         paints,
+        hs,
+        special,
         ..
     } = app;
     let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
@@ -302,7 +304,10 @@ pub(crate) fn drain_history(app: &mut App) {
                     c.filed_chats(platform, id, sid, *legs, *chats);
                 }
             }
-            if let Some((start, game)) = live {
+            // a channel the person hid gets no went-live row at the stream's start either
+            if let Some((start, game)) =
+                live.filter(|_| !crate::eventhide::hides_in(hs.is_some(), special, platform, &name))
+            {
                 crate::streamrow::start_row(
                     &mut channels[i],
                     &name,
@@ -870,8 +875,10 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
         // a followed channel's line is for every room tab, the channel's own among them: the room's frame for the same
         // change (heatsync sends both to every device) is one row, whichever comes first (`streamev`'s guards)
     }
-    // a channel hidden on this machine (no login) says nothing: no row, no status flash
-    if follow && crate::eventhide::is_hidden_here(app, l.platform, &l.channel) {
+    // a channel the person hid says nothing, by whichever door it spoke (the server's follow frame, the room's
+    // own, the poll): no row, no status flash, no spike call, its own tab included. the stream and spike
+    // bookkeeping above already ran, so showing it again brings back future lines only
+    if hidden_line(app, &l) {
         return Vec::new();
     }
     // the hot-chat callout (ext handleMomentSpike): for a channel you have a tab for, once per channel
@@ -908,6 +915,12 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     out
 }
 
+/// a yellow line (went live, switched, offline, a raid, a hot-chat call) of a channel the person's list hides.
+fn hidden_line(app: &App, l: &ChatLine) -> bool {
+    let yellow = l.stream.is_some() || matches!(l.extra.event, Some(Switch::Spike | Switch::Raid));
+    yellow && crate::eventhide::hides_line(app, l)
+}
+
 /// followed-channel lines that passed the guards: every room tab (never the mentions tab: that holds the
 /// lines that ping you, nothing else). the rows are the news; nothing is said by the box as well.
 fn follow_out(app: &mut App, lines: &[ChatLine], now: u64) {
@@ -939,7 +952,7 @@ fn release(app: &mut App, l: ChatLine, now: u64) {
         return;
     }
     // the channel hidden while it waited
-    if crate::eventhide::is_hidden_here(app, l.platform, &l.channel) {
+    if hidden_line(app, &l) {
         return;
     }
     let mut l = l;

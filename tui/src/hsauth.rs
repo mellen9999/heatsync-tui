@@ -479,13 +479,15 @@ pub fn poll_once(t: &dyn Transport, base: &str, device_code: &str) -> Poll {
 
 // ---- the signed-in client -------------------------------------------------
 
-/// what `/api/cli/settings` says that the terminal reads: the flags it has an equal of, and the pinned emotes.
+/// what `/api/cli/settings` says that the terminal reads: the flags it has an equal of, the pinned emotes, and the
+/// channels whose event lines are hidden.
 pub type AcctSettings = (
     Vec<(&'static str, crate::acctset::Pick)>,
     Vec<heatsync_core::favorites::Fav>,
     Option<String>,
     Option<Vec<String>>,
     Option<String>,
+    Option<heatsync_core::followevents::Channels>,
 );
 
 /// the account's list of people whose name paint is hidden (`hiddenPaintUsers`, the site's and the
@@ -938,8 +940,13 @@ impl Client {
                     .and_then(Value::as_str)
                     .filter(|t| t.len() <= crate::acctset::REASONS_MAX)
                     .map(str::to_string),
+                v.get("settings")
+                    .and_then(|s| s.get(heatsync_core::followevents::CHANNELS_KEY))
+                    .and_then(heatsync_core::followevents::parse_channels),
             )),
-            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new(), None, None, None)),
+            (403 | 404, v) if !consent_old(&v) => {
+                Ok((Vec::new(), Vec::new(), None, None, None, None))
+            }
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }

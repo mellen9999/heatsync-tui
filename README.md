@@ -300,7 +300,7 @@ two logins. have one, both or neither. neither = read-only.
 it adds what needs an account: sending to youtube, mod tools on youtube and the rest on twitch and kick (below), dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
 the follow-events checklist (`f` on the settings screen) lists every channel you follow with a box: space shows or hides its went-live, game and offline lines, a and n show and hide all in view, / searches, tab goes to the games a game switch shows for.
 
-it edits your account's `followEventChannels` and `followEventGames`, the same two the site's chat settings edit, and heatsync's server applies them before a line is sent.
+it edits your account's `followEventChannels` and `followEventGames`, the same two the site's chat settings edit. heatsync's server applies them before a followed channel's line is sent, and this terminal reads them too, so a channel you hid on the phone stays quiet in a tab you have open for it.
 
 your account's settings are read at start and when they change, and a switch you flip on the `s` screen goes back to it (a failed write says so; the switch stays as you set it). pinned emotes too (the **account** tick). on the approve page you tick what the terminal may do:
 

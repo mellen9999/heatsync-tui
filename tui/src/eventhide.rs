@@ -31,12 +31,36 @@ pub(crate) fn run(app: &mut App) {
     talk::spawn(app, c, move |c| answer(c, platform, channel));
 }
 
+/// the hide taken by this screen: the channel's went-live / switched / offline rows already drawn leave every tab,
+/// as the site's hide does. the lines after them keep their numbers and the reader's place (`remove_line`), so
+/// nothing moves under the reader. a hide made on another device only stops new lines.
+fn drop_rows(app: &mut App, platform: Platform, channel: &str) {
+    let name = channel.trim_start_matches('@');
+    for ch in &mut app.channels {
+        let at: Vec<usize> = ch
+            .messages
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| {
+                crate::streamrow::is_row(m)
+                    && m.platform == platform
+                    && m.user.eq_ignore_ascii_case(name)
+            })
+            .map(|(i, _)| i)
+            .collect();
+        for i in at.into_iter().rev() {
+            ch.remove_line(i);
+        }
+    }
+}
+
 /// no login: the channel goes on this machine's list, and only a live run keeps it on disk (the demo and the
 /// tests never write the real file).
 fn signed_out(app: &mut App, platform: Platform, channel: &str) {
     if app.special.local_hidden.add(platform, channel) && matches!(app.feed, Feed::Live { .. }) {
         crate::localhide::save(&app.special.local_hidden);
     }
+    drop_rows(app, platform, channel);
     app.status = Some(trf("input.hide_events_done_here", &[("channel", channel)]));
 }
 
@@ -111,21 +135,54 @@ pub(crate) fn moved(app: &mut App, gone: Vec<(Platform, String)>) {
     }
 }
 
-/// is this channel's event line hidden on this machine?
-pub(crate) fn is_hidden_here(app: &App, platform: Platform, channel: &str) -> bool {
-    app.special.local_hidden.has(platform, channel)
+/// does the person's list hide this channel's yellow lines (went live, switched, offline, raids, a hot-chat
+/// call)? signed in the account's list answers, as the server answers it for a followed channel's frame; signed
+/// out this machine's does. the room's own frame never passed the server's filter, so this is the one gate for
+/// every door. a name that is no channel key is never hidden here.
+pub(crate) fn hides(app: &App, platform: Platform, channel: &str) -> bool {
+    hides_in(app.hs.is_some(), &app.special, platform, channel)
+}
+
+/// `hides` for one line: a youtube line names its channel by handle or by the UC id (`uid`), and the list may hold either.
+pub(crate) fn hides_line(app: &App, l: &heatsync_core::proto::ChatLine) -> bool {
+    hides(app, l.platform, &l.channel)
+        || (l.platform == Platform::Youtube
+            && l.uid
+                .as_deref()
+                .is_some_and(|id| hides(app, l.platform, id)))
+}
+
+/// `hides`, for a caller that holds the app's fields apart.
+pub(crate) fn hides_in(
+    signed_in: bool,
+    special: &crate::special::State,
+    platform: Platform,
+    channel: &str,
+) -> bool {
+    if !signed_in {
+        return special.local_hidden.has(platform, channel);
+    }
+    heatsync_core::followevents::key(platform, channel)
+        .is_some_and(|k| !special.account_hidden.shown(&k))
+}
+
+/// the account's list, as it reads now (at start, when the socket is back, and when another device saved it):
+/// lines from a channel it hides stop from here; a line already drawn stays, as one hidden on this machine does.
+pub(crate) fn account_list(app: &mut App, list: heatsync_core::followevents::Channels) {
+    app.special.account_hidden = list;
 }
 
 fn answer(c: &crate::hsauth::Client, platform: Platform, channel: String) -> Msg {
     match c.hide_follow_events(platform, &channel) {
-        Ok(()) => Msg::EventsHidden { channel },
+        Ok(()) => Msg::EventsHidden { platform, channel },
         Err((404, _)) => Msg::Say(tr("input.hide_events_not_yet").into()),
         Err((_, words)) => Msg::Say(words),
     }
 }
 
 /// the server took it: the status line says so.
-pub(crate) fn hidden(app: &mut App, channel: &str) {
+pub(crate) fn hidden(app: &mut App, platform: Platform, channel: &str) {
+    drop_rows(app, platform, channel);
     app.status = Some(trf("input.hide_events_done", &[("channel", channel)]));
 }
 
@@ -142,7 +199,7 @@ mod tests {
             json!({"ok": true, "mode": "all", "count": 1}),
         ))]);
         let m = answer(&client(&f), Platform::Kick, "somebody".into());
-        assert!(matches!(m, Msg::EventsHidden { ref channel } if channel == "somebody"));
+        assert!(matches!(m, Msg::EventsHidden { ref channel, .. } if channel == "somebody"));
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].0, "POST");
         assert_eq!(seen[0].1, "https://h.test/api/cli/follow-events/hide");
@@ -203,7 +260,7 @@ mod tests {
             Some(trf("input.hide_events_undone", &[("channel", "C_7")]).as_str())
         );
         // its new event lines are drawn again
-        assert!(!is_hidden_here(&a, Platform::Twitch, "c_7"));
+        assert!(!hides(&a, Platform::Twitch, "c_7"));
     }
 
     #[test]
@@ -367,9 +424,24 @@ mod tests {
         again.id = Some("again".into());
         crate::feed::take_line(&mut a, again, 99_000);
         crate::special::follow_history(&mut a, vec![follow_ev("c_7", "Halo", 98_000_000)]);
-        assert_eq!(stream_rows(&a, tab), 2);
+        assert_eq!(
+            stream_rows(&a, tab),
+            1,
+            "its drawn row left with the hide, as on the site; the other stays"
+        );
         crate::feed::take_line(&mut a, follow_line("third", "Halo"), 99_000);
-        assert_eq!(stream_rows(&a, tab), 3);
+        assert_eq!(stream_rows(&a, tab), 2);
+    }
+
+    #[test]
+    fn the_server_taking_a_hide_clears_the_channels_drawn_rows() {
+        let mut a = signed_in();
+        let tab = a.focus;
+        crate::feed::take_line(&mut a, follow_line("c_7", "Doom"), 1);
+        crate::feed::take_line(&mut a, follow_line("other", "Quake"), 2);
+        assert_eq!(stream_rows(&a, tab), 2);
+        hidden(&mut a, Platform::Twitch, "C_7");
+        assert_eq!(stream_rows(&a, tab), 1);
     }
 
     #[test]
@@ -402,5 +474,145 @@ mod tests {
         run(&mut a);
         assert!(!a.special.local_hidden.has(Platform::Twitch, "c_7"));
         assert_eq!(a.status.as_deref(), Some(tr("input.hide_events_no_row")));
+    }
+
+    // ---- a channel hidden on the account (the phone's "hide events from <channel>") stays quiet here ----
+
+    use heatsync_core::followevents::Channels;
+    use heatsync_core::proto::{parse, ChatLine, Event};
+
+    fn signed_in() -> App {
+        let mut a = live_signed_out();
+        a.hs = Some(client(&Fake::new(vec![])));
+        a
+    }
+
+    fn hides_only(keys: &[&str]) -> Channels {
+        Channels {
+            only: false,
+            list: keys.iter().map(|k| k.to_string()).collect(),
+        }
+    }
+
+    /// the room's own frame: what a joined room sends, which never passed the server's filter.
+    fn room_line(kind: &str, chan: &str) -> ChatLine {
+        let raw = match kind {
+            "online" => format!(
+                r#"{{"type":"stream:online","platform":"twitch","channel":"{chan}","game":"Doom","time":1000}}"#
+            ),
+            "raid" => format!(
+                r#"{{"type":"stream:raid","platform":"twitch","channel":"{chan}","target":"b","viewers":5}}"#
+            ),
+            "spike" => format!(
+                r#"{{"type":"moment:spike","platform":"twitch","channel":"{chan}","rate":90,"baseline":10}}"#
+            ),
+            k => panic!("{k}"),
+        };
+        match parse(&raw) {
+            Event::Chat(l) => l,
+            e => panic!("{e:?}"),
+        }
+    }
+
+    fn lines(a: &App, tab: usize) -> usize {
+        a.channels[tab].messages.len()
+    }
+
+    #[test]
+    fn signed_in_a_channel_the_account_hides_draws_no_yellow_line_by_any_door() {
+        let mut a = signed_in();
+        let tab = a.focus;
+        a.special.account_hidden = hides_only(&["c_7"]);
+        let before = lines(&a, tab);
+        // the server's follow frame, the room's own frame, a raid: one gate
+        crate::feed::take_line(&mut a, follow_line("c_7", "Doom"), 1);
+        crate::feed::take_line(&mut a, room_line("online", "c_7"), 2);
+        crate::feed::take_line(&mut a, room_line("raid", "c_7"), 3);
+        assert_eq!(
+            lines(&a, tab),
+            before,
+            "nothing drawn, the channel's own tab included"
+        );
+        assert_eq!(a.status, None, "and no status flash");
+        // every real switch still shows for the others
+        crate::feed::take_line(&mut a, room_line("online", "other"), 5);
+        assert!(lines(&a, tab) > before);
+    }
+
+    #[test]
+    fn a_hot_chat_call_for_a_hidden_channel_is_not_made_and_is_again_once_shown() {
+        let mut a = signed_in();
+        chat_tab(&mut a, Platform::Twitch, "c_7");
+        a.emotes.push(a.globals.clone().into());
+        let tab = a.focus;
+        a.events.set(heatsync_core::events::Switch::Spike, true);
+        a.special.account_hidden = hides_only(&["c_7"]);
+        let before = lines(&a, tab);
+        crate::feed::take_line(&mut a, room_line("spike", "c_7"), 1);
+        assert_eq!(lines(&a, tab), before, "hidden: no call");
+        // the silence spent nothing: shown again, the very next call is told
+        account_list(&mut a, Channels::default());
+        crate::feed::take_line(&mut a, room_line("spike", "c_7"), 2);
+        assert!(lines(&a, tab) > before, "shown again, the call is told");
+    }
+
+    #[test]
+    fn the_account_list_is_taken_in_and_an_unhide_brings_back_future_lines() {
+        let mut a = signed_in();
+        let tab = a.focus;
+        account_list(&mut a, hides_only(&["c_7"]));
+        let before = lines(&a, tab);
+        crate::feed::take_line(&mut a, room_line("online", "c_7"), 1);
+        assert_eq!(lines(&a, tab), before);
+        // shown again on another device: the silence spent nothing, so the channel's next go-live is drawn
+        account_list(&mut a, Channels::default());
+        crate::feed::take_line(&mut a, room_line("online", "c_7"), 2);
+        assert!(lines(&a, tab) > before);
+    }
+
+    #[test]
+    fn mode_only_hides_whatever_is_not_on_the_list_and_signed_out_reads_this_machines_list_not_the_account(
+    ) {
+        let mut a = signed_in();
+        a.special.account_hidden = Channels {
+            only: true,
+            list: vec!["other".into()],
+        };
+        assert!(hides(&a, Platform::Twitch, "c_7"));
+        assert!(!hides(&a, Platform::Twitch, "other"));
+        a.hs = None;
+        assert!(
+            !hides(&a, Platform::Twitch, "c_7"),
+            "signed out the account's list is not read"
+        );
+        a.special.local_hidden.add(Platform::Twitch, "c_7");
+        assert!(hides(&a, Platform::Twitch, "c_7"));
+    }
+
+    #[test]
+    fn signed_out_the_machines_list_quiets_the_room_door_too() {
+        let mut a = live_signed_out();
+        let tab = a.focus;
+        a.special.local_hidden.add(Platform::Twitch, "c_7");
+        let before = lines(&a, tab);
+        crate::feed::take_line(&mut a, room_line("online", "c_7"), 1);
+        assert_eq!(lines(&a, tab), before);
+    }
+
+    #[test]
+    fn the_account_answer_carries_the_list_and_a_patch_naming_it_is_read_again() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"settings": {"followEventChannels": {"mode": "all", "list": ["gamesdonequick"]}}}),
+        ))]);
+        let (_, _, _, _, _, hidden) = client(&f).settings().expect("an answer");
+        assert_eq!(hidden, Some(hides_only(&["gamesdonequick"])));
+        assert!(crate::acctset::reads_site_key("followEventChannels"));
+        let f = Fake::new(vec![Ok((200, json!({"settings": {}})))]);
+        assert_eq!(
+            client(&f).settings().unwrap().5,
+            None,
+            "an account that holds none"
+        );
     }
 }

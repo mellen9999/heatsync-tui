@@ -304,6 +304,7 @@ pub(crate) fn replay(app: &mut App, events: &[(ChatLine, u64)], now_secs: u64) {
             || !app.events.shows(l.extra.event)
             || !is_row(&m)
             || !StreamEvents::replay_keeps(l, Some(now_ms.saturating_sub(*at_ms)))
+            || crate::eventhide::hides_line(app, l)
         {
             continue;
         }

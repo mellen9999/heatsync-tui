@@ -119,6 +119,9 @@ pub(crate) struct State {
     pub(crate) post_tickets: heatsync_core::posttickets::Tickets,
     /// channels whose event lines are hidden with no login, kept on this machine (`localhide`).
     pub(crate) local_hidden: crate::localhide::Hidden,
+    /// the channels the account hides event lines for (`followEventChannels`), read at start, on a reconnect and
+    /// when another device changes it: the room's own frame never passed the server's filter, so it is applied here.
+    pub(crate) account_hidden: heatsync_core::followevents::Channels,
     /// how this run talks to heatsync with no login (the lookup and the anonymous post).
     pub(crate) public: std::sync::Arc<dyn crate::hsauth::Transport>,
     /// follows in flight (direction + id or name): a held key or a second try while one is out does
@@ -197,6 +200,7 @@ impl State {
             local_saved: Default::default(),
             post_tickets: Default::default(),
             local_hidden: Default::default(),
+            account_hidden: Default::default(),
             public: std::sync::Arc::new(crate::hsauth::UreqTransport),
             follow_busy: Default::default(),
             account_at: None,

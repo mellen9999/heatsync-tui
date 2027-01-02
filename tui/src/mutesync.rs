@@ -39,6 +39,8 @@ pub(crate) enum Msg {
     /// this machine's list after a change was filed on the account: the account's own list taken in, the change made
     /// on it, and its copy written back.
     Favs(heatsync_core::favorites::Favorites),
+    /// the channels whose event lines the account hides (its whole setting, every pull).
+    PulledEventChannels(heatsync_core::followevents::Channels),
     /// the people whose name paint the account hides (its whole list, every pull).
     PulledPaints(Vec<String>),
     /// the account would not take a hidden paint: it is kept on this machine instead.
@@ -205,11 +207,13 @@ pub(crate) fn pull_settings(app: &App) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
     std::thread::spawn(move || match client.settings() {
-        Ok((set, favs, rules, paints, reasons)) => {
+        Ok((set, favs, rules, paints, reasons, hidden)) => {
             if !set.is_empty() {
                 let _ = out.send(Msg::MovedSettings(set));
             }
             let _ = out.send(Msg::PulledFavorites(favs));
+            // an account that holds none shows every line: the last list is not kept over it
+            let _ = out.send(Msg::PulledEventChannels(hidden.unwrap_or_default()));
             if let Some(p) = paints {
                 let _ = out.send(Msg::PulledPaints(p));
             }
@@ -278,7 +282,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
         }
         // the account's settings: same rules, an older server has none and says nothing about it
         match client.settings() {
-            Ok((set, favs, rules, paints, reasons)) => {
+            Ok((set, favs, rules, paints, reasons, hidden)) => {
                 if !set.is_empty() {
                     let _ = out.send(if live {
                         Msg::MovedSettings(set)
@@ -287,6 +291,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
                     });
                 }
                 let _ = out.send(Msg::PulledFavorites(favs));
+                let _ = out.send(Msg::PulledEventChannels(hidden.unwrap_or_default()));
                 if let Some(p) = paints {
                     let _ = out.send(Msg::PulledPaints(p));
                 }
@@ -364,6 +369,7 @@ pub(crate) fn drain(app: &mut App) {
             }
             Msg::PulledFavorites(list) => crate::shelf::pulled(app, list),
             Msg::Favs(favs) => crate::shelf::settled(app, favs),
+            Msg::PulledEventChannels(c) => crate::eventhide::account_list(app, c),
             Msg::PulledPaints(list) => app.acct_paints = list.into_iter().collect(),
             Msg::PaintHereOnly(id) => {
                 if app.hidden_paints.len() < crate::config::HIDDEN_PAINTS_MAX {

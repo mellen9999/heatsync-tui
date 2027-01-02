@@ -538,7 +538,9 @@ pub(crate) fn drain(app: &mut App) {
             Msg::DeviceMoved { tags, saved } => crate::devlists::moved(app, tags, saved),
             Msg::SavedGone(ids) => crate::devlists::gone(app, ids),
             Msg::HiddenMoved(gone) => crate::eventhide::moved(app, gone),
-            Msg::EventsHidden { channel, .. } => crate::eventhide::hidden(app, &channel),
+            Msg::EventsHidden { platform, channel } => {
+                crate::eventhide::hidden(app, platform, &channel)
+            }
             Msg::Missing(why, draft) => {
                 if hsauth::is_logged_out(&why) {
                     app.hs = None;

@@ -1,8 +1,10 @@
 //! `f` on the `s` screen: which followed channels show their event lines (went live, switched game, went
 //! offline), and for which games a "switched" line shows. the account holds both
 //! (`followEventChannels`, `followEventGames`, the site's names and defaults: `heatsync_core::followevents`)
-//! and heatsync's server applies them before a line is sent, so the terminal filters nothing itself: this
-//! only edits them, one change at a time, through the same write the settings screen uses (`acctwrite`).
+//! and heatsync's server applies them before a followed channel's line is sent. a joined room's own frame never
+//! passes that filter, so the list is also read at start, on a reconnect and when another device saves it
+//! (`eventhide::hides` is the one gate every yellow line asks). this screen edits them, one change at a time,
+//! through the same write the settings screen uses (`acctwrite`).
 //! with no login there is nothing to edit (a channel hidden with `h` on its row is kept on this machine).
 //!
 //! channels: j/k move, space or enter shows or hides one, `a` shows every one in view and `n` hides them (a
@@ -88,6 +90,7 @@ pub(crate) fn loaded(app: &mut App, got: Result<Loaded, String>) {
             let st = &mut app.fev;
             st.follows = l.follows;
             st.channels = l.channels;
+            app.special.account_hidden = st.channels.clone();
             st.games = l.games;
             st.load = Load::Ready;
         }
@@ -186,6 +189,8 @@ fn set_channels(app: &mut App, keys: &[&str], shown: bool, everything: bool) {
         return;
     }
     app.fev.channels = next;
+    // the lines of a channel just hidden stop at once; the account's copy comes back over the socket
+    app.special.account_hidden = app.fev.channels.clone();
     save(app, fe::CHANNELS_KEY, app.fev.channels.value());
 }
 

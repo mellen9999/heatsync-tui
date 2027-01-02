@@ -119,6 +119,7 @@ pub(crate) enum Msg {
     HiddenMoved(Vec<(Platform, String)>),
     /// the server hid this followed channel's event lines.
     EventsHidden {
+        platform: Platform,
         channel: String,
     },
     /// the account's note on a person with a heatsync account (empty = it has none).
