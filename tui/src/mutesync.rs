@@ -36,6 +36,8 @@ pub(crate) enum Msg {
     PulledReasons(String),
     /// the emotes the account pinned (its whole copy, every pull): taken in by `shelf::pulled`.
     PulledFavorites(Vec<heatsync_core::favorites::Fav>),
+    /// the account answered and has never set a list: what this machine holds goes up.
+    FavoritesUnset,
     /// this machine's list after a change was filed on the account: the account's own list taken in, the change made
     /// on it, and its copy written back.
     Favs(heatsync_core::favorites::Favorites),
@@ -211,7 +213,7 @@ pub(crate) fn pull_settings(app: &App) {
             if !set.is_empty() {
                 let _ = out.send(Msg::MovedSettings(set));
             }
-            let _ = out.send(Msg::PulledFavorites(favs));
+            let _ = out.send(favs.map_or(Msg::FavoritesUnset, Msg::PulledFavorites));
             // an account that holds none shows every line: the last list is not kept over it
             let _ = out.send(Msg::PulledEventChannels(hidden.unwrap_or_default()));
             if let Some(p) = paints {
@@ -290,7 +292,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
                         Msg::PulledSettings(set)
                     });
                 }
-                let _ = out.send(Msg::PulledFavorites(favs));
+                let _ = out.send(favs.map_or(Msg::FavoritesUnset, Msg::PulledFavorites));
                 let _ = out.send(Msg::PulledEventChannels(hidden.unwrap_or_default()));
                 if let Some(p) = paints {
                     let _ = out.send(Msg::PulledPaints(p));
@@ -368,6 +370,7 @@ pub(crate) fn drain(app: &mut App) {
                 crate::acctset::apply(app, set);
             }
             Msg::PulledFavorites(list) => crate::shelf::pulled(app, list),
+            Msg::FavoritesUnset => crate::shelf::unset(app),
             Msg::Favs(favs) => crate::shelf::settled(app, favs),
             Msg::PulledEventChannels(c) => crate::eventhide::account_list(app, c),
             Msg::PulledPaints(list) => app.acct_paints = list.into_iter().collect(),

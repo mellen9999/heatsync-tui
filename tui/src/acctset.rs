@@ -131,6 +131,7 @@ pub(crate) fn reads_site_key(site_key: &str) -> bool {
         || site_key == RULES
         || site_key == REASONS
         || site_key == heatsync_core::followevents::CHANNELS_KEY
+        || site_key == heatsync_core::favorites::KEY
         || site_key == INLINE
         || MAP.iter().any(|m| m.1 == site_key)
 }

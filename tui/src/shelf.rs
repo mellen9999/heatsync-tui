@@ -50,6 +50,8 @@ pub(crate) struct State {
     pub(crate) pending: u32,
     /// a change the account would not take has been said this run.
     said_failed: bool,
+    /// this run already offered a list that never met the account's (once: a refusal must not be asked again forever).
+    offered: bool,
 }
 
 /// what a press of the favorite key did, for the status line.
@@ -222,14 +224,31 @@ pub(crate) fn renamed(app: &mut App, key: &str, old: &str, new: &str) {
     }
 }
 
-/// the account's list was read (at start, and when its settings change): taken in, unless a change of ours is on its
+/// the account's list was read (at start, after a reconnect, and when its settings change): taken in, unless a change of ours is on its
 /// way to it (the answer to an older ask must not undo it).
 pub(crate) fn pulled(app: &mut App, list: Vec<favorites::Fav>) {
     if app.shelf.pending > 0 {
         return;
     }
+    let first = app.shelf.favs.never_met();
     if app.shelf.favs.pulled(list, now_ms()) {
         persist(app);
+    }
+    // a list this machine held before it met the account's is a union, never an overwrite: the account's records
+    // first, then what only this machine holds, and the copy goes up
+    if first && !std::mem::replace(&mut app.shelf.offered, true) {
+        file_on_account(app, None);
+    }
+}
+
+/// the account answered and has never set a list (a missing key is not an empty list): nothing here is removed by it, and
+/// a list held here goes up, once a run.
+pub(crate) fn unset(app: &mut App) {
+    if app.shelf.pending > 0 || app.shelf.favs.is_empty() {
+        return;
+    }
+    if !std::mem::replace(&mut app.shelf.offered, true) {
+        file_on_account(app, None);
     }
 }
 
@@ -246,6 +265,8 @@ pub(crate) fn settled(app: &mut App, favs: Favorites) {
 /// go comes back with the account's list at the next read). said once a run.
 pub(crate) fn failed(app: &mut App, op: Option<(Emote, bool)>, why: &str) {
     app.shelf.pending = app.shelf.pending.saturating_sub(1);
+    // a refused save takes nothing back: the list stays here and is offered again at the next read of the account
+    app.shelf.offered = false;
     let Some((e, added)) = op else { return };
     if std::mem::replace(&mut app.shelf.said_failed, true) {
         return;

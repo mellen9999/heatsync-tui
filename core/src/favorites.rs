@@ -15,6 +15,8 @@ use crate::emote::{msg_ref, Emote};
 use crate::fav_lru::{self, Rec};
 use crate::law::key_of;
 
+/// the account's setting that holds the list.
+pub const KEY: &str = "emoteFavorites";
 /// what the account carries: the setting's own cap, one rule for every app.
 pub const MAX: usize = fav_lru::MAX;
 /// the last emotes sent that the list remembers.
@@ -65,7 +67,16 @@ pub fn account_record(e: &Emote) -> Option<Value> {
     let mut r = json!({"name": e.name, "url": e.url, "provider": e.provider});
     // an id the account would refuse (over 80) is left out: the address names the picture too
     if !e.id.is_empty() && e.id.len() <= 80 {
-        r["id"] = json!(e.id);
+        // an upload of ours is known by its hash, as every other app writes it
+        let key = if e.provider == "hs"
+            && e.id.len() == 64
+            && e.id.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            "hash"
+        } else {
+            "id"
+        };
+        r[key] = json!(e.id);
     }
     if e.zero_width {
         r["zeroWidth"] = json!(true);
@@ -98,7 +109,7 @@ impl Rec for Fav {
         self.used = at;
     }
     fn wire(&self) -> usize {
-        self.raw.to_string().len()
+        clean_row(&self.raw).to_string().len()
     }
 }
 
@@ -151,24 +162,55 @@ impl Fav {
     }
 }
 
+/// the providers a record may name.
+const PROVIDERS: [&str; 7] = ["7tv", "bttv", "ffz", "twitch", "kick", "youtube", "hs"];
+
+/// a record as the account takes it: its own fields and no others (the account refuses a record with anything else
+/// on it, and a write never carries a time).
+fn clean_row(raw: &Value) -> Value {
+    let mut o = Map::new();
+    for k in ["name", "url", "id", "hash"] {
+        if let Some(s) = raw.get(k).filter(|v| v.is_string()) {
+            o.insert(k.into(), s.clone());
+        }
+    }
+    if let Some(p) = raw
+        .get("provider")
+        .and_then(Value::as_str)
+        .filter(|p| PROVIDERS.contains(p))
+    {
+        o.insert("provider".into(), p.into());
+    }
+    if raw.get("zeroWidth") == Some(&Value::Bool(true)) {
+        o.insert("zeroWidth".into(), true.into());
+    }
+    if let Some(a) = raw.get("animated").filter(|a| a.is_boolean()) {
+        o.insert("animated".into(), a.clone());
+    }
+    Value::Object(o)
+}
+
 fn rows_of(list: &[Fav]) -> Vec<Value> {
-    list.iter().map(|f| f.raw.clone()).collect()
+    list.iter().map(|f| clean_row(&f.raw)).collect()
 }
 
 /// the account's `emoteFavorites` out of a `GET /api/cli/settings` answer: the records that are emotes, in
 /// the account's order, at most [`MAX`], one per picture. every one of them is the account's.
 pub fn from_account(answer: &Value) -> Vec<Fav> {
-    let list = answer
-        .get("settings")
-        .and_then(|s| s.get("emoteFavorites"))
-        .and_then(Value::as_array);
+    account_list(answer).unwrap_or_default()
+}
+
+/// the same, but `None` when the account has no list at all: a missing key is an account that never set one, not an
+/// empty one, and a value that is no list is no answer.
+pub fn account_list(answer: &Value) -> Option<Vec<Fav>> {
+    let list = answer.get("settings")?.get("emoteFavorites")?.as_array()?;
     let mut out: Vec<Fav> = Vec::new();
-    for f in list.into_iter().flatten().filter_map(Fav::of_row) {
+    for f in list.iter().filter_map(Fav::of_row) {
         if out.len() < MAX && !out.iter().any(|o| o.key() == f.key()) {
             out.push(f);
         }
     }
-    out
+    Some(out)
 }
 
 /// what a press of the favorite key did.
@@ -227,6 +269,11 @@ impl Favorites {
             .cloned()
             .collect();
         rows_of(&fav_lru::sync_copy(&all))
+    }
+
+    /// this machine holds a list and has no copy of the account's yet: the meeting that sends what only it holds
+    pub fn never_met(&self) -> bool {
+        self.base.is_empty() && !self.list.is_empty()
     }
 
     /// does the account hold something other than its copy of this list
@@ -401,8 +448,10 @@ pub fn settle(
     op: Option<(&Emote, bool)>,
     now: u64,
 ) -> Settled {
-    let remote = from_account(answer);
-    if rows_of(&remote) != rows_of(&mine.base) {
+    let known = account_list(answer);
+    let remote = known.clone().unwrap_or_default();
+    // an account that never set a list takes nothing from this machine's, and what it holds goes up
+    if known.is_some() && rows_of(&remote) != rows_of(&mine.base) {
         mine.pulled(remote.clone(), now);
     }
     if let Some((e, add)) = op {
@@ -500,7 +549,7 @@ mod tests {
 
     #[test]
     fn a_pin_is_added_to_the_list_the_account_just_gave_and_nothing_else_in_it_changes() {
-        // a record another app wrote, with a field this one does not know, and one it cannot read
+        // a record another app wrote, with a field the account does not take, and one it cannot read
         let held = vec![
             json!({"name": "Away", "url": "https://cdn.example/a.webp", "provider": "7tv", "hash": "h1", "other": 1}),
             json!({"weird": true}),
@@ -509,7 +558,11 @@ mod tests {
         mine.toggle(&em("New"), 10, true);
         let s = settle(mine, &answer(held.clone()), Some((&em("New"), true)), 20);
         let rows = s.write.expect("a write");
-        assert_eq!(rows[0], held[0], "what the account held is untouched");
+        assert_eq!(
+            rows[0],
+            json!({"name": "Away", "url": "https://cdn.example/a.webp", "provider": "7tv", "hash": "h1"}),
+            "what the account held is kept, as the account takes a record (its own fields only)"
+        );
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[1]["name"], "New");
         assert_eq!(rows[1]["id"], "New");
@@ -746,5 +799,61 @@ mod tests {
         assert_eq!(Recents::parse(&r.render()), r);
         r.note(&["bad\u{7}key".into(), String::new()]);
         assert_eq!(r.keys()[0], "7tv:39");
+    }
+
+    // the account refuses a record with a field it does not know: what goes up is the record's own fields, no time
+    #[test]
+    fn a_record_goes_up_with_its_own_fields_and_no_others() {
+        let dirty = json!({
+            "name": "Pog", "url": "https://cdn.7tv.app/emote/X/2x.webp", "provider": "7tv", "id": "X",
+            "zeroWidth": true, "animated": false, "cw": ["gore"], "u": 5, "later": 1
+        });
+        assert_eq!(
+            clean_row(&dirty),
+            json!({
+                "name": "Pog", "url": "https://cdn.7tv.app/emote/X/2x.webp", "provider": "7tv", "id": "X",
+                "zeroWidth": true, "animated": false
+            })
+        );
+        assert_eq!(
+            clean_row(
+                &json!({"name": "a", "url": "https://x/y", "provider": "nope", "zeroWidth": false, "animated": "y"})
+            ),
+            json!({"name": "a", "url": "https://x/y"})
+        );
+    }
+
+    // a missing key is an account that never set a list, not an empty one
+    #[test]
+    fn a_missing_key_is_not_an_empty_list() {
+        assert!(account_list(&json!({"settings": {}})).is_none());
+        assert!(account_list(&json!({"settings": {"emoteFavorites": "x"}})).is_none());
+        assert!(account_list(&json!({})).is_none());
+        assert_eq!(
+            account_list(&json!({"settings": {"emoteFavorites": []}})),
+            Some(Vec::new())
+        );
+        // a machine that had synced is not emptied by an answer with no key, and what it holds goes up
+        let mut mine = Favorites::default();
+        mine.toggle(&em("Mine"), 1, true);
+        mine.pulled(
+            from_account(&answer(vec![account_record(&em("Acct")).unwrap()])),
+            2,
+        );
+        let settled = settle(mine, &json!({"settings": {}}), None, 3);
+        assert_eq!(settled.favs.emotes(true).len(), 2, "nothing removed");
+        assert_eq!(settled.write.unwrap().len(), 2, "all of it goes up");
+    }
+
+    // an upload of ours is written by its hash, as every other app writes it
+    #[test]
+    fn an_upload_is_written_by_its_hash() {
+        let mut e = em("Up");
+        e.provider = "hs".into();
+        e.id = "f".repeat(64);
+        let r = account_record(&e).unwrap();
+        assert_eq!(r["hash"], "f".repeat(64));
+        assert!(r.get("id").is_none());
+        assert_eq!(record(&r).unwrap().id, "f".repeat(64));
     }
 }

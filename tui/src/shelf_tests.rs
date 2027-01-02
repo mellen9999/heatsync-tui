@@ -220,19 +220,28 @@ fn the_account_answer_carries_its_pinned_emotes_and_an_old_server_has_none() {
     let (flags, favs, _, _, _, _) = c.settings().expect("an answer");
     assert_eq!(flags, [("zebra", 1)]);
     assert_eq!(
-        favs.iter()
+        favs.expect("a list")
+            .iter()
             .map(|e| e.emote.name.as_str())
             .collect::<Vec<_>>(),
         ["Away"]
     );
     let (flags, favs, _, _, _, _) = c.settings().expect("an old server is no error");
-    assert!(flags.is_empty() && favs.is_empty());
+    assert!(
+        flags.is_empty() && favs.is_none(),
+        "an old server has no list, which is not an empty one"
+    );
 }
 
 // ---- pins reach the account ------------------------------------------------
 
 use crate::hsauth::testkit::{client as hs_client, Fake as HsFake};
 use serde_json::json;
+
+// what goes up of it: the account takes a record's own fields and no others
+fn away_sent() -> serde_json::Value {
+    json!({"name": "Away", "url": "https://cdn.example/7tv/Away.webp", "provider": "7tv", "hash": "h-away"})
+}
 
 fn away() -> serde_json::Value {
     json!({"name": "Away", "url": "https://cdn.example/7tv/Away.webp", "provider": "7tv", "hash": "h-away", "other": 1})
@@ -300,8 +309,8 @@ fn with_a_login_a_pin_reaches_the_account_and_keeps_what_another_app_pinned_sinc
         .clone();
     assert_eq!(
         rows[0],
-        away(),
-        "the record another app wrote is sent back as it was"
+        away_sent(),
+        "the record another app wrote is sent back as the account takes it"
     );
     assert_eq!(rows[1]["name"], "PogU");
     assert_eq!(rows.len(), 2);
@@ -331,7 +340,7 @@ fn an_unpin_of_an_account_pin_files_the_removal() {
     let seen = f.seen.lock().unwrap();
     assert_eq!(
         seen[1].3.as_ref().unwrap()["patches"]["emoteFavorites"],
-        json!([away()])
+        json!([away_sent()])
     );
 }
 
@@ -497,4 +506,122 @@ fn the_here_chip_holds_the_list_to_what_works_in_this_room_and_goes_to_the_accou
             Some(serde_json::json!({"patches": {"pickerRoomOnly": false}})),
         ]
     );
+}
+
+// the account's rule for `emoteFavorites` (the site's registry validate): at most 32 records of 9000 bytes, each a name
+// and an https picture, its other fields of the kinds named
+fn account_takes(v: &serde_json::Value) -> bool {
+    let Some(rows) = v.as_array() else {
+        return false;
+    };
+    let text = |r: &serde_json::Value, k: &str, max: usize| match r.get(k) {
+        None => true,
+        Some(x) => x.as_str().is_some_and(|s| s.len() <= max),
+    };
+    rows.len() <= 32
+        && v.to_string().len() <= 9000
+        && rows.iter().all(|r| {
+            r.is_object()
+                && r.get("name")
+                    .and_then(|n| n.as_str())
+                    .is_some_and(|n| !n.is_empty() && n.chars().count() <= 100)
+                && r.get("url")
+                    .and_then(|u| u.as_str())
+                    .is_some_and(|u| u.len() <= 400 && u.starts_with("https://"))
+                && text(r, "provider", 20)
+                && text(r, "id", 80)
+                && text(r, "hash", 128)
+                && r.get("zeroWidth").is_none_or(|z| *z == json!(true))
+                && r.get("animated").is_none_or(|z| z.is_boolean())
+        })
+}
+
+fn put_rows(f: &HsFake, at: usize) -> Vec<serde_json::Value> {
+    let seen = f.seen.lock().unwrap();
+    assert_eq!(seen[at].0, "PUT");
+    assert_eq!(seen[at].1, "https://h.test/api/cli/settings");
+    let body = seen[at].3.as_ref().unwrap();
+    assert_eq!(body.as_object().unwrap().len(), 1, "{body}");
+    assert_eq!(body["patches"].as_object().unwrap().len(), 1, "{body}");
+    let rows = body["patches"]["emoteFavorites"].clone();
+    assert!(account_takes(&rows), "the account would refuse: {rows}");
+    assert!(!body.to_string().contains("\"u\":"), "no time goes up");
+    rows.as_array().unwrap().clone()
+}
+
+// a machine that held pins before it met the account's list: the account's come first, then its own, and the union is
+// sent; nothing either side had is lost
+#[test]
+fn a_list_held_before_the_first_meeting_is_unioned_into_the_account_and_sent() {
+    let (mut a, f) = logged_in(vec![
+        Ok(settings(vec![away()])),
+        Ok((200, json!({"ok": true}))),
+    ]);
+    a.shelf.favs.toggle(&em("PogU", "7tv"), 1, false);
+    assert!(a.shelf.favs.never_met());
+    a.sync
+        .0
+        .send(crate::mutesync::Msg::PulledFavorites(
+            heatsync_core::favorites::from_account(
+                &json!({"settings": {"emoteFavorites": [away()]}}),
+            ),
+        ))
+        .unwrap();
+    settle(&mut a, |a| {
+        !a.shelf.favs.never_met() && a.shelf.pending == 0
+    });
+    let names = |a: &App| {
+        a.shelf
+            .favs
+            .emotes(true)
+            .iter()
+            .map(|e| e.name.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&a), ["Away", "PogU"]);
+    let rows = put_rows(&f, 1);
+    assert_eq!(rows[0], away_sent());
+    assert_eq!(rows[1]["name"], "PogU");
+    assert_eq!(rows.len(), 2);
+}
+
+// the account holds no list at all: the list this machine holds goes up, once a run
+#[test]
+fn an_account_with_no_list_is_given_this_machines() {
+    let (mut a, f) = logged_in(vec![
+        Ok((200, json!({"settings": {}}))),
+        Ok((200, json!({"ok": true}))),
+    ]);
+    a.shelf.favs.toggle(&em("PogU", "7tv"), 1, false);
+    a.sync.0.send(crate::mutesync::Msg::FavoritesUnset).unwrap();
+    settle(&mut a, |a| {
+        !a.shelf.favs.never_met() && a.shelf.pending == 0
+    });
+    let rows = put_rows(&f, 1);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["name"], "PogU");
+    // a second read of the same account asks nothing more
+    a.sync
+        .0
+        .send(crate::mutesync::Msg::PulledFavorites(
+            heatsync_core::favorites::from_account(&json!({"settings": {"emoteFavorites": rows}})),
+        ))
+        .unwrap();
+    crate::mutesync::drain(&mut a);
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    assert_eq!(f.seen.lock().unwrap().len(), 2);
+}
+
+// a pin made on the site or in another app arrives live (`site-settings:patch`), and an unpin there leaves this machine
+#[test]
+fn a_live_patch_of_the_pinned_list_is_read_and_taken_in() {
+    let all =
+        ["PogU", "Away"].map(|n| heatsync_core::favorites::account_record(&em(n, "7tv")).unwrap());
+    let (mut a, f) = logged_in(vec![Ok(settings(vec![all[1].clone()]))]);
+    account_pins(&mut a, &["PogU", "Away"]);
+    assert!(a.shelf.favs.has("7tv:PogU", true));
+    crate::special::settings_patched(&mut a, &["emoteFavorites".to_string()]);
+    settle(&mut a, |a| !a.shelf.favs.has("7tv:PogU", true));
+    assert!(a.shelf.favs.has("7tv:Away", true));
+    assert_eq!(f.seen.lock().unwrap().len(), 1, "read, nothing written");
 }

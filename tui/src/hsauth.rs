@@ -483,7 +483,7 @@ pub fn poll_once(t: &dyn Transport, base: &str, device_code: &str) -> Poll {
 /// channels whose event lines are hidden.
 pub type AcctSettings = (
     Vec<(&'static str, crate::acctset::Pick)>,
-    Vec<heatsync_core::favorites::Fav>,
+    Option<Vec<heatsync_core::favorites::Fav>>,
     Option<String>,
     Option<Vec<String>>,
     Option<String>,
@@ -928,7 +928,7 @@ impl Client {
         match self.call("GET", "/api/cli/settings", None)? {
             (200, v) => Ok((
                 crate::acctset::read(&v),
-                heatsync_core::favorites::from_account(&v),
+                heatsync_core::favorites::account_list(&v),
                 v.get("settings")
                     .and_then(|s| s.get("chatFilterRules"))
                     .and_then(Value::as_str)
@@ -944,9 +944,7 @@ impl Client {
                     .and_then(|s| s.get(heatsync_core::followevents::CHANNELS_KEY))
                     .and_then(heatsync_core::followevents::parse_channels),
             )),
-            (403 | 404, v) if !consent_old(&v) => {
-                Ok((Vec::new(), Vec::new(), None, None, None, None))
-            }
+            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), None, None, None, None, None)),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }
