@@ -848,4 +848,46 @@ mod tests {
             width_cells_in(1.0, 8, 16, EMOTE_H)
         );
     }
+
+    /// the block is the unit, not the device pixel: in 10x20 cells (a 40px block) a 32px emote fills it exactly as
+    /// it did before native sizes, and a 20px one is 20/32 of it.
+    #[test]
+    fn a_32px_emote_fills_the_block_and_a_20px_one_is_20_32_of_it_in_any_cell() {
+        use crate::emote::render::{BIG_H, EMOTE_H};
+        #[allow(deprecated)] // the one constructor that never asks stdin
+        let mut picker = Picker::from_fontsize((10, 20));
+        picker.set_protocol_type(ProtocolType::Sixel);
+        let img = |n| RgbaImage::from_pixel(n, n, image::Rgba([255, 0, 0, 255]));
+        let cells = |n, own, rows| {
+            encode_native(
+                &picker,
+                vec![(img(n), 0)],
+                own,
+                rows,
+                false,
+                SixelWrap::Bare,
+            )
+            .expect("builds")
+            .w_cells
+        };
+        for rows in [EMOTE_H, BIG_H] {
+            let filled = encode(&picker, vec![(img(32), 0)], rows, false, SixelWrap::Bare)
+                .expect("the old fit")
+                .w_cells;
+            assert_eq!(filled, width_cells_in(1.0, 10, 20, rows), "{rows} rows");
+            assert_eq!(
+                cells(32, Some((32, 32)), rows),
+                filled,
+                "{rows} rows: as before"
+            );
+            assert_eq!(
+                cells(128, Some((32, 32)), rows),
+                filled,
+                "{rows} rows: its 4x file"
+            );
+        }
+        // 20px: 25px of a 40px block is 3 cells of 10; on a big line 50px of 80 is 5
+        assert_eq!(cells(20, Some((20, 20)), EMOTE_H), 3);
+        assert_eq!(cells(20, Some((20, 20)), BIG_H), 5);
+    }
 }

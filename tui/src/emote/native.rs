@@ -58,28 +58,35 @@ pub(super) fn own_size((w, h): (u32, u32), factor: u32) -> (u32, u32) {
 }
 
 /// where a native emote lands in a block `rows` tall whose cells are `cw`x`ch` pixels: the cells it spans
-/// and the pixel size it is drawn at. `None` when the emote is as tall as the block or taller (it fills the
-/// block as it always did). a big line (`rows` over `EMOTE_H`) doubles the emote and the width cap with it.
-/// the width is ceil(pixels / cell), at most `MAX_W` a scale; a wider picture shrinks to it, aspect kept.
+/// and the pixel size it is drawn at. a terminal cannot report a display scale, so the block itself is the
+/// unit, as the site's cap is: a normal line's block is 32 CSS px tall (16 a row), a big line's twice that. an
+/// emote `own` px tall is `own`/32 of a normal block, whatever the cell is in device pixels: 20px is 20/32 of
+/// the block, centred, never stretched. `None` at 32px or taller: it fills the block, as it always did.
+/// the width is the same share of the block, ceil(pixels / cell) cells, at most `MAX_W` a scale; a wider
+/// picture shrinks to the cap, aspect kept.
 pub(super) fn place(own: (u32, u32), cw: u16, ch: u16, rows: u16) -> Option<(u16, (u32, u32))> {
     let scale = u32::from((rows / EMOTE_H).max(1));
-    let (cw, ch) = (u32::from(cw.max(1)), u32::from(ch.max(1)));
-    let block_h = u32::from(rows) * ch;
-    let (w, h) = (own.0.max(1) * scale, own.1.max(1) * scale);
-    if h >= block_h {
+    let (cw, ch) = (u64::from(cw.max(1)), u64::from(ch.max(1)));
+    if own.1 >= NATIVE_CAP {
         return None;
     }
-    let cap_w = u32::from(MAX_W) * scale * cw;
+    // device pixels per CSS px: the block's own height over the 32 it stands for
+    let block_h = u64::from(rows) * ch;
+    let px = |n: u32| {
+        ((u64::from(n.max(1)) * block_h + u64::from(NATIVE_CAP) / 2) / u64::from(NATIVE_CAP)).max(1)
+    };
+    let (w, h) = (px(own.0), px(own.1));
+    let cap_w = u64::from(MAX_W) * u64::from(scale) * cw;
     let (w, h) = if w > cap_w {
-        (
-            cap_w,
-            ((u64::from(h) * u64::from(cap_w) + u64::from(w) / 2) / u64::from(w)).max(1) as u32,
-        )
+        (cap_w, ((h * cap_w + w / 2) / w).max(1))
     } else {
         (w, h)
     };
-    Some((w.div_ceil(cw).max(1) as u16, (w, h)))
+    Some((w.div_ceil(cw).max(1) as u16, (w as u32, h as u32)))
 }
+
+/// the height in CSS px an emote fills a normal block at: the site's cap.
+const NATIVE_CAP: u32 = 32;
 
 /// a frame drawn at `size` on a clear `tw`x`th` canvas, centred, with no scaling past `size`.
 pub(super) fn centred_at(
@@ -179,7 +186,7 @@ mod tests {
         assert_eq!(own_size((5, 5), 0), (5, 5));
     }
 
-    /// 8x16 cells, the test picker's: a 2-row block is 32px tall.
+    /// 8x16 cells, the test picker's: a 2-row block is 32px tall, one CSS px a pixel.
     #[test]
     fn a_small_emote_spans_the_cells_its_pixels_need_inside_the_block() {
         // 20x20: 3 cells (24px), drawn 20x20
@@ -190,16 +197,22 @@ mod tests {
         assert_eq!(place((41, 31), 8, 16, 2), Some((6, (41, 31))));
         // a big line doubles the picture: 40x40 in 5 cells of a 4-row (64px) block
         assert_eq!(place((20, 20), 8, 16, 4), Some((5, (40, 40))));
-        // at the block's height or more: the block-filling fit
+        // at 32px or more: the block-filling fit
         assert_eq!(place((32, 32), 8, 16, 2), None);
         assert_eq!(place((64, 64), 8, 16, 2), None);
         assert_eq!(place((32, 32), 8, 16, 4), None);
     }
 
+    /// a terminal cannot say what its display scale is, so the block stands for 32 CSS px whatever its cells are
+    /// in device pixels: 10x20 cells make a 40px block, and 20px is 20/32 of it, 25px.
     #[test]
-    fn a_taller_cell_keeps_a_real_size_emote_smaller_than_its_block() {
-        // 10x20 cells: a block of 40px; a 32px emote is drawn at 32 in it, not stretched to 40
-        assert_eq!(place((32, 32), 10, 20, 2), Some((4, (32, 32))));
+    fn a_taller_cell_scales_the_emote_with_the_block() {
+        assert_eq!(place((32, 32), 10, 20, 2), None, "32px fills the block");
+        assert_eq!(place((20, 20), 10, 20, 2), Some((3, (25, 25))));
+        // twice the cell: a 20px emote is 20/32 of an 64px block, 40px
+        assert_eq!(place((20, 20), 16, 32, 2), Some((3, (40, 40))));
+        // the same share on a big line: 20/32 of a 4-row block of 20px cells (80px), 50px
+        assert_eq!(place((20, 20), 10, 20, 4), Some((5, (50, 50))));
     }
 
     #[test]
